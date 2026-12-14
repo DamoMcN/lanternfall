@@ -1,0 +1,433 @@
+// Lanternfall: Wild — entry point, UI and input
+import { Game, Ent, Mutators } from './game';
+import { Renderer, unitIcon } from './render';
+import { AI } from './ai';
+import { Sound } from './audio';
+import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL } from './data';
+import { N } from './map';
+
+const $ = (id: string) => document.getElementById(id)!;
+const sound = new Sound();
+let game: Game, R: Renderer, ai: AI;
+let speed = 1, paused = false, running = false;
+let lastAlert: { x: number; y: number } | null = null, lastAttackMsg = -99;
+let amoveMode = false, patrolMode = false;
+const groups: Record<string, number[]> = {};
+const keys = new Set<string>();
+let mouse = { x: 0, y: 0, inside: false };
+let lastGroupKey = { k: '', t: 0 };
+let tipIdx = 0, slowmo = 0;
+const TIPS: [number, string, string][] = [
+  [6, 'Drag a box around your workers, then right-click a forest or a glowing seep to gather.', 'both'],
+  [30, 'Select a worker to see the build menu. Lamp Posts push your light outward, and you can only build inside your light.', 'L'],
+  [30, 'Select a worker to see the build menu. Gloomspires push your darkness outward, and you can only build inside it.', 'G'],
+  [70, 'Your folk slowly lose health in darkness. Kitelights and Brazier Knights carry light with them.', 'L'],
+  [70, 'Your creatures burn in strong light but heal and hit harder in the dark. Murkmoths smother light.', 'G'],
+  [110, 'Train your hero from your hall. Press F with the hero selected to use their ability.', 'both'],
+  [160, 'Yellow markers on the minimap are lighthouses, shrines and treasure caches worth capturing.', 'both'],
+  [220, 'Advance tiers at your hall to unlock siege, heavy units and, at tier 3, your superweapon.', 'both'],
+];
+function tips() { const f = game.players[game.human].faction; while (tipIdx < TIPS.length && game.time >= TIPS[tipIdx][0]) { const t = TIPS[tipIdx++]; if (t[2] === 'both' || t[2] === f) { announce('Tip: ' + t[1], false, 'tip'); break; } } }
+
+// ======================================================================= menu
+const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999) };
+function setupMenu() {
+  document.querySelectorAll<HTMLElement>('[data-faction]').forEach(el => el.onclick = () => { menuState.faction = el.dataset.faction as Faction; document.querySelectorAll('[data-faction]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui_select'); });
+  document.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { menuState.difficulty = el.dataset.diff!; document.querySelectorAll('[data-diff]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
+  document.querySelectorAll<HTMLElement>('[data-mut]').forEach(el => el.onclick = () => { const k = el.dataset.mut! as keyof Mutators; (menuState.mut as any)[k] = !menuState.mut[k]; el.classList.toggle('on', !!menuState.mut[k]); sound.init(); sound.play('ui'); });
+  ($('seed') as HTMLInputElement).value = String(menuState.seed);
+  $('start').onclick = () => { sound.init(); menuState.seed = parseInt(($('seed') as HTMLInputElement).value) || 1; startGame(); };
+  $('lp-icon').innerHTML = `<img src="${unitIcon('hero', 'L', 96)}">`;
+  $('gl-icon').innerHTML = `<img src="${unitIcon('hero', 'G', 96)}">`;
+}
+
+function startGame() {
+  $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
+  game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut });
+  R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
+  ai = new AI(game, 1);
+  const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
+  sound.faction = menuState.faction; sound.mood = 'calm';
+  game.onEvent = onGameEvent;
+  speed = menuState.mut.turbo ? 1.5 : 1; paused = false; running = true; tipIdx = 0; slowmo = 0;
+  resize(); refreshCard();
+  const f = menuState.faction;
+  announce(f === 'L' ? 'Light the lanterns. Hold back the dark.' : 'Smother the light. The night is ours.', true);
+  document.body.dataset.faction = f;
+}
+
+// ======================================================================= events / announcer
+function announce(text: string, speak = false, cls = '') {
+  const el = document.createElement('div'); el.className = 'msg ' + cls; el.textContent = text;
+  $('msgs').prepend(el); const life = cls === 'tip' ? 11000 : 5000; setTimeout(() => el.classList.add('fade'), life); setTimeout(() => el.remove(), life + 1500);
+  while ($('msgs').children.length > 6) $('msgs').lastChild!.remove();
+  if (speak) sound.speak(text);
+}
+function banner(title: string, sub: string, col: string) {
+  const b = $('banner'); b.innerHTML = `<div class="bt" style="color:${col}">${title}</div><div class="bs">${sub}</div>`; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+function onGameEvent(type: string, d: any) {
+  const me = game.human; const myF = game.players[me].faction;
+  const inView = (x: number, y: number) => { const [sx, sy] = R.cam.toScreen(x, y); return sx > -100 && sy > -100 && sx < R.cam.W + 100 && sy < R.cam.H + 100; };
+  switch (type) {
+    case 'sfx': if (!d.x || inView(d.x, d.y)) { sound.play(d.name, 1 / Math.max(1, R.cam.zoom < 0.7 ? 2 : 1)); if (d.name === 'hit' || d.name.startsWith('shot')) sound.battle = Math.min(1, sound.battle + 0.05); } break;
+    case 'treefell': R.dirtyTex.add(d); break;
+    case 'error': announce(d, false, 'err'); sound.play('error'); break;
+    case 'built': announce(BLDGS[d.key].name + ' complete'); sound.play('built'); break;
+    case 'trained': sound.play('trained'); break;
+    case 'attacked':
+      if (game.time - lastAttackMsg > 15) { lastAttackMsg = game.time; announce(d.worker ? 'Our workers are under attack!' : d.bldg ? 'Our base is under attack!' : 'Our forces are engaged!', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f44' }); }
+      lastAlert = { x: d.x, y: d.y }; sound.battle = 1; break;
+    case 'bldglost': announce(BLDGS[d.key].name + ' destroyed', false, 'warn'); break;
+    case 'tier': if (d.owner === me) { const n = TIER_NAMES[myF][d.tier]; banner('Tier ' + d.tier + ': ' + n, 'New units and buildings unlocked', PAL[myF].light); sound.play('horn'); sound.speak('We have advanced to the ' + n + ' age.'); refreshCard(); } else announce('The enemy has advanced to tier ' + d.tier, false, 'warn'); break;
+    case 'eventwarn': { const t: any = { eclipse: 'A Blood Eclipse approaches...', storm: 'Thunder rumbles on the horizon...', aurora: 'The sky begins to shimmer...', fog: 'A cold fog rolls in...', starfall: 'Stars begin to fall from the sky...' }; announce(t[d.kind], true, 'event'); break; }
+    case 'eventstart': {
+      const sub: any = { eclipse: 'Light shrinks. Darkness bites harder. The Gloam grow stronger.', storm: 'Lightning strikes at random and sets forests alight. Rain douses fires.', aurora: 'Light swells. Lamplighters fight harder. The Gloam burn.', fog: 'Vision is cut short for everyone.', starfall: 'Meteors rain down. Where they land, shards of star-oil can be harvested.' };
+      banner(d.name.toUpperCase(), sub[d.kind], d.kind === 'eclipse' ? '#ff4040' : d.kind === 'aurora' ? '#80ffc0' : d.kind === 'starfall' ? '#ffc070' : '#b0c0e0');
+      sound.mood = d.kind; sound.play(d.kind === 'storm' ? 'thunder' : 'horn'); sound.speak(d.name); break;
+    }
+    case 'eventend': sound.mood = 'calm'; announce(d.name + ' has passed.'); break;
+    case 'leviathanwarn': announce('The sea churns... something ancient stirs beneath the strait.', true, 'event'); break;
+    case 'leviathan': banner('THE LEVIATHAN RISES', 'A sea god hunts the strait. Slay it for a vast bounty.', '#66e0ff'); sound.play('roar'); sound.speak('The Leviathan has risen!'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#6ef' }); lastAlert = d; break;
+    case 'leviathan_slain': banner('LEVIATHAN SLAIN', d.owner === me ? 'Its hoard is yours: +600 / +1000' : 'The enemy claims its hoard', '#66e0ff'); sound.play('win'); break;
+    case 'objcap': { const name = d.obj.objKind === 'lighthouse' ? 'Lighthouse' : 'Ember Shrine'; announce((d.owner === me ? name + ' captured! ' : 'The enemy captured a ' + name + '. ') + (d.obj.objKind === 'lighthouse' ? '' : '(+15% damage to holder)'), true, d.owner === me ? 'good' : 'warn'); sound.play(d.owner === me ? 'relic' : 'alarm'); break; }
+    case 'objlost': if (d.owner === me) announce('We are losing a ' + d.obj.objKind + '!', false, 'warn'); break;
+    case 'relic': if (d.owner === me) { announce(d.msg, true, 'good'); sound.play('relic'); } else announce('The enemy plundered a treasure.', false, 'warn'); break;
+    case 'superready': if (d.owner === me) { announce(BLDGS[d.key].name + ' is ready. Press F with it selected.', true, 'good'); refreshCard(); } break;
+    case 'enemysuper': banner('WARNING', 'Enemy superweapon detected: ' + BLDGS[d.key].name, '#ff5050'); sound.play('alarm'); sound.speak('Warning. Enemy superweapon detected.'); break;
+    case 'super': if (d.owner !== me) { banner(d.kind === 'lance' ? 'SUNFORGE LANCE INBOUND' : 'THE ABYSS OPENS', 'Enemy superweapon launched!', '#ff5050'); sound.speak('Enemy superweapon launched!'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f44' }); lastAlert = d; } else sound.play('horn'); break;
+    case 'herodied': announce(d.owner === me ? 'Your hero has fallen! Revive at your hall in 60s.' : 'The enemy hero has fallen!', true, d.owner === me ? 'warn' : 'good'); break;
+    case 'heroready': if (d.owner === me) { announce(UNITS[d.key].name + ' has arrived!', true, 'good'); } else announce('The enemy hero takes the field.', false, 'warn'); break;
+    case 'ability': if (d.owner !== me) announce(d.kind === 'flare' ? 'Solar Flare!' : 'Mother Murk swallows the light!', false, 'warn'); break;
+    case 'meteors': announce('Meteors streak across the sky!', false, 'event'); break;
+    case 'wave': if (game.difficulty !== 'hard') { announce('An enemy war party is on the move!', true, 'warn'); sound.play('horn'); } break;
+    case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner === 1 - d.winner); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;
+  }
+}
+
+// ======================================================================= HUD
+function fmtTime(t: number) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); }
+function updateHud() {
+  const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
+  $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
+  $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
+  $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
+  $('r-s').classList.toggle('full', p.supply >= p.cap);
+  $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
+  $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '');
+  const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
+  $('event').className = ev ? 'ev-' + ev.kind : '';
+  const hero = game.get(p.heroId);
+  $('herobtn').innerHTML = hero ? `<img src="${unitIcon('hero', f, 40)}"><div class="hb"><div style="width:${hero.hp / hero.maxHp * 100}%"></div></div>${p.heroCd > 0 ? `<span class="cd">${Math.ceil(p.heroCd)}</span>` : '<span class="rdy">F</span>'}` : p.heroDeadT > 0 ? `<span class="dead">${Math.ceil(p.heroDeadT)}s</span>` : '';
+  const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;
+  $('idlebtn').textContent = idle ? idle + ' idle' : ''; $('idlebtn').style.display = idle ? 'block' : 'none';
+}
+let cardSig = '';
+function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
+interface Btn { key: string; label: string; icon?: string; tip: string; act: () => void; dis?: boolean; cost?: { t: number; o: number }; prog?: number }
+function cardButtons(): Btn[] {
+  const sel = selected().filter(e => e.owner === game.human);
+  if (!sel.length) return [];
+  const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
+  const out: Btn[] = [];
+  const units = sel.filter(e => e.kind === 'unit');
+  const costStr = (c: { t: number; o: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '');
+  if (units.length) {
+    out.push({ key: 'A', label: 'Attack', tip: 'Attack-move: fight anything on the way [A]', act: () => { amoveMode = true; patrolMode = false; } });
+    out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
+    out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
+    out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
+    const hero = units.find(u => u.u!.hero);
+    if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
+    if (units.some(u => u.u!.worker)) {
+      const keysList = 'QWERTYUIOZ';
+      BUILD_LIST[f].forEach((k, i) => {
+        const b = BLDGS[k]; const locked = b.tier > p.tier;
+        out.push({ key: keysList[i], label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
+      });
+    }
+  } else {
+    const b = sel[0];
+    if (!b.built) { out.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return out; }
+    const keysList = 'QWERTYUIOZ';
+    (b.b!.trains || []).forEach((k, i) => {
+      if (k.startsWith('tier')) {
+        const need = k === 'tier2' ? 1 : 2; if (p.tier !== need) return; const c = TIER_COST[k];
+        out.push({ key: keysList[i], label: 'Advance: ' + TIER_NAMES[f][need + 1], tip: `<b>Advance to tier ${need + 1}</b> — ${costStr(c)}<br>Unlocks new units and buildings.`, cost: c, dis: !game.afford(p, c) || b.prod!.some(q => q.key.startsWith('tier')), icon: 'tier', act: () => { game.train(b.id, k); refreshCard(true); } });
+        return;
+      }
+      const u = UNITS[k]; const locked = u.tier > p.tier;
+      const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
+      out.push({ key: keysList[i], label: u.name, tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
+    });
+    if (b.b!.super) out.push({ key: 'F', label: 'FIRE', tip: `<b>${b.b!.name}</b><br>${b.charge! >= SUPER_CHARGE ? 'Ready! Click a target.' : 'Charging: ' + Math.floor(b.charge! / SUPER_CHARGE * 100) + '%'}`, dis: b.charge! < SUPER_CHARGE, prog: b.charge! / SUPER_CHARGE, act: () => { R.targeting = b.b!.super!; } });
+  }
+  return out;
+}
+function refreshCard(force = false) {
+  if (!R) return;
+  const btns = cardButtons(); const p = game.players[game.human];
+  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier;
+  if (sig === cardSig && !force) return; cardSig = sig;
+  const card = $('card'); card.innerHTML = '';
+  const f = p.faction;
+  for (const b of btns) {
+    const el = document.createElement('button'); el.className = 'cb' + (b.dis ? ' dis' : '');
+    let icon = '';
+    if (b.icon?.startsWith('u:')) icon = `<img src="${unitIcon(UNITS[b.icon.slice(2)].shape, f, 44)}">`;
+    else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgGlyph(b.icon.slice(2))}</div>`;
+    else icon = `<div class="bico">${({ Attack: '⚔', Stop: '■', Hold: '⛨', Patrol: '⇄', Flare: '☀', Swallow: '☾', FIRE: '☄', Cancel: '✕' } as any)[b.label] || (b.icon === 'tier' ? '⬆' : '•')}</div>`;
+    el.innerHTML = `${icon}<span class="hk">${b.key}</span><span class="lb">${b.label}</span>${b.prog !== undefined ? `<div class="pg" style="height:${(1 - Math.min(1, b.prog)) * 100}%"></div>` : ''}`;
+    el.onclick = (ev) => { ev.stopPropagation(); if (!b.dis || b.label === 'FIRE') { b.act(); sound.play('ui'); } else sound.play('error'); };
+    el.onmouseenter = () => { $('tip').innerHTML = b.tip; $('tip').style.display = 'block'; };
+    el.onmouseleave = () => { $('tip').style.display = 'none'; };
+    (el as any)._key = b.key; (el as any)._act = b;
+    card.appendChild(el);
+  }
+}
+function bldgGlyph(k: string) { const m: any = { hq: '🏰', light: '🏮', supply: '⌂', dropoff: '⛁', prod: '⚔', dock: '⚓', air: '🪁', siege: '⚙', tower: '♜', super: '☄' }; const r = BLDGS[k].role; return m[r] || '▣'; }
+function updateSelPanel() {
+  const sel = selected(); const el = $('selinfo');
+  if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
+  if (sel.length === 1) {
+    const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
+    if (e.kind === 'unit') {
+      const u = e.u!; const a = u.attack;
+      el.innerHTML = `<div class="single"><img src="${unitIcon(u.shape, f, 72)}"><div><div class="nm">${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>
+      <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
+      <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
+      <div class="ds">${u.desc}</div>${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
+    } else if (e.kind === 'bldg') {
+      const b = e.b!;
+      let q = '';
+      if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}">${it.key.startsWith('tier') ? '⬆' : `<img src="${unitIcon(UNITS[it.key].shape, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
+      el.innerHTML = `<div class="single"><div class="bigico">${bldgGlyph(e.key)}</div><div><div class="nm">${b.name}</div><div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
+      el.querySelectorAll<HTMLElement>('.qi').forEach(qi => qi.onclick = () => { game.cancelTrain(e.id, +qi.dataset.i!); sound.play('ui'); });
+    } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
+    else if (e.kind === 'obj') { const nm: any = { lighthouse: ['Ancient Lighthouse', 'Capture with soldiers (not workers or flyers). Floods a huge area with your light or darkness, grants vision and +1.5 oil/s.'], shrine: ['Ember Shrine', 'Capture with soldiers: +15% damage for all your units while held.'], cache: ['Relic Cache', 'Slay its Hollow guardians, then touch it with any ground unit for a random treasure.'], wreck: ['Sunken Wreck', 'Sail a ship over it to salvage treasure.'] }; const n = nm[e.objKind!]; el.innerHTML = `<div class="single"><div class="bigico">${({ lighthouse: '🗼', shrine: '🔥', cache: '🎁', wreck: '⚓' } as any)[e.objKind!]}</div><div><div class="nm">${n[0]}</div><div class="st">${e.capOwner! >= 0 ? (e.capOwner === game.human ? 'Held by you' : 'Held by the enemy') : ''}</div><div class="ds">${n[1]}</div></div></div>`; }
+    return;
+  }
+  // multi
+  const counts: Record<string, Ent[]> = {}; for (const e of sel) (counts[e.key] ||= []).push(e);
+  el.innerHTML = '<div class="multi">' + Object.entries(counts).map(([k, es]) => { const f = game.players[es[0].owner]?.faction || 'L'; const hp = es.reduce((s, e) => s + e.hp / e.maxHp, 0) / es.length; return `<div class="mi" data-k="${k}">${UNITS[k] ? `<img src="${unitIcon(UNITS[k].shape, f, 40)}">` : bldgGlyph(k)}<span>${es.length}</span><div class="hb"><div style="width:${hp * 100}%"></div></div></div>`; }).join('') + '</div>';
+  el.querySelectorAll<HTMLElement>('.mi').forEach(m => m.onclick = () => { R.selection = new Set(counts[m.dataset.k!].map(e => e.id)); refreshCard(true); });
+}
+
+// ======================================================================= input
+function pickAt(sx: number, sy: number): Ent | null {
+  let best: Ent | null = null, bd = 1e9;
+  for (const e of game.list) {
+    if (e.dead) continue; const ti = game.tileOf(e.x, e.y);
+    if (e.kind === 'unit') {
+      if (e.owner !== game.human && !game.vis[ti]) continue;
+      const air = e.u!.domain === 'air';
+      const [px, py] = R.cam.toScreen(e.x, e.y); const cy = py - (air ? 48 : 0) * R.cam.zoom - e.u!.size * 30 * R.cam.zoom;
+      const r = Math.max(14, e.u!.size * 40) * R.cam.zoom; const d = Math.hypot(sx - px, sy - cy);
+      if (d < r && d < bd) { bd = d; best = e; }
+    } else if (e.kind === 'bldg' || e.kind === 'res' || e.kind === 'obj') {
+      if (!game.explored[ti]) continue;
+      const [wx, wy] = R.cam.toWorld(sx, sy);
+      const s = e.kind === 'bldg' ? e.size! : e.objKind === 'lighthouse' ? 2 : 1.2;
+      const x0 = e.kind === 'bldg' ? e.tx! : e.x - s / 2, y0 = e.kind === 'bldg' ? e.ty! : e.y - s / 2;
+      // also accept clicks on the building body above its footprint
+      const [px, py] = R.cam.toScreen(e.x, e.y);
+      const inFoot = wx >= x0 && wx <= x0 + s && wy >= y0 && wy <= y0 + s;
+      const inBody = Math.abs(sx - px) < s * 22 * R.cam.zoom && sy < py && sy > py - (s * 24 + 30) * R.cam.zoom;
+      if ((inFoot || inBody) && bd > 50) { bd = 50; best = e; }
+    }
+  }
+  return best;
+}
+function selectEnts(list: Ent[], add: boolean) {
+  if (!add) R.selection.clear();
+  for (const e of list) R.selection.add(e.id);
+  if (list.length) { const e = list[0]; if (e.owner === game.human) sound.play('ui_select'); }
+  refreshCard(true);
+}
+function boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {
+  const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const hits = game.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === game.human && (() => { const [px, py] = R.cam.toScreen(e.x, e.y, e.u!.domain === 'air' ? 1.2 : 0); return px >= ax && px <= bx && py - 10 >= ay - 20 && py - 10 <= by; })());
+  const army = hits.filter(e => !e.u!.worker);
+  selectEnts(army.length ? army : hits, add);
+}
+function rightClick(sx: number, sy: number, shift: boolean) {
+  const [wx, wy] = R.cam.toWorld(sx, sy);
+  if (R.placing) { R.placing = null; return; }
+  if (R.targeting) { R.targeting = null; return; }
+  if (amoveMode || patrolMode) { amoveMode = patrolMode = false; return; }
+  commandAt(wx, wy, pickAt(sx, sy), shift);
+}
+function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
+  const sel = selected().filter(e => e.owner === game.human);
+  if (!sel.length) return;
+  const units = sel.filter(e => e.kind === 'unit'), ids = units.map(u => u.id);
+  if (!units.length) { for (const b of sel) if (b.kind === 'bldg') game.setRally(b.id, wx, wy); R.pings.push({ x: wx, y: wy, t: 0, c: '#8f8' }); sound.play('ui_move'); return; }
+  const workers = units.filter(u => u.u!.worker), others = units.filter(u => !u.u!.worker);
+  const ti = game.tileOf(wx, wy);
+  if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
+  if (workers.length) {
+    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
+    else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id);
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }); else game.cmdMove([w.id], wx, wy, false, shift); } }
+    else game.cmdMove(workers.map(w => w.id), wx, wy, false, shift);
+  }
+  if (others.length) { game.cmdMove(others.map(u => u.id), wx, wy, false, shift); }
+  if (!tgt || tgt.kind !== 'res') R.pings.push({ x: wx, y: wy, t: 0, c: '#8f8' });
+  sound.play('ui_move');
+}
+let drag: { x: number; y: number; on: boolean } | null = null, mid: { x: number; y: number; cx: number; cy: number } | null = null;
+let lastClick = { t: 0, id: 0 };
+function setupInput() {
+  const cv = $('game') as HTMLCanvasElement;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('mousedown', e => {
+    sound.init(); if (!running) return;
+    if (e.button === 1) { mid = { x: e.clientX, y: e.clientY, cx: R.cam.x, cy: R.cam.y }; e.preventDefault(); return; }
+    if (e.button === 2) { rightClick(e.clientX, e.clientY, e.shiftKey); return; }
+    const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
+    if (R.placing) {
+      const p = R.placing; const ws = selected().filter(u => u.u?.worker).map(u => u.id);
+      if (p.ok && game.cmdBuild(ws, p.key, p.tx, p.ty, e.shiftKey)) { if (!e.shiftKey) R.placing = null; refreshCard(true); } else if (!p.ok) { announce(game.canPlace(game.human, p.key, p.tx, p.ty).why || 'Cannot build there', false, 'err'); sound.play('error'); }
+      return;
+    }
+    if (R.targeting) {
+      const t = R.targeting; const sel = selected();
+      if (t === 'flare' || t === 'swallow') { const h = sel.find(u => u.u?.hero); if (h) game.useAbility(h.id, wx, wy); }
+      else { const b = sel.find(u => u.b?.super); if (b) game.fireSuper(b.id, wx, wy); }
+      R.targeting = null; refreshCard(true); return;
+    }
+    if (amoveMode || patrolMode) {
+      const ids = selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id);
+      const tgt = pickAt(e.clientX, e.clientY);
+      if (amoveMode) { if (tgt && game.isEnemy(game.human, tgt.owner) && tgt.kind !== 'res' && tgt.kind !== 'obj') game.cmdAttack(ids, tgt.id, e.shiftKey); else game.cmdMove(ids, wx, wy, true, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); }
+      else { game.cmdPatrol(ids, wx, wy); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
+      if (!e.shiftKey) amoveMode = patrolMode = false; return;
+    }
+    drag = { x: e.clientX, y: e.clientY, on: false };
+  });
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
+    if (!running) return;
+    if (mid) { R.cam.x = mid.cx - (e.clientX - mid.x) / R.cam.zoom; R.cam.y = mid.cy - (e.clientY - mid.y) / R.cam.zoom; return; }
+    if (drag) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.on = true; if (drag.on) R.dragBox = [drag.x, drag.y, e.clientX, e.clientY]; }
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button === 1) { mid = null; return; }
+    if (!drag || !running) return;
+    if (drag.on) boxSelect(drag.x, drag.y, e.clientX, e.clientY, e.shiftKey);
+    else {
+      const t = pickAt(e.clientX, e.clientY);
+      const now = performance.now();
+      if (t && t.kind === 'unit' && t.owner === game.human && lastClick.id === t.id && now - lastClick.t < 350) {
+        // double click: select all of type on screen
+        const same = game.list.filter(o => !o.dead && o.owner === game.human && o.key === t.key && (() => { const [px, py] = R.cam.toScreen(o.x, o.y); return px > 0 && py > 0 && px < R.cam.W && py < R.cam.H; })());
+        selectEnts(same, false);
+      } else if (t) selectEnts([t], e.shiftKey && t.owner === game.human);
+      else if (!e.shiftKey) { R.selection.clear(); refreshCard(true); }
+      lastClick = { t: now, id: t?.id || 0 };
+    }
+    drag = null; R.dragBox = null;
+  });
+  document.addEventListener('mouseleave', () => mouse.inside = false);
+  cv.addEventListener('wheel', e => {
+    if (!running) return; e.preventDefault();
+    const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
+    R.cam.zoom = Math.max(0.4, Math.min(1.8, R.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    const [nx, ny] = R.cam.toWorld(e.clientX, e.clientY);
+    R.cam.x += ((wx - nx) - (wy - ny)) * 32; R.cam.y += ((wx - nx) + (wy - ny)) * 16;
+  }, { passive: false });
+  // minimap
+  const mini = $('mini') as HTMLCanvasElement; let miniDrag = false;
+  const miniGo = (e: MouseEvent) => { const r = mini.getBoundingClientRect(); const [x, y] = R.miniToWorld((e.clientX - r.left) * mini.width / r.width, (e.clientY - r.top) * mini.height / r.height); return [x, y]; };
+  mini.addEventListener('contextmenu', e => e.preventDefault());
+  mini.addEventListener('mousedown', e => { if (!running) return; const [x, y] = miniGo(e); if (e.button === 2) { commandAt(x, y, null, e.shiftKey); return; } miniDrag = true; R.cam.centerOn(x, y); });
+  window.addEventListener('mousemove', e => { if (miniDrag) { const [x, y] = miniGo(e); R.cam.centerOn(x, y); } });
+  window.addEventListener('mouseup', () => miniDrag = false);
+  window.addEventListener('keydown', e => {
+    if (!running) return;
+    const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    keys.add(e.key);
+    if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else { R.selection.clear(); refreshCard(true); } return; }
+    if (e.key === 'F10' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
+    if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }
+    if (e.key === 'Home') { const s = game.starts[game.human]; R.cam.centerOn(s.x, s.y); return; }
+    if (e.key === 'F1' || k === '`') { e.preventDefault(); const h = game.get(game.players[game.human].heroId); if (h) { selectEnts([h], false); R.cam.centerOn(h.x, h.y); } return; }
+    if (e.key === 'F2') { e.preventDefault(); selectEnts(game.list.filter(u => !u.dead && u.kind === 'unit' && u.owner === game.human && !u.u!.worker), false); return; }
+    if (k === '.') { const idle = game.list.filter(u => !u.dead && u.owner === game.human && u.u?.worker && u.order!.type === 'idle'); if (idle.length) { const w = idle[(Math.random() * idle.length) | 0]; selectEnts([w], false); R.cam.centerOn(w.x, w.y); } return; }
+    if (/^[0-9]$/.test(k)) {
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); groups[k] = [...R.selection]; announce('Group ' + k + ' set'); return; }
+      const g = (groups[k] || []).map(id => game.get(id)).filter(Boolean) as Ent[];
+      if (g.length) { selectEnts(g, e.shiftKey); const now = performance.now(); if (lastGroupKey.k === k && now - lastGroupKey.t < 400) R.cam.centerOn(g[0].x, g[0].y); lastGroupKey = { k, t: now }; }
+      return;
+    }
+    // command card hotkeys
+    for (const el of Array.from($('card').children) as any[]) if (el._key === k && !e.ctrlKey) { el.click(); e.preventDefault(); return; }
+    if (k === 'B') { /* build menu is always shown for workers */ }
+  });
+  window.addEventListener('keyup', e => keys.delete(e.key));
+  window.addEventListener('resize', resize);
+  $('btn-pause').onclick = togglePause;
+  $('btn-speed').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : speed === 2 ? 0.5 : 1; $('btn-speed').textContent = '×' + speed; };
+  $('btn-mute').onclick = () => { sound.setMuted(!sound.muted); $('btn-mute').textContent = sound.muted ? '🔇' : '🔊'; };
+  $('btn-voice').onclick = () => { sound.voiceOn = !sound.voiceOn; $('btn-voice').style.opacity = sound.voiceOn ? '1' : '0.4'; };
+  $('btn-help').onclick = () => { $('help').style.display = $('help').style.display === 'block' ? 'none' : 'block'; };
+  $('help').onclick = () => $('help').style.display = 'none';
+  $('btn-quit').onclick = () => { if (running && game.winner < 0) { game.players[game.human].alive = false; game.winner = 1; endGame(false); } };
+  $('herobtn').onclick = () => { const h = game.get(game.players[game.human].heroId); if (h) { selectEnts([h], false); R.cam.centerOn(h.x, h.y); } };
+  $('idlebtn').onclick = () => { const idle = game.list.filter(u => !u.dead && u.owner === game.human && u.u?.worker && u.order!.type === 'idle'); if (idle.length) { selectEnts([idle[0]], false); R.cam.centerOn(idle[0].x, idle[0].y); } };
+  $('again').onclick = () => { $('end').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; running = false; };
+}
+function togglePause() { paused = !paused; $('btn-pause').textContent = paused ? '▶' : '⏸'; }
+function resize() { const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
+
+// ======================================================================= end screen
+function endGame(win: boolean) {
+  running = false;
+  $('end').style.display = 'flex';
+  $('end-title').textContent = win ? 'VICTORY' : 'DEFEAT';
+  $('end-title').style.color = win ? '#ffd27a' : '#ff6060';
+  const me = game.players[game.human], them = game.players[1 - game.human];
+  const row = (n: string, a: any, b: any) => `<tr><td>${n}</td><td>${a}</td><td>${b}</td></tr>`;
+  $('end-stats').innerHTML = `<table><tr><th></th><th>You</th><th>Enemy</th></tr>${row('Time', fmtTime(game.time), '')}${row('Units trained', me.stats.trained, them.stats.trained)}${row('Kills', me.stats.kills, them.stats.kills)}${row('Losses', me.stats.lost, them.stats.lost)}${row('Buildings', me.stats.built, them.stats.built)}${row('Resources gathered', Math.floor(me.stats.gathered), Math.floor(them.stats.gathered))}</table>`;
+  const cv = $('chart') as HTMLCanvasElement; const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
+  const a = me.stats.army, b = them.stats.army; const mx = Math.max(1, ...a, ...b); const n = Math.max(a.length, b.length, 2);
+  c.strokeStyle = '#333'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, i * cv.height / 4); c.lineTo(cv.width, i * cv.height / 4); c.stroke(); }
+  const line = (arr: number[], col: string) => { c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); arr.forEach((v, i) => { const x = i / (n - 1) * cv.width, y = cv.height - v / mx * (cv.height - 10) - 5; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); };
+  line(a, PAL[me.faction].team); line(b, PAL[them.faction].team);
+  c.fillStyle = '#aaa'; c.font = '12px sans-serif'; c.fillText('Army value over time', 8, 16);
+}
+
+// ======================================================================= loop
+let last = performance.now(), acc = 0, cardT = 0;
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (running && game) {
+    // camera pan
+    const pan = 900 * dt / R.cam.zoom;
+    if (keys.has('ArrowLeft')) R.cam.x -= pan; if (keys.has('ArrowRight')) R.cam.x += pan; if (keys.has('ArrowUp')) R.cam.y -= pan; if (keys.has('ArrowDown')) R.cam.y += pan;
+    if (mouse.inside && !drag && document.hasFocus()) { const m = 6; if (mouse.x < m) R.cam.x -= pan; if (mouse.x > R.cam.W - m) R.cam.x += pan; if (mouse.y < m) R.cam.y -= pan; if (mouse.y > R.cam.H - m) R.cam.y += pan; }
+    R.cam.clamp();
+    if (!paused) {
+      if (slowmo > 0) slowmo -= dt;
+      acc += dt * speed * (slowmo > 0 ? 0.3 : 1); const step = 1 / 30; let n = 0;
+      while (acc >= step && n < 8) { game.update(step); ai.update(step); acc -= step; n++; }
+      if (game.winner >= 0) game.updateFx(0);
+      if (n >= 8) acc = 0;
+    }
+    // placement preview
+    const [wx, wy] = R.cam.toWorld(mouse.x, mouse.y); R.mouseWorld = [wx, wy];
+    if (R.placing) { const b = BLDGS[R.placing.key]; R.placing.tx = Math.floor(wx - b.size / 2 + 0.5); R.placing.ty = Math.floor(wy - b.size / 2 + 0.5); R.placing.ok = game.canPlace(game.human, R.placing.key, R.placing.tx, R.placing.ty).ok && game.afford(game.players[game.human], b.cost); }
+    R.hover = pickAt(mouse.x, mouse.y);
+    $('game').style.cursor = R.placing || R.targeting ? 'crosshair' : amoveMode || patrolMode ? 'crosshair' : R.hover && game.isEnemy(game.human, R.hover.owner) && R.hover.kind !== 'obj' && R.hover.kind !== 'res' ? 'pointer' : 'default';
+    for (const id of [...R.selection]) if (!game.get(id)) R.selection.delete(id);
+    R.draw(dt);
+    cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); tips(); }
+    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
+  }
+  requestAnimationFrame(frame);
+}
+
+setupMenu(); setupInput(); resize(); requestAnimationFrame(frame);
+(window as any).__lw = { get game() { return game; }, get R() { return R; }, get ai() { return ai; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
+void N;

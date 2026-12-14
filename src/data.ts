@@ -1,0 +1,144 @@
+// Lanternfall: Wild — unit and building definitions for both factions
+export type Faction = 'L' | 'G';
+export type Domain = 'ground' | 'sea' | 'air';
+export type Armor = 'light' | 'heavy' | 'air' | 'naval' | 'building' | 'hero' | 'beast';
+export type AtkType = 'blade' | 'pierce' | 'siege' | 'magic';
+
+export interface Cost { t: number; o: number }
+export interface AttackDef {
+  type: AtkType; dmg: number; range: number; cd: number;
+  targets: Domain[]; splash?: number; proj?: string; minRange?: number; ignite?: number;
+}
+export interface UnitDef {
+  key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
+  hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
+  attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
+  light?: number; dark?: number; size: number; desc: string; ability?: string;
+}
+export interface BldgDef {
+  key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
+  tier: number; light?: number; dark?: number; supply?: number; trains?: string[]; dropoff?: boolean;
+  attack?: AttackDef; sight: number; role: string; shore?: boolean; desc: string; super?: string;
+}
+
+// damage multiplier table: attack type vs armor type
+export const MULT: Record<AtkType, Record<Armor, number>> = {
+  blade:  { light: 1.3, heavy: 0.6, air: 1, naval: 0.7, building: 0.35, hero: 0.9, beast: 1.1 },
+  pierce: { light: 1.0, heavy: 0.5, air: 1.75, naval: 0.85, building: 0.2, hero: 0.8, beast: 1.0 },
+  siege:  { light: 0.55, heavy: 1.6, air: 1, naval: 1.5, building: 2.2, hero: 0.8, beast: 1.2 },
+  magic:  { light: 1.1, heavy: 1.1, air: 1.1, naval: 1.0, building: 0.6, hero: 1.0, beast: 1.4 },
+};
+
+const U = (d: Partial<UnitDef> & { key: string }): UnitDef => ({
+  name: d.key, faction: 'L', domain: 'ground', armor: 'light', hp: 100, speed: 2, cost: { t: 0, o: 0 },
+  supply: 1, time: 15, tier: 1, sight: 7, shape: 'infantry', size: 0.3, desc: '', ...d,
+} as UnitDef);
+const G = ['ground', 'sea'] as Domain[];
+const ALL = ['ground', 'sea', 'air'] as Domain[];
+
+export const UNITS: Record<string, UnitDef> = {};
+function addU(d: UnitDef) { UNITS[d.key] = d; }
+
+// ---------------- LAMPLIGHTERS ----------------
+addU(U({ key: 'wickling', name: 'Wickling', faction: 'L', hp: 50, speed: 2.3, cost: { t: 50, o: 0 }, time: 11, worker: true, shape: 'worker',
+  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 1.2, targets: G }, sight: 6, desc: 'Worker. Gathers timber and oil, builds lanterns and halls.' }));
+addU(U({ key: 'lampguard', name: 'Lampguard', faction: 'L', hp: 120, speed: 2.1, cost: { t: 60, o: 20 }, time: 14, shape: 'infantry',
+  attack: { type: 'blade', dmg: 11, range: 0.9, cd: 1.0, targets: G }, desc: 'Blade infantry. Strong vs light units.' }));
+addU(U({ key: 'glassbow', name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
+  attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
+addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
+  attack: { type: 'blade', dmg: 22, range: 1, cd: 1.4, targets: G }, light: 3, desc: 'Heavy cavalry carrying a burning brazier. Lights the way.' }));
+addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 150, o: 120 }, time: 26, tier: 2, shape: 'siege', supply: 2, size: 0.45,
+  attack: { type: 'siege', dmg: 55, range: 8.5, minRange: 2, cd: 4, targets: G, splash: 1.3, proj: 'shell', ignite: 0.5 }, desc: 'Siege. Crushes heavy armour, buildings and ships. Sets forests ablaze.' }));
+addU(U({ key: 'colossus', name: 'Brass Colossus', faction: 'L', armor: 'heavy', hp: 1400, speed: 1.2, cost: { t: 400, o: 400 }, time: 50, tier: 3, shape: 'colossus', supply: 6, size: 0.8,
+  attack: { type: 'siege', dmg: 65, range: 3.5, cd: 2.0, targets: G, splash: 1.6, proj: 'flame', ignite: 0.8 }, light: 6, sight: 9, desc: 'Late-game walking furnace. Flamethrower, huge light.' }));
+addU(U({ key: 'skiff', name: 'Lantern Skiff', faction: 'L', domain: 'sea', armor: 'naval', hp: 170, speed: 3.2, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5,
+  attack: { type: 'pierce', dmg: 10, range: 5.5, cd: 1.1, targets: ALL, proj: 'arrow' }, light: 3, desc: 'Fast boat. Hits ships, shores and air.' }));
+addU(U({ key: 'ironclad', name: 'Ironclad Barge', faction: 'L', domain: 'sea', armor: 'naval', hp: 520, speed: 2.0, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
+  attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'shell', ignite: 0.3 }, desc: 'Siege ship. Bombards coasts and fleets.' }));
+addU(U({ key: 'kitelight', name: 'Kitelight', faction: 'L', domain: 'air', armor: 'air', hp: 70, speed: 4.2, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,
+  light: 7, sight: 11, desc: 'Flying lantern. No weapon. Projects light where it hovers.' }));
+addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor: 'air', hp: 170, speed: 3.8, cost: { t: 100, o: 100 }, time: 22, tier: 2, shape: 'flyer', supply: 2, size: 0.45,
+  attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Gyro-fighter. Air superiority.' }));
+addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
+  attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
+addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true,
+  attack: { type: 'magic', dmg: 34, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area.' }));
+
+// ---------------- GLOAM ----------------
+addU(U({ key: 'grub', name: 'Grub', faction: 'G', hp: 55, speed: 2.3, cost: { t: 50, o: 0 }, time: 11, worker: true, shape: 'worker',
+  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 1.2, targets: G }, sight: 6, desc: 'Worker. Gnaws rot from trees, sips ichor from seeps.' }));
+addU(U({ key: 'shade', name: 'Shade', faction: 'G', hp: 95, speed: 2.9, cost: { t: 55, o: 15 }, time: 12, shape: 'infantry',
+  attack: { type: 'blade', dmg: 12, range: 0.9, cd: 1.0, targets: G }, desc: 'Fast blade swarmer. Strong vs light units.' }));
+addU(U({ key: 'spitter', name: 'Spitter', faction: 'G', hp: 65, speed: 2.2, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
+  attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'spit' }, desc: 'Pierce ranged. Shreds air.' }));
+addU(U({ key: 'brute', name: 'Husk Brute', faction: 'G', armor: 'heavy', hp: 340, speed: 1.9, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.45,
+  attack: { type: 'blade', dmg: 24, range: 1, cd: 1.5, targets: G }, dark: 3, desc: 'Heavy bruiser that sheds darkness.' }));
+addU(U({ key: 'catapult', name: 'Bone Catapult', faction: 'G', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 150, o: 120 }, time: 26, tier: 2, shape: 'siege', supply: 2, size: 0.45,
+  attack: { type: 'siege', dmg: 55, range: 8.5, minRange: 2, cd: 4, targets: G, splash: 1.3, proj: 'skull' }, desc: 'Siege. Flings skulls at heavies, buildings and ships.' }));
+addU(U({ key: 'mawlord', name: 'Mawlord', faction: 'G', armor: 'heavy', hp: 1500, speed: 1.2, cost: { t: 400, o: 400 }, time: 50, tier: 3, shape: 'colossus', supply: 6, size: 0.85,
+  attack: { type: 'siege', dmg: 60, range: 2.2, cd: 1.8, targets: G, splash: 1.5 }, dark: 7, sight: 9, desc: 'Late-game horror. Devours light around it.' }));
+addU(U({ key: 'eelrider', name: 'Eelrider', faction: 'G', domain: 'sea', armor: 'naval', hp: 160, speed: 3.5, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5,
+  attack: { type: 'pierce', dmg: 10, range: 5.5, cd: 1.1, targets: ALL, proj: 'spit' }, desc: 'Fast sea serpent rider.' }));
+addU(U({ key: 'hulk', name: 'Drowned Hulk', faction: 'G', domain: 'sea', armor: 'naval', hp: 540, speed: 1.9, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
+  attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'skull' }, dark: 3, desc: 'Rotting siege wreck that still sails.' }));
+addU(U({ key: 'moth', name: 'Murkmoth', faction: 'G', domain: 'air', armor: 'air', hp: 70, speed: 4.4, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,
+  dark: 6, sight: 11, desc: 'Flying scout. Smothers light beneath its wings.' }));
+addU(U({ key: 'wraith', name: 'Wraithwing', faction: 'G', domain: 'air', armor: 'air', hp: 165, speed: 3.9, cost: { t: 100, o: 100 }, time: 22, tier: 2, shape: 'flyer', supply: 2, size: 0.45,
+  attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Shrieking flyer. Air superiority.' }));
+addU(U({ key: 'umbral', name: 'Umbral Ray', faction: 'G', domain: 'air', armor: 'air', hp: 1000, speed: 1.7, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
+  attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb' }, dark: 8, sight: 10, desc: 'Vast sky-ray. Drops void-eggs and swallows the light.' }));
+addU(U({ key: 'murk', name: 'Mother Murk', faction: 'G', armor: 'hero', hp: 1000, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.45, hero: true,
+  attack: { type: 'magic', dmg: 32, range: 4.5, cd: 1.1, targets: ALL, proj: 'voidbolt' }, dark: 6, sight: 10, ability: 'swallow', desc: 'Hero. [F] Swallow the Light: a well of night that drains Lamplighters and births Shades.' }));
+
+// ---------------- NEUTRAL ----------------
+addU(U({ key: 'hollow', name: 'Hollow Beast', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
+  attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'Feral guardian of a relic cache.' }));
+addU(U({ key: 'leviathan', name: 'The Leviathan', faction: 'N', domain: 'sea', armor: 'beast', hp: 6000, speed: 1.8, shape: 'leviathan', size: 1.6, sight: 10,
+  attack: { type: 'siege', dmg: 70, range: 4.5, cd: 2.4, targets: ALL, splash: 1.6 }, desc: 'Ancient sea-god. Wakes at 15:00.' }));
+
+export const BLDGS: Record<string, BldgDef> = {};
+function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }
+const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 0 }, time: 30, tier: 1, sight: 7, role: 'misc', desc: '', ...d } as BldgDef);
+
+addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 4, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
+  trains: ['wickling', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings and your hero. Advance tiers here.' }));
+addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
+addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, light: 2.5, role: 'supply', desc: '+10 supply.' }));
+addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
+addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'brazier'], desc: 'Trains infantry and knights.' }));
+addB(B({ key: 'dockyard', name: 'Dockyard', faction: 'L', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, light: 3, role: 'dock', shore: true, dropoff: true, trains: ['skiff', 'ironclad'], desc: 'Shipyard. Must touch water.' }));
+addB(B({ key: 'aerie', name: 'Kite Aerie', faction: 'L', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, light: 3, role: 'air', trains: ['kitelight', 'flarewing', 'dawnbringer'], desc: 'Launches kites, gyros and zeppelins.' }));
+addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 3, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
+addB(B({ key: 'watchtower', name: 'Watchtower', faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 60 }, time: 30, light: 7, role: 'tower', sight: 9,
+  attack: { type: 'pierce', dmg: 15, range: 7, cd: 1.2, targets: ALL, proj: 'arrow' }, desc: 'Defensive tower with a great lamp.' }));
+addB(B({ key: 'sunforge', name: 'Sunforge Lance', faction: 'L', size: 4, hp: 2500, cost: { t: 600, o: 700 }, time: 90, tier: 3, light: 6, role: 'super', super: 'lance', desc: 'SUPERWEAPON. Calls down a pillar of sunfire every 3 minutes.' }));
+
+addB(B({ key: 'heart', name: 'Heart of Murk', faction: 'G', size: 4, hp: 3000, cost: { t: 450, o: 100 }, time: 90, dark: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
+  trains: ['grub', 'murk', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'spit' }, desc: 'Headquarters. Spawns Grubs and your hero. Advance tiers here.' }));
+addB(B({ key: 'gloomspire', name: 'Gloomspire', faction: 'G', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, dark: 6.5, role: 'light', sight: 6, desc: 'Spreads the dark. Build only in your darkness, so chain them outward.' }));
+addB(B({ key: 'broodpod', name: 'Brood Pod', faction: 'G', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, dark: 2.5, role: 'supply', desc: '+10 supply.' }));
+addB(B({ key: 'rotcache', name: 'Rot Cache', faction: 'G', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, dark: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
+addB(B({ key: 'den', name: 'Shade Den', faction: 'G', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, dark: 3, role: 'prod', trains: ['shade', 'spitter', 'brute'], desc: 'Births infantry and brutes.' }));
+addB(B({ key: 'grotto', name: 'Sunken Grotto', faction: 'G', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, dark: 3, role: 'dock', shore: true, dropoff: true, trains: ['eelrider', 'hulk'], desc: 'Sea lair. Must touch water.' }));
+addB(B({ key: 'roost', name: 'Moth Roost', faction: 'G', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, dark: 3, role: 'air', trains: ['moth', 'wraith', 'umbral'], desc: 'Hatches flying horrors.' }));
+addB(B({ key: 'ossuary', name: 'Ossuary', faction: 'G', size: 3, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, dark: 4, role: 'siege', trains: ['catapult', 'mawlord'], desc: 'Grows siege beasts and Mawlords.' }));
+addB(B({ key: 'lurker', name: 'Lurker Spine', faction: 'G', size: 2, hp: 800, cost: { t: 100, o: 60 }, time: 30, dark: 7, role: 'tower', sight: 9,
+  attack: { type: 'pierce', dmg: 15, range: 7, cd: 1.2, targets: ALL, proj: 'spit' }, desc: 'Defensive spine that fires barbs.' }));
+addB(B({ key: 'maw', name: 'Abyssal Maw', faction: 'G', size: 4, hp: 2500, cost: { t: 600, o: 700 }, time: 90, tier: 3, dark: 6, role: 'super', super: 'vortex', desc: 'SUPERWEAPON. Opens a devouring void every 3 minutes.' }));
+
+export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 300, o: 200, time: 50 }, tier3: { t: 500, o: 450, time: 70 } };
+export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
+export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
+export const BUILD_LIST: Record<Faction, string[]> = {
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge'],
+  G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
+};
+export const SUPER_CHARGE = 180;
+export const ABILITY_CD = 50;
+
+export const PAL = {
+  L: { main: '#e8a33c', dark: '#7a4a1a', light: '#ffd27a', accent: '#c0392b', glow: 'rgba(255,180,80,', team: '#ffb347' },
+  G: { main: '#7d4bd1', dark: '#2a1640', light: '#c49bff', accent: '#3be8b0', glow: 'rgba(150,90,255,', team: '#a070ff' },
+  N: { main: '#7a8a7a', dark: '#303a30', light: '#b8c8b0', accent: '#d0d060', glow: 'rgba(200,220,180,', team: '#b0b0a0' },
+};

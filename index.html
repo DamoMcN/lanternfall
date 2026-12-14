@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lanternfall: Wild</title>
+<meta name="claude:search" content="A real-time strategy game in the browser, played on an isometric night map where light is territory. You lead the lantern-burning Lamplighters or the shadow-dwelling Gloam against a computer opponent, gathering timber and oil, building bases, and fighting with ground, sea and air units. Glowing amber and violet light against a near-black world, with storms, eclipses, superweapons and a sea monster. Similar to classic base-building RTS games.">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#05050c;color:#e8dcc8;font-family:Georgia,'Palatino Linotype',serif;user-select:none}
+canvas#game{position:fixed;inset:0;display:block}#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+button{font-family:inherit}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 40%,rgba(255,160,60,.18),transparent 50%),radial-gradient(ellipse at 70% 60%,rgba(130,70,255,.2),transparent 50%),#05050c;overflow:auto;padding:20px}
+#menu h1{font-size:64px;letter-spacing:8px;margin:0;color:#ffd27a;text-shadow:0 0 30px rgba(255,170,60,.6),0 0 80px rgba(255,120,40,.3)}
+#menu h1 span{color:#c49bff;text-shadow:0 0 30px rgba(150,80,255,.7)}
+#menu .tag{color:#9a8f80;margin:6px 0 22px;font-style:italic}
+.row{display:flex;gap:18px;margin:8px 0;flex-wrap:wrap;justify-content:center}
+.fcard{width:300px;padding:16px;border:2px solid #333;border-radius:10px;background:rgba(20,18,26,.85);cursor:pointer;transition:.2s;display:flex;gap:12px;align-items:center}
+.fcard img{width:80px;height:80px}
+.fcard h3{margin:0 0 4px}.fcard p{margin:0;font-size:13px;color:#a89c8a}
+.fcard[data-faction=L] h3{color:#ffb347}.fcard[data-faction=G] h3{color:#b08aff}
+.fcard.on[data-faction=L]{border-color:#ffb347;box-shadow:0 0 24px rgba(255,170,60,.45)}.fcard.on[data-faction=G]{border-color:#a070ff;box-shadow:0 0 24px rgba(150,80,255,.5)}
+.chip{padding:8px 16px;border:1px solid #444;border-radius:20px;background:#15131c;color:#ccc;cursor:pointer;font-size:14px}
+.chip.on{background:#3a2c18;border-color:#ffb347;color:#ffd27a}
+.chip small{display:block;font-size:10px;color:#888}
+.lbl{color:#8a8070;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:14px}
+#start{margin-top:22px;font-size:26px;padding:12px 60px;border:2px solid #ffb347;background:linear-gradient(#5a3a14,#2a1a08);color:#ffe9b0;border-radius:8px;cursor:pointer;letter-spacing:4px;box-shadow:0 0 30px rgba(255,160,60,.35)}
+#start:hover{filter:brightness(1.3)}
+#seed{background:#111;border:1px solid #444;color:#ccc;padding:6px;width:90px;border-radius:4px}
+#menu .guide{max-width:820px;font-size:13px;color:#9a907e;margin-top:18px;line-height:1.5;text-align:center}
+#hud{display:none}
+#top{position:fixed;top:0;left:0;right:0;height:38px;display:flex;align-items:center;gap:18px;padding:0 14px;background:linear-gradient(rgba(10,8,14,.95),rgba(10,8,14,.75));border-bottom:1px solid #3a3020;font-size:15px;z-index:5}
+#top .res{display:flex;align-items:center;gap:6px}
+#top .dot{width:12px;height:12px;border-radius:50%}
+#r-s.full{color:#ff6060}
+#clock{margin-left:auto;font-variant-numeric:tabular-nums}
+#event{font-size:13px;color:#aaa;min-width:160px;text-align:right}
+#event.ev-eclipse{color:#ff5050}#event.ev-aurora{color:#80ffc0}#event.ev-storm{color:#a0b8ff}#event.ev-fog{color:#c0c8d0}
+.tb{background:#1d1a24;border:1px solid #444;color:#ddd;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:14px}
+#bottom{position:fixed;left:0;right:0;bottom:0;height:200px;display:flex;gap:10px;padding:8px;background:linear-gradient(rgba(12,10,16,.82),rgba(8,6,10,.97));border-top:2px solid #3a3020;z-index:5}
+body[data-faction=G] #bottom,body[data-faction=G] #top{border-color:#3a2a50}
+#miniwrap{width:260px;height:184px;position:relative;flex:none}
+#mini{width:260px;height:184px;cursor:pointer}
+#selinfo{flex:1;padding:6px 10px;overflow:hidden;font-size:13px;min-width:200px}
+#selinfo .hint{color:#8a8070;margin-top:40px;text-align:center}
+.single{display:flex;gap:12px}.single img{width:72px;height:72px;background:rgba(255,255,255,.04);border-radius:6px}
+.bigico{width:72px;height:72px;font-size:42px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04);border-radius:6px;flex:none}
+.nm{font-size:18px;color:#ffd27a}body[data-faction=G] .nm{color:#c49bff}
+.rank{color:#ffd700;font-size:14px}.hp{color:#8f8;margin:2px 0}.st{color:#bbb}.st.enemy{color:#f77}.ds{color:#8a8070;font-style:italic;margin-top:4px;max-width:480px}
+.queue{display:flex;gap:4px;margin-top:6px}.qi{width:36px;height:36px;border:1px solid #555;position:relative;background:#111;cursor:pointer;display:flex;align-items:center;justify-content:center}.qi img{width:32px}.qp{position:absolute;left:0;bottom:0;height:3px;background:#fc6}
+.multi{display:flex;flex-wrap:wrap;gap:6px}.mi{width:52px;height:60px;border:1px solid #444;background:#111;position:relative;cursor:pointer;text-align:center}.mi img{width:40px}.mi span{position:absolute;right:2px;top:0;font-size:12px;color:#fff}.mi .hb{position:absolute;left:3px;right:3px;bottom:3px;height:3px;background:#300}.mi .hb div{height:100%;background:#5f5}
+#card{width:380px;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:58px;gap:4px;flex:none;align-content:start}
+.cb{position:relative;background:linear-gradient(#2a2418,#15120c);border:1px solid #5a4a30;color:#eee;border-radius:5px;cursor:pointer;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}
+body[data-faction=G] .cb{background:linear-gradient(#241a34,#110c18);border-color:#4a3a6a}
+.cb:hover{filter:brightness(1.4)}.cb.dis{opacity:.45}
+.cb img{width:40px;height:40px}.cb .bico{font-size:24px;line-height:30px}
+.cb .hk{position:absolute;top:1px;left:3px;font-size:10px;color:#ffd27a}
+.cb .lb{font-size:9px;line-height:10px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb .pg{position:absolute;left:0;right:0;top:0;background:rgba(0,0,0,.55)}
+#tip{position:fixed;right:10px;bottom:212px;max-width:340px;background:rgba(10,8,14,.95);border:1px solid #5a4a30;padding:8px 10px;font-size:13px;display:none;z-index:9;border-radius:4px}
+#tip .lock{color:#f88}
+#msgs{position:fixed;top:48px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6;pointer-events:none}
+.msg{background:rgba(10,8,14,.75);padding:4px 14px;border-radius:12px;font-size:15px;transition:opacity 1.5s;color:#ffe9c0}
+.msg.fade{opacity:0}.msg.err{color:#ff8080}.msg.warn{color:#ff9050}.msg.good{color:#9fff9f}.msg.event{color:#c0d0ff;font-style:italic}.msg.tip{color:#e8dcb0;border:1px solid #5a4a30;max-width:620px;text-align:center}
+#banner{position:fixed;top:24%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;z-index:6}
+#banner.show{animation:ban 4.5s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#banner .bt{font-size:52px;letter-spacing:6px;text-shadow:0 0 30px currentColor}
+#banner .bs{font-size:18px;color:#ddd;text-shadow:0 0 6px #000}
+#modehint{position:fixed;bottom:208px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:14px;text-shadow:0 0 4px #000;z-index:6;pointer-events:none}
+#herobtn{position:fixed;left:8px;top:46px;width:48px;height:56px;cursor:pointer;z-index:6;text-align:center}
+#herobtn img{width:44px;height:44px;background:rgba(0,0,0,.5);border:1px solid #ffb347;border-radius:6px}
+#herobtn .hb{height:4px;background:#300}#herobtn .hb div{height:100%;background:#5f5}
+#herobtn .cd,#herobtn .rdy,#herobtn .dead{position:absolute;right:-4px;top:-4px;background:#000;border-radius:8px;font-size:11px;padding:1px 4px}#herobtn .rdy{color:#ff0}#herobtn .dead{position:static;color:#f66}
+#idlebtn{position:fixed;left:8px;top:110px;background:rgba(0,0,0,.6);border:1px solid #886;padding:3px 7px;font-size:12px;cursor:pointer;z-index:6;border-radius:4px;display:none}
+#help{position:fixed;inset:60px 15% 220px;background:rgba(10,8,14,.96);border:1px solid #5a4a30;padding:18px 26px;overflow:auto;z-index:20;display:none;font-size:14px;line-height:1.5}
+#help h2{color:#ffd27a;margin-top:0}#help table{border-collapse:collapse}#help td,#help th{border:1px solid #333;padding:3px 8px;text-align:center}
+#end{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.82);z-index:30}
+#end-title{font-size:80px;letter-spacing:10px;text-shadow:0 0 40px currentColor}
+#end table{border-collapse:collapse;margin:16px}#end td,#end th{padding:4px 16px;border-bottom:1px solid #333}
+#again{font-size:20px;padding:8px 30px;background:#2a1a08;color:#ffe9b0;border:1px solid #ffb347;border-radius:6px;cursor:pointer;margin-top:10px}
+</style></head><body>
+<canvas id="game"></canvas><div id="vig"></div>
+<div id="menu">
+  <h1>LANTERN<span>FALL</span>: WILD</h1>
+  <div class="tag">The world has gone dark. Light is territory. Choose who you are.</div>
+  <div class="row">
+    <div class="fcard on" data-faction="L"><div id="lp-icon"></div><div><h3>The Lamplighters</h3><p>Burn oil to push back the night. Build only in your light. Your folk wither in the dark. Hero: Lady Wick. Superweapon: the Sunforge Lance.</p></div></div>
+    <div class="fcard" data-faction="G"><div id="gl-icon"></div><div><h3>The Gloam</h3><p>Creatures of the deep night. Build only in your darkness, regenerate in shadow, burn in strong light. Hero: Mother Murk. Superweapon: the Abyssal Maw.</p></div></div>
+  </div>
+  <div class="lbl">Difficulty</div>
+  <div class="row"><button class="chip" data-diff="easy">Easy</button><button class="chip on" data-diff="normal">Normal</button><button class="chip" data-diff="hard">Hard</button></div>
+  <div class="lbl">Mutators (optional chaos)</div>
+  <div class="row">
+    <button class="chip" data-mut="meteors">☄ Meteor Shower<small>falling stars leave shards</small></button>
+    <button class="chip" data-mut="wildfire">🔥 Wildfire<small>forests burn fast</small></button>
+    <button class="chip" data-mut="chaosWeather">⛈ Chaos Weather<small>events every minute</small></button>
+    <button class="chip" data-mut="goldRush">💰 Gold Rush<small>double gathering</small></button>
+    <button class="chip" data-mut="glassCannons">💥 Glass Cannons<small>double damage</small></button>
+    <button class="chip" data-mut="endlessNight">🌑 Endless Night<small>light shrinks</small></button>
+    <button class="chip" data-mut="turbo">⏩ Turbo<small>start at 1.5× speed</small></button>
+  </div>
+  <div class="row" style="align-items:center;gap:8px"><span class="lbl" style="margin:0">Map seed</span><input id="seed"></div>
+  <button id="start">BEGIN</button>
+  <div class="guide">Gather timber from forests and oil from glowing seeps. Chain Lamp Posts (or Gloomspires) outward to claim land. Ground, sea and air units counter each other: <b>blade</b> cuts light units, <b>pierce</b> shreds air, <b>siege</b> smashes heavy armour, ships and buildings. Capture lighthouses and shrines, plunder relic caches and sunken wrecks, and beware the Leviathan that wakes at 15:00. Press <b>?</b> in game for controls.</div>
+</div>
+<div id="hud">
+  <div id="top">
+    <div class="res"><div class="dot" style="background:#9a6a3a"></div><span id="r-t"></span></div>
+    <div class="res"><div class="dot" style="background:#3be8b0"></div><span id="r-o"></span></div>
+    <div class="res"><span id="r-s"></span></div>
+    <div class="res" id="r-tier"></div>
+    <div id="clock"></div><div id="event"></div>
+    <button class="tb" id="btn-pause" title="Pause (F10)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
+  </div>
+  <div id="herobtn"></div><div id="idlebtn"></div>
+  <div id="msgs"></div><div id="banner"></div><div id="modehint"></div>
+  <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
+  <div id="tip"></div>
+  <div id="help">
+    <h2>How to play</h2>
+    <p><b>Mouse:</b> left-click/drag to select · double-click selects all of a type · right-click to move, attack, gather, build, repair or set a rally point · mouse wheel zooms · middle-drag or arrow keys or screen edges pan · minimap click to jump, right-click to send units.</p>
+    <p><b>Keys:</b> A attack-move · S stop · H hold · P patrol · F hero ability / fire superweapon · Ctrl+1-9 make group, 1-9 recall (double-tap to jump) · F1 or ` select hero · F2 select army · . idle worker · Space jump to last alert · Home jump to base · Shift queues orders or places several buildings · Esc cancel · F10 pause.</p>
+    <p><b>Light & dark:</b> Lamplighters build only in their light and slowly lose health in darkness. The Gloam build only in their darkness, heal in shadow, deal +20% damage there and burn in strong light. Burning forests, flares and lightning create light. Kitelights and Murkmoths carry light or darkness with them.</p>
+    <table><tr><th>Attack \ Armour</th><th>Light</th><th>Heavy</th><th>Air</th><th>Naval</th><th>Building</th></tr>
+    <tr><td>Blade</td><td>130%</td><td>60%</td><td>can't hit</td><td>70%</td><td>35%</td></tr>
+    <tr><td>Pierce</td><td>100%</td><td>50%</td><td>175%</td><td>85%</td><td>20%</td></tr>
+    <tr><td>Siege</td><td>55%</td><td>160%</td><td>can't hit</td><td>150%</td><td>220%</td></tr>
+    <tr><td>Magic (heroes)</td><td>110%</td><td>110%</td><td>110%</td><td>100%</td><td>60%</td></tr></table>
+    <p><b>World:</b> Lighthouses flood the area with your light/dark and give oil. Ember Shrines give +15% damage. Relic Caches (guarded) give loot, veteran champions or faster gathering. Ships salvage Sunken Wrecks. The Leviathan rises at 15:00. Every few minutes a world event hits: Blood Eclipse, Thunderstorm, Aurora, or Fog. Units rank up with kills (★). Each side has one hero and a tier-3 superweapon.</p>
+    <p style="color:#888">Click anywhere to close.</p>
+  </div>
+</div>
+<div id="end"><div id="end-title"></div><div id="end-stats"></div><canvas id="chart" width="520" height="160"></canvas><button id="again">Play again</button></div>
+<script>/*BUNDLE*/</script>
+</body></html>

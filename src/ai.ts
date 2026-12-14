@@ -1,0 +1,263 @@
+// Computer opponent. One brain, three difficulty settings, works for either faction.
+import { Game, Ent } from './game';
+import { BLDGS, UNITS, BUILD_LIST, TIER_COST } from './data';
+import { N } from './map';
+
+interface Diff { tick: number; workers: number; firstAttack: number; waveGrow: number; maxBuild: number; micro: boolean; expand: number }
+const DIFFS: Record<string, Diff> = {
+  easy: { tick: 1.6, workers: 14, firstAttack: 720, waveGrow: 600, maxBuild: 0.6, micro: false, expand: 50 },
+  normal: { tick: 1.0, workers: 22, firstAttack: 400, waveGrow: 900, maxBuild: 1, micro: true, expand: 35 },
+  hard: { tick: 0.6, workers: 30, firstAttack: 300, waveGrow: 1300, maxBuild: 1.4, micro: true, expand: 25 },
+};
+
+export class AI {
+  d: Diff; t = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; rallyPt: { x: number; y: number };
+  role: Record<string, string> = {};
+  constructor(public g: Game, me: number) {
+    this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
+    const f = g.players[me].faction;
+    for (const k of BUILD_LIST[f]) this.role[BLDGS[k].role] = k;
+    const s = g.starts[me], o = g.starts[1 - me];
+    this.rallyPt = { x: s.x + (o.x - s.x) * 0.15, y: s.y + (o.y - s.y) * 0.15 };
+    this.lastWave = 0;
+  }
+  get p() { return this.g.players[this.me]; }
+  mine(kind: 'unit' | 'bldg') { return this.g.list.filter(e => !e.dead && e.owner === this.me && e.kind === kind); }
+  update(dt: number) {
+    this.t += dt; if (this.t < this.d.tick) return; this.t = 0;
+    const g = this.g; if (!this.p.alive || g.winner >= 0) return;
+    const units = this.mine('unit'), bldgs = this.mine('bldg');
+    const workers = units.filter(u => u.u!.worker), army = units.filter(u => !u.u!.worker && !u.u!.hero || u.u!.hero);
+    const hq = bldgs.find(b => b.b!.role === 'hq' && b.built) || bldgs[0];
+    if (!hq) return;
+    const count = (key: string) => bldgs.filter(b => b.key === key).length;
+    const has = (role: string) => bldgs.some(b => b.b!.role === role);
+    const hasBuilt = (role: string) => bldgs.some(b => b.b!.role === role && b.built);
+    const building = bldgs.some(b => !b.built && b.b!.role === 'supply');
+    // ---- economy
+    this.manageWorkers(workers, hq);
+    if (workers.length < this.d.workers && hq.prod!.length < 2) g.train(hq.id, this.p.faction === 'L' ? 'wickling' : 'grub');
+    // supply
+    const pendingSupply = bldgs.filter(b => !b.built && b.b!.supply).length * 10;
+    if (this.p.cap + pendingSupply - this.p.supply < 8 + this.p.cap * 0.1 && this.p.cap + pendingSupply < 200 && (!building || this.p.cap > 60)) this.build(this.role.supply, hq, workers);
+    // ---- rebuild the economy first if it collapsed
+    if (workers.length < 10 && g.time > 120) { if (hq.prod!.length < 3) g.train(hq.id, this.p.faction === 'L' ? 'wickling' : 'grub'); }
+    const broke = workers.length < 8 && g.time > 120;
+    // ---- build order
+    const time = g.time; const tier = this.p.tier;
+    const want: [string, number, number][] = [ // role, count, min time
+      ['prod', 1, 60], ['light', 1, 90], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
+    ];
+    if (tier >= 2) want.push(['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
+    if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
+    if (!broke) for (const [role, n, tmin] of want) {
+      if (time < tmin / this.d.maxBuild) continue;
+      const k = this.role[role]; if (!k) continue;
+      if (bldgs.filter(b => b.b!.role === role).length < n) { if (this.build(k, hq, workers)) break; }
+    }
+    // tier up
+    if (tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier2)) g.train(hq.id, 'tier2');
+    if (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier3)) g.train(hq.id, 'tier3');
+    // light expansion toward resources/objectives
+    if (time - this.lastLight > this.d.expand && time > 120) { this.lastLight = time; this.expandLight(hq, workers); }
+    // ---- hero
+    const hero = g.get(this.p.heroId);
+    if (!hero && this.p.heroDeadT <= 0 && time > 240 && !hq.prod!.some(q => UNITS[q.key]?.hero)) g.train(hq.id, this.p.faction === 'L' ? 'wick' : 'murk');
+    if (hero && this.p.heroCd <= 0) {
+      let n = 0, sx = 0, sy = 0; g.near(hero.x, hero.y, 8, e => { if (e.kind === 'unit' && g.isEnemy(this.me, e.owner) && e.owner < 2) { n++; sx += e.x; sy += e.y; } });
+      if (n >= 3) g.useAbility(hero.id, sx / n, sy / n);
+    }
+    // ---- army production (save up for tier advances when due)
+    const saving = (tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod')) || (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege')) || (tier === 3 && !has('super') && time > 1500 / this.d.maxBuild);
+    if ((!saving && !broke) || Math.random() < 0.25 || this.findThreat(bldgs)) this.produce(bldgs, units);
+    // ---- superweapon
+    for (const b of bldgs) if (b.b!.super && b.built && b.charge! >= 180) { const t = this.bestStrike(); if (t) g.fireSuper(b.id, t.x, t.y); }
+    // ---- defence
+    const threat = this.findThreat(bldgs);
+    const fighters = army.filter(u => u.u!.attack);
+    if (threat) {
+      for (const u of fighters) if (u.order!.type !== 'attack' && Math.hypot(u.x - threat.x, u.y - threat.y) < 45) g.cmdMove([u.id], threat.x, threat.y, true);
+      return;
+    }
+    // ---- attack waves
+    const value = fighters.reduce((s, u) => s + u.u!.cost.t + u.u!.cost.o, 0);
+    const need = 900 + this.waveN * 500 * (this.d.waveGrow / 900);
+    const timeOk = time > this.d.firstAttack && time - this.lastWave > 90;
+    if (timeOk && (value > need || (time - this.lastWave > 300 && value > need * 0.6))) {
+      this.lastWave = time; this.waveN++; this.attacking = true;
+      if (this.me !== g.human) g.onEvent('wave', { n: this.waveN });
+      const tgt = this.attackTarget();
+      if (tgt) { const ids = fighters.filter(u => !u.u!.hero || u.hp > u.maxHp * 0.5).map(u => u.id); g.cmdMove(ids, tgt.x, tgt.y, true); }
+      // escorts: light-bearers / darkness-bearers follow
+      const support = units.filter(u => u.key === 'kitelight' || u.key === 'moth');
+      if (tgt && support.length) g.cmdMove(support.map(u => u.id), tgt.x, tgt.y, false);
+    } else {
+      // idle army gathers at rally; objective squads
+      if (time - this.lastObj > 60 && fighters.length >= 6) { this.lastObj = time; this.sendObjectiveSquad(fighters); }
+      for (const u of fighters) if (u.order!.type === 'idle' && Math.hypot(u.x - this.rallyPt.x, u.y - this.rallyPt.y) > 10 && !(u as any)._squad) g.cmdMove([u.id], this.rallyPt.x + (Math.random() - 0.5) * 6, this.rallyPt.y + (Math.random() - 0.5) * 6, true);
+      // continue pushing if attack was ongoing and army still large
+      if (this.attacking) { const idle = fighters.filter(u => u.order!.type === 'idle' && !(u as any)._squad && Math.hypot(u.x - this.rallyPt.x, u.y - this.rallyPt.y) > 25); const tgt = this.attackTarget(); if (tgt && idle.length) g.cmdMove(idle.map(u => u.id), tgt.x, tgt.y, true); }
+    }
+    // ships: hunt wrecks and enemy ships
+    for (const s of units.filter(u => u.u!.domain === 'sea' && u.order!.type === 'idle')) {
+      const wreck = g.list.find(o => !o.dead && o.kind === 'obj' && o.objKind === 'wreck');
+      if (wreck && Math.random() < 0.5) g.cmdMove([s.id], wreck.x, wreck.y, true);
+      else { const tgt = this.attackTarget(); if (tgt && time - this.lastWave < 60) g.cmdMove([s.id], tgt.x, tgt.y, true); }
+    }
+    void count; void has;
+  }
+  manageWorkers(workers: Ent[], hq: Ent) {
+    const g = this.g; const p = this.p;
+    const isOil = (w: Ent) => (w.order!.type === 'gather' && !!w.order!.target) || (w.order!.type === 'return' && w.carryType === 'o');
+    const isTree = (w: Ent) => (w.order!.type === 'gather' && !w.order!.target) || (w.order!.type === 'return' && w.carryType === 't');
+    const ratio = p.res.o > p.res.t * 1.5 + 200 ? 0.15 : p.res.o * 1.5 + 200 < p.res.t ? 0.55 : 0.35;
+    const want = Math.round(workers.length * ratio);
+    let oilW = workers.filter(isOil).length;
+    const seep = this.nearestSafeSeep(hq);
+    for (const w of workers) {
+      if (w.order!.type !== 'idle') continue;
+      if (seep && oilW < want) { g.cmdGather([w.id], seep.id, 0); oilW++; continue; }
+      const t = g.findNearestTree(Math.floor(w.x), Math.floor(w.y), 14, undefined, this.me);
+      if (t >= 0) g.cmdGather([w.id], 0, t);
+      else { const t2 = g.findNearestTree(Math.floor(hq.x), Math.floor(hq.y), 30, undefined, this.me); if (t2 >= 0) g.cmdGather([w.id], 0, t2); }
+    }
+    // rebalance a couple of workers per tick
+    if (seep && oilW < want - 1) { for (const w of workers.filter(w => isTree(w) && !w.carry).slice(0, 2)) g.cmdGather([w.id], seep.id, 0); }
+    else if (oilW > want + 2) { for (const w of workers.filter(w => isOil(w) && !w.carry).slice(0, 2)) { const t = g.findNearestTree(Math.floor(w.x), Math.floor(w.y), 16, undefined, this.me); if (t >= 0) g.cmdGather([w.id], 0, t); } }
+  }
+  nearestSafeSeep(hq: Ent) {
+    const g = this.g; let best: Ent | undefined, bd = 1e9;
+    const f = this.p.faction;
+    for (const r of g.list) {
+      if (r.dead || r.kind !== 'res') continue; const i = g.tileOf(r.x, r.y);
+      const ok = f === 'L' ? g.eff[i] > 0.3 : g.eff[i] < 0.5;
+      const d = Math.hypot(r.x - hq.x, r.y - hq.y) + (ok ? 0 : 40);
+      // nearest dropoff
+      if (d < bd && d < 40) { bd = d; best = r; }
+    }
+    return best;
+  }
+  findSpot(key: string, ax: number, ay: number, maxR = 22): { x: number; y: number } | null {
+    const g = this.g; const b = BLDGS[key];
+    let best: { x: number; y: number } | null = null, bd = 1e9;
+    for (let k = 0; k < 220; k++) {
+      const r = 2 + Math.random() * maxR, a = Math.random() * Math.PI * 2;
+      const tx = Math.floor(ax + Math.cos(a) * r - b.size / 2), ty = Math.floor(ay + Math.sin(a) * r - b.size / 2);
+      if (!g.canPlace(this.me, key, tx, ty).ok) continue;
+      // keep a 1-tile margin around other buildings so paths stay open
+      let crowd = false;
+      for (let y = ty - 1; y <= ty + b.size && !crowd; y++) for (let x = tx - 1; x <= tx + b.size; x++) { if (!g.inMap(x, y)) continue; const o = g.occ[y * N + x]; if (o && g.get(o)?.kind === 'bldg') { crowd = true; break; } }
+      if (crowd && b.size > 1) continue;
+      const d = r + (b.role === 'super' ? -r * 0.5 : 0);
+      if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+      if (k > 60 && best) break;
+    }
+    return best;
+  }
+  build(key: string, hq: Ent, workers: Ent[]): boolean {
+    const g = this.g; if (!key) return false; const b = BLDGS[key];
+    if (!g.afford(this.p, b.cost) || b.tier > this.p.tier) return false;
+    let spot: { x: number; y: number } | null = null;
+    if (b.role === 'dropoff') { const s = this.nearestSafeSeep(hq); if (s && Math.hypot(s.x - hq.x, s.y - hq.y) > 9) spot = this.findSpot(key, s.x, s.y, 6); if (!spot) return false; }
+    else if (b.shore) {
+      // look for shore near base
+      for (let r = 6; r < 40 && !spot; r += 4) spot = this.findSpot(key, hq.x, hq.y, r);
+    } else {
+      spot = this.findSpot(key, hq.x, hq.y, b.role === 'tower' ? 14 : 16);
+      if (!spot) { const anchors = this.mine('bldg').filter(o => o.built); for (let k = 0; k < 4 && !spot; k++) { const a = anchors[Math.floor(Math.random() * anchors.length)]; if (a) spot = this.findSpot(key, a.x, a.y, 12); } }
+      if (!spot) spot = this.findSpot(key, hq.x, hq.y, 28);
+    }
+    if (!spot) return false;
+    const free = workers.filter(w => w.order!.type === 'gather' || w.order!.type === 'idle').sort((a, c) => Math.hypot(a.x - spot!.x, a.y - spot!.y) - Math.hypot(c.x - spot!.x, c.y - spot!.y));
+    const n = b.size >= 3 ? 2 : 1; const ids = free.slice(0, n).map(w => w.id);
+    if (!ids.length) return false;
+    return g.cmdBuild(ids, key, spot.x, spot.y);
+  }
+  expandLight(hq: Ent, workers: Ent[]) {
+    const g = this.g; const key = this.role.light; const b = BLDGS[key];
+    if (!g.afford(this.p, b.cost)) return;
+    // targets: seeps and objectives not in our territory, nearest first
+    const f = this.p.faction;
+    const inTerr = (x: number, y: number) => { const i = g.tileOf(x, y); return f === 'L' ? g.eff[i] >= 0.45 : g.darkG[i] >= 0.45; };
+    const targets = g.list.filter(e => !e.dead && (e.kind === 'res' || (e.kind === 'obj' && (e.objKind === 'lighthouse' || e.objKind === 'shrine'))) && !inTerr(e.x, e.y))
+      .sort((a, c) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(c.x - hq.x, c.y - hq.y));
+    const tgt = targets[0]; if (!tgt || Math.hypot(tgt.x - hq.x, tgt.y - hq.y) > 60) return;
+    let best: { x: number; y: number } | null = null, bd = 1e9;
+    for (let k = 0; k < 400; k++) {
+      const r = Math.random() * 30, a = Math.random() * Math.PI * 2; const tx = Math.floor(tgt.x + Math.cos(a) * r), ty = Math.floor(tgt.y + Math.sin(a) * r);
+      if (!g.inMap(tx, ty) || !inTerr(tx + 0.5, ty + 0.5)) continue;
+      if (!g.canPlace(this.me, key, tx, ty).ok) continue;
+      const d = Math.hypot(tx - tgt.x, ty - tgt.y); if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+    }
+    if (!best) return;
+    const w = workers.filter(w => w.order!.type === 'gather' || w.order!.type === 'idle').sort((a, c) => Math.hypot(a.x - best!.x, a.y - best!.y) - Math.hypot(c.x - best!.x, c.y - best!.y))[0];
+    if (w) g.cmdBuild([w.id], key, best.x, best.y);
+  }
+  produce(bldgs: Ent[], units: Ent[]) {
+    const g = this.g; const f = this.p.faction;
+    // enemy composition
+    const enemy = g.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === 1 - this.me && !e.u!.worker);
+    const air = enemy.filter(e => e.u!.domain === 'air').length, heavy = enemy.filter(e => e.u!.armor === 'heavy').length, light = enemy.filter(e => e.u!.armor === 'light').length;
+    const tot = Math.max(8, enemy.length);
+    const mine = (k: string) => units.filter(u => u.key === k).length;
+    for (const b of bldgs) {
+      if (!b.built || !b.b!.trains || b.b!.role === 'hq' || b.prod!.length >= 2) continue;
+      const opts = b.b!.trains.filter(k => UNITS[k] && UNITS[k].tier <= this.p.tier);
+      if (!opts.length) continue;
+      let pick = opts[0];
+      const role = b.b!.role;
+      if (role === 'prod') {
+        const [inf, arch, hv] = opts.concat(opts, opts);
+        if (air / tot > 0.25) pick = arch;
+        else if (heavy / tot > 0.35 && opts.length > 2) pick = Math.random() < 0.5 ? hv : inf;
+        else if (light / tot > 0.5) pick = Math.random() < 0.6 ? inf : (opts[2] || arch);
+        else pick = [inf, inf, arch, opts[2] || arch][Math.floor(Math.random() * 4)];
+      } else if (role === 'air') {
+        const light = f === 'L' ? 'kitelight' : 'moth';
+        if (mine(light) < 2) pick = light;
+        else pick = opts.length > 2 && Math.random() < 0.4 ? opts[2] : opts[1] || opts[0];
+      } else if (role === 'dock') {
+        if (units.filter(u => u.u!.domain === 'sea').length >= 4 + this.p.tier * 2) continue;
+        pick = opts.length > 1 && Math.random() < 0.5 ? opts[1] : opts[0];
+      } else if (role === 'siege') {
+        pick = opts.length > 1 && Math.random() < 0.35 ? opts[1] : opts[0];
+      }
+      if (pick && g.afford(this.p, UNITS[pick].cost)) g.train(b.id, pick);
+    }
+  }
+  findThreat(bldgs: Ent[]) {
+    const g = this.g;
+    for (const b of bldgs) {
+      let t: Ent | undefined;
+      g.near(b.x, b.y, 11, e => { if (!t && e.kind === 'unit' && e.owner === 1 - this.me && !e.u!.worker && Math.hypot(e.x - b.x, e.y - b.y) < 11) t = e; });
+      if (t) return t;
+    }
+    return undefined;
+  }
+  attackTarget() {
+    const g = this.g; const s = g.starts[this.me];
+    let best: Ent | undefined, bd = 1e9;
+    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.owner === 1 - this.me) { const d = Math.hypot(e.x - s.x, e.y - s.y) + (e.b!.role === 'light' ? 10 : 0); if (d < bd) { bd = d; best = e; } }
+    return best;
+  }
+  bestStrike() {
+    const g = this.g; let best: { x: number; y: number } | null = null, bv = 0;
+    for (const e of g.list) {
+      if (e.dead || e.owner !== 1 - this.me || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
+      let v = 0; g.near(e.x, e.y, 5, o => { if (o.owner === 1 - this.me && Math.hypot(o.x - e.x, o.y - e.y) < 5) v += o.kind === 'bldg' ? 300 : (o.u!.cost.t + o.u!.cost.o); });
+      if (v > bv) { bv = v; best = { x: e.x, y: e.y }; }
+    }
+    return best;
+  }
+  sendObjectiveSquad(fighters: Ent[]) {
+    const g = this.g; const s = g.starts[this.me];
+    const objs = g.list.filter(o => !o.dead && o.kind === 'obj' && ((o.objKind === 'lighthouse' || o.objKind === 'shrine') ? o.capOwner !== this.me : o.objKind === 'cache'))
+      .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+    const o = objs[0]; if (!o || Math.hypot(o.x - s.x, o.y - s.y) > 75) return;
+    const squad = fighters.filter(u => u.order!.type === 'idle' && u.u!.domain === 'ground').slice(0, o.objKind === 'cache' ? 6 : 4);
+    if (squad.length < 3) return;
+    for (const u of squad) (u as any)._squad = true;
+    g.cmdMove(squad.map(u => u.id), o.x, o.y, true);
+    setTimeout(() => squad.forEach(u => (u as any)._squad = false), 60000);
+  }
+}
