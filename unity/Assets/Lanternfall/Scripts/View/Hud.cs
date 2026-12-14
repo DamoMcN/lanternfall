@@ -322,7 +322,6 @@ namespace Lanternfall.View
         {
             var col = cls switch { "err" => Pal.Hex("#ff7070"), "warn" => Pal.Hex("#ffb060"), "good" => Pal.Hex("#90ff90"), "event" => Pal.Hex("#c8b8ff"), "tip" => Pal.Hex("#a8dcff"), _ => Pal.Hex("#ece4d4") };
             var rt = Rt(msgBox, "Msg", Vector2.zero, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(700, 30));
-            var bg = rt.gameObject.AddComponent<Image>(); bg.color = new Color(0, 0, 0, 0.45f); bg.raycastTarget = false;
             var hl = rt.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.padding = new RectOffset(10, 10, 4, 4); hl.childControlHeight = true; hl.childControlWidth = true;
             var t = Fill(rt, text, cls == "tip" ? 19 : 21, col, TextAnchor.MiddleLeft);
             rt.SetAsFirstSibling();

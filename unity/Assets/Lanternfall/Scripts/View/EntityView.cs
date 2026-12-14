@@ -12,7 +12,7 @@ namespace Lanternfall.View
         {
             public GameObject go; public Transform body; public Light light; public float baseIntensity;
             public Transform ring; public Transform hpBg, hpFill; public Renderer[] rends; public bool hidden;
-            public Vector3 smooth; public float bob; public string sig; public Transform flame;
+            public Vector3 smooth; public float bob; public string sig; public Transform flame; public Vector3 flameBase;
         }
 
         Game g; MapView map; Camera cam;
@@ -96,7 +96,7 @@ namespace Lanternfall.View
                     v.light.intensity = v.baseIntensity * flick * on * evm;
                     if (e.kind == "obj") UpdateObjLight(e, v);
                 }
-                if (v.flame != null) v.flame.localScale = Vector3.one * (0.9f + 0.15f * Mathf.Sin(t * 11 + e.id));
+                if (v.flame != null) { if (v.flameBase == Vector3.zero) v.flameBase = v.flame.localScale; v.flame.localScale = v.flameBase * (0.9f + 0.15f * Mathf.Sin(t * 11 + e.id)); }
 
                 // selection ring + health bar
                 bool sel = selection.Contains(e.id);
@@ -185,7 +185,7 @@ namespace Lanternfall.View
             => Build.Mesh(current, mesh, new Vector3(x, y, z), new Vector3(sx, sy, sz), m, new Vector3(rx, ry, rz));
         void Lamp(Vis v, float y, Color c, float range, float intensity, float bulb = 0.22f, float x = 0, float z = 0)
         {
-            var go = P(PrimitiveType.Sphere, x, y, z, bulb, bulb, bulb, Mats.Solid(c, 2.2f));
+            bulb *= 0.85f; var go = P(PrimitiveType.Sphere, x, y, z, bulb, bulb, bulb, Mats.Solid(c, 1.6f));
             go.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             v.flame = go.transform;
             v.light = Build.PointLight(v.go.transform, new Vector3(x, y + 0.2f, z), c, range, intensity);
@@ -207,7 +207,7 @@ namespace Lanternfall.View
                     P(PrimitiveType.Sphere, 0, 0.62f, 0, 0.2f, 0.2f, 0.2f, skin);
                     P(PrimitiveType.Cube, 0, 0.28f, -0.15f, 0.2f, 0.22f, 0.1f, dark); // pack
                     P(PrimitiveType.Cylinder, 0.14f, 0.35f, 0.06f, 0.03f, 0.2f, 0.03f, Mats.Solid(Pal.Hex("#6a4a2a")), 30, 0, 0);
-                    if (f == 'L') Lamp(v, 0.55f, Pal.LLight, 1.6f, 0.6f, 0.07f, 0.14f, 0.18f);
+                    if (f == 'L') Lamp(v, 0.55f, Pal.LLight, 1.4f, 0.22f, 0.06f, 0.14f, 0.18f);
                     break;
                 case "infantry":
                     P(PrimitiveType.Capsule, 0, 0.34f, 0, 0.3f, 0.34f, 0.3f, main);

@@ -193,10 +193,8 @@ namespace Lanternfall.View
                 {
                     case "flare":
                         {
-                            var it = Get(z, "discAdd"); it.go.transform.position = Iso.W(z.x, z.y, gy + 0.1f); it.go.transform.localScale = new Vector3(9, 1, 9);
-                            Tint(it, new Color(1, 0.9f, 0.6f, 0.18f * fade));
                             var l = Get((z, 1), "light"); l.go.transform.position = Iso.W(z.x, z.y, gy + 4); l.go.transform.localScale = Vector3.zero;
-                            l.light.color = Pal.Hex("#ffe9a8"); l.light.range = 14; l.light.intensity = 7 * fade;
+                            l.light.color = Pal.Hex("#ffe9a8"); l.light.range = 13; l.light.intensity = 4.5f * fade;
                             break;
                         }
                     case "swallow":
@@ -215,10 +213,10 @@ namespace Lanternfall.View
                             Tint(it, new Color(1, 0.85f, 0.4f, firing ? 0.9f * fade : 0.4f + 0.4f * Mathf.Sin(time * 12)));
                             if (firing && z.t < z.delay + 4.5f)
                             {
-                                var p = Get((z, 1), "pillar"); p.go.transform.position = Iso.W(z.x, z.y, gy + 15); p.go.transform.localScale = new Vector3(z.r * 1.1f, 15, z.r * 1.1f);
-                                Tint(p, new Color(1, 0.9f, 0.55f, 0.55f) * new Color(2.5f, 2.5f, 2.5f, 1));
+                                var p = Get((z, 1), "pillar"); p.go.transform.position = Iso.W(z.x, z.y, gy + 15); p.go.transform.localScale = new Vector3(z.r * 0.45f, 15, z.r * 0.45f);
+                                Tint(p, new Color(1, 0.9f, 0.55f, 0.45f * fade) * new Color(1.6f, 1.6f, 1.6f, 1));
                                 var l = Get((z, 2), "light"); l.go.transform.position = Iso.W(z.x, z.y, gy + 3); l.go.transform.localScale = Vector3.zero;
-                                l.light.color = Pal.Hex("#fff0a0"); l.light.range = 20; l.light.intensity = 12;
+                                l.light.color = Pal.Hex("#fff0a0"); l.light.range = 16; l.light.intensity = 6;
                             }
                             break;
                         }
