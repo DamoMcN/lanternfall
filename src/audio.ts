@@ -66,6 +66,7 @@ export class Sound {
       case 'thunder': this.noise(0.15, 6000, 0.5, 'highpass'); this.noise(2.5, 200, 0.7, 'lowpass', 0.1, 1, 0.4); break;
       case 'flare': this.tone(300, 1.2, 'sawtooth', 0.12, 6); this.noise(1.0, 3000, 0.25, 'bandpass', 0, 0.7); this.tone(1200, 1.5, 'sine', 0.1, 1.5, 0.2); break;
       case 'swallow': this.tone(400, 1.6, 'sawtooth', 0.15, 0.1); this.noise(1.5, 300, 0.3, 'lowpass', 0, 2, 0.3); break;
+      case 'firebreak': this.noise(0.7, 5000, 0.18 * v, 'highpass', 0, 1, 0.1); [1047, 1319, 1568].forEach((f, i) => this.tone(f, 0.35, 'sine', 0.07 * v, 0.9, i * 0.06)); break;
       case 'lance': this.noise(0.5, 1500, 0.4, 'bandpass', 0, 0.5); this.tone(110, 0.6, 'sawtooth', 0.2, 0.7); break;
       case 'vortexboom': this.noise(2, 150, 0.8); this.tone(40, 2, 'sine', 0.6, 0.5); break;
       case 'rankup': this.tone(784, 0.1, 'square', 0.06); this.tone(1047, 0.1, 'square', 0.06, 0, 0.08); this.tone(1319, 0.2, 'square', 0.06, 0, 0.16); break;

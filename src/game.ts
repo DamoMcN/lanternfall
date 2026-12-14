@@ -10,7 +10,7 @@ export interface Ent {
   // unit
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep'; id: number; tile: number };
-  xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
+  fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number }[]; rally?: { x: number; y: number };
@@ -32,6 +32,7 @@ export class Game {
   rng: RNG; time = 0; nextId = 1;
   terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array;
   fire = new Float32Array(N * N); burning = new Set<number>();
+  firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
   lightL = new Float32Array(N * N); darkG = new Float32Array(N * N); eff = new Float32Array(N * N);
   vis = new Uint8Array(N * N); explored = new Uint8Array(N * N);
@@ -269,6 +270,32 @@ export class Game {
     this.onEvent('ability', { owner: h.owner, kind: h.u!.ability });
     return true;
   }
+  fbSpec(e: Ent | undefined) { if (!e || e.kind !== 'unit') return null; if (e.u!.hero) return { len: 8, reach: 9, cd: 50 }; if (e.u!.domain === 'air') return { len: e.u!.tier === 3 ? 22 : 16, reach: 7, cd: 20 }; return null; }
+  fbLine(x0: number, y0: number, x1: number, y1: number, len: number) {
+    let ax = Math.floor(x0), ay = Math.floor(y0), bx = Math.floor(x1), by = Math.floor(y1);
+    // clamp length (in tiles along the 4-connected path)
+    const tot = Math.abs(bx - ax) + Math.abs(by - ay);
+    if (tot > len) { const k = len / tot; bx = Math.round(ax + (bx - ax) * k); by = Math.round(ay + (by - ay) * k); }
+    const out: number[] = [ay * N + ax]; let x = ax, y = ay; const nx = Math.abs(bx - ax), ny = Math.abs(by - ay), sx = Math.sign(bx - ax), sy = Math.sign(by - ay);
+    // 4-connected line: step in x or y, never diagonally, so fire can't slip through corners
+    for (let ix = 0, iy = 0; ix < nx || iy < ny;) { if ((0.5 + ix) / nx < (0.5 + iy) / ny) { x += sx; ix++; } else { y += sy; iy++; } if (this.inMap(x, y)) out.push(y * N + x); }
+    return out;
+  }
+  cmdFirebreak(uid: number, x0: number, y0: number, x1: number, y1: number): boolean {
+    const e = this.get(uid); const sp = this.fbSpec(e); if (!e || !sp) return false;
+    if ((e.fbCd || 0) > 0) { if (e.owner === this.human) this.onEvent('error', 'Firebreak recharging (' + Math.ceil(e.fbCd!) + 's)'); return false; }
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (Math.hypot(mx - e.x, my - e.y) > sp.reach) { if (e.owner === this.human) this.onEvent('error', 'Too far away: draw it closer to the unit'); return false; }
+    const tiles = this.fbLine(x0, y0, x1, y1, sp.len);
+    for (const i of tiles) {
+      this.firebreak[i] = 180; this.fbTiles.add(i);
+      if (this.fire[i] > 0) { this.fire[i] = 0; this.burning.delete(i); }
+      this.fx.push({ kind: 'spark', x: (i % N) + 0.5, y: ((i / N) | 0) + 0.5, t: 0, life: 0.6, c: '#9fe8ff' });
+    }
+    e.fbCd = sp.cd;
+    this.onEvent('sfx', { name: 'firebreak', x: mx, y: my });
+    return true;
+  }
   fireSuper(bid: number, x: number, y: number): boolean {
     const b = this.get(bid); if (!b || !b.built || !b.b!.super || b.charge! < SUPER_CHARGE) return false;
     b.charge = 0;
@@ -374,6 +401,7 @@ export class Game {
 
   // slow tick: darkness damage, regen, objectives -----------------------
   slowTick(dt: number) {
+    for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
     for (const e of this.list) {
       if (e.dead) continue;
@@ -460,6 +488,7 @@ export class Game {
   updateUnit(e: Ent, dt: number) {
     const u = e.u!; const o = e.order!;
     if (e.cd! > 0) e.cd! -= dt * (e.blind! > 0 ? 0.5 : 1);
+    if (e.fbCd! > 0) e.fbCd! -= dt;
     if (e.atkAnim! > 0) e.atkAnim! -= dt;
     if (e.hitFlash! > 0) e.hitFlash! -= dt;
     e.moving = false;
@@ -969,13 +998,13 @@ export class Game {
   igniteNear(x: number, y: number, r: number) {
     for (let ty = Math.floor(y - r); ty <= y + r; ty++) for (let tx = Math.floor(x - r); tx <= x + r; tx++) {
       if (!this.inMap(tx, ty)) continue; const i = ty * N + tx;
-      if (this.trees[i] > 0 && this.fire[i] <= 0) { this.fire[i] = 1; this.burning.add(i); }
+      if (this.trees[i] > 0 && this.fire[i] <= 0 && this.firebreak[i] <= 0) { this.fire[i] = 1; this.burning.add(i); }
     }
   }
   updateFire(dt: number) {
     if (!this.burning.size) return;
     const raining = this.event?.kind === 'storm';
-    const spread = (this.mut.wildfire ? 0.14 : 0.035) * (raining ? 0.3 : 1);
+    const spread = (this.mut.wildfire ? 0.12 : 0.025) * (raining ? 0.3 : 1);
     const toAdd: number[] = [];
     for (const i of this.burning) {
       this.trees[i] -= dt * 9;
@@ -984,6 +1013,7 @@ export class Game {
         const x = i % N, y = (i / N) | 0;
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
           const nx = x + ox, ny = y + oy; if (!this.inMap(nx, ny)) continue; const j = ny * N + nx;
+          if (this.firebreak[j] > 0 || (ox && oy && (this.firebreak[y * N + nx] > 0 || this.firebreak[ny * N + x] > 0))) continue;
           if (this.trees[j] > 0 && this.fire[j] <= 0 && Math.random() < spread) toAdd.push(j);
         }
       }

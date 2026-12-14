@@ -35,7 +35,7 @@ export class Renderer {
   glowSprites: Record<string, HTMLCanvasElement> = {};
   selection = new Set<number>(); hover: Ent | null = null;
   placing: { key: string; tx: number; ty: number; ok: boolean } | null = null;
-  targeting: string | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
+  targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
   pings: { x: number; y: number; t: number; c: string }[] = [];
   dirtyTex = new Set<number>(); lastLightT = -1;
   constructor(public canvas: HTMLCanvasElement, g: Game, miniCanvas: HTMLCanvasElement) {
@@ -556,6 +556,14 @@ export class Renderer {
       this.glowAt(px, py - 16 * z, 40 + Math.sin(this.t * 9 + i) * 6, 'fire', 0.9);
       this.drawFlames(px, py, i);
     }
+    // firebreaks: shimmering cold barrier lines
+    for (const i of g.fbTiles) {
+      const x = i % N, y = (i / N) | 0; if (x < minX || x > maxX || y < minY || y > maxY || !g.explored[i]) continue;
+      const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5); const a = Math.min(1, g.firebreak[i] / 20);
+      const c = this.ctx; c.fillStyle = `rgba(110,210,255,${0.28 * a})`; this.diamond(px, py, 30 * z, 15 * z); c.fill();
+      c.strokeStyle = `rgba(190,240,255,${0.6 * a})`; c.lineWidth = 1; c.stroke();
+      if ((i + Math.floor(this.t * 2)) % 3 === 0) this.glowAt(px, py - 4 * z, 18 + 4 * Math.sin(this.t * 4 + i), 'teal', 0.5 * a);
+    }
     // projectiles glow
     for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
   }
@@ -696,10 +704,24 @@ export class Renderer {
     const r = b.light || b.dark || 0; if (r) { const [px, py] = this.cam.toScreen(p.tx + b.size / 2, p.ty + b.size / 2); c.strokeStyle = b.light ? 'rgba(255,200,100,0.5)' : 'rgba(160,100,255,0.5)'; c.setLineDash([6, 6]); c.beginPath(); c.ellipse(px, py, r * 32 * z * 1.41, r * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   }
   drawTargeting() {
+    if (this.targeting === 'firebreak') return this.drawFbPreview();
     const [x, y] = this.mouseWorld; const [px, py] = this.cam.toScreen(x, y); const c = this.ctx, z = this.cam.zoom;
     const r = this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
     c.strokeStyle = this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);
     c.beginPath(); c.ellipse(px, py, r * 32 * z * 1.41, r * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+  }
+
+  drawFbPreview() {
+    const c = this.ctx, z = this.cam.zoom, fi = this.fbInfo; if (!fi) return;
+    const [ux, uy] = this.cam.toScreen(fi.x, fi.y);
+    c.strokeStyle = 'rgba(140,220,255,0.45)'; c.lineWidth = 1.5; c.setLineDash([5, 5]);
+    c.beginPath(); c.ellipse(ux, uy, fi.reach * 32 * z * 1.41, fi.reach * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    const [mx, my] = this.mouseWorld; const st = this.fbStart || [mx, my];
+    const ok = Math.hypot((st[0] + mx) / 2 - fi.x, (st[1] + my) / 2 - fi.y) <= fi.reach;
+    for (const i of this.g.fbLine(st[0], st[1], mx, my, fi.len)) {
+      const [px, py] = this.cam.toScreen((i % N) + 0.5, ((i / N) | 0) + 0.5);
+      c.fillStyle = ok ? 'rgba(120,220,255,0.45)' : 'rgba(255,90,90,0.45)'; this.diamond(px, py, 32 * z, 16 * z); c.fill();
+    }
   }
 
   // weather & atmosphere ----------------------------------------------

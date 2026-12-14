@@ -25,6 +25,7 @@ const TIPS: [number, string, string][] = [
   [70, 'Your creatures burn in strong light but heal and hit harder in the dark. Murkmoths smother light.', 'G'],
   [110, 'Train your hero from your hall. Press F with the hero selected to use their ability.', 'both'],
   [160, 'Yellow markers on the minimap are lighthouses, shrines and treasure caches worth capturing.', 'both'],
+  [190, 'Wildfire spreading? Select a flier (best) or your hero and press G, then drag a firebreak line that fire cannot cross.', 'both'],
   [220, 'Advance tiers at your hall to unlock siege, heavy units and, at tier 3, your superweapon.', 'both'],
 ];
 function tips() { const f = game.players[game.human].faction; while (tipIdx < TIPS.length && game.time >= TIPS[tipIdx][0]) { const t = TIPS[tipIdx++]; if (t[2] === 'both' || t[2] === f) { announce('Tip: ' + t[1], false, 'tip'); break; } } }
@@ -139,6 +140,11 @@ function cardButtons(): Btn[] {
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
+    const fbs = units.filter(u => game.fbSpec(u));
+    if (fbs.length) {
+      const best = fbs.reduce((a, b) => ((a.fbCd || 0) <= (b.fbCd || 0) ? a : b)); const sp = game.fbSpec(best)!; const cd = Math.max(0, best.fbCd || 0);
+      out.push({ key: 'G', label: 'Firebreak', tip: `<b>Firebreak</b> (${best.u!.name})<br>Click and drag to lay a line of cold water-light up to ${sp.len} tiles long. Fire can't spread across it for 3 minutes.<br>Fliers lay longer lines and recharge faster (${sp.cd}s).${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / sp.cd : undefined, act: () => { R.targeting = 'firebreak'; R.fbStart = null; amoveMode = patrolMode = false; } });
+    }
     if (units.some(u => u.u!.worker)) {
       const keysList = 'QWERTYUIOZ';
       BUILD_LIST[f].forEach((k, i) => {
@@ -284,13 +290,14 @@ function setupInput() {
   cv.addEventListener('mousedown', e => {
     sound.init(); if (!running) return;
     if (e.button === 1) { mid = { x: e.clientX, y: e.clientY, cx: R.cam.x, cy: R.cam.y }; e.preventDefault(); return; }
-    if (e.button === 2) { rightClick(e.clientX, e.clientY, e.shiftKey); return; }
+    if (e.button === 2) { if (R.targeting) { R.targeting = null; R.fbStart = null; return; } rightClick(e.clientX, e.clientY, e.shiftKey); return; }
     const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
     if (R.placing) {
       const p = R.placing; const ws = selected().filter(u => u.u?.worker).map(u => u.id);
       if (p.ok && game.cmdBuild(ws, p.key, p.tx, p.ty, e.shiftKey)) { if (!e.shiftKey) R.placing = null; refreshCard(true); } else if (!p.ok) { announce(game.canPlace(game.human, p.key, p.tx, p.ty).why || 'Cannot build there', false, 'err'); sound.play('error'); }
       return;
     }
+    if (R.targeting === 'firebreak') { R.fbStart = [wx, wy]; return; }
     if (R.targeting) {
       const t = R.targeting; const sel = selected();
       if (t === 'flare' || t === 'swallow') { const h = sel.find(u => u.u?.hero); if (h) game.useAbility(h.id, wx, wy); }
@@ -314,6 +321,14 @@ function setupInput() {
   });
   window.addEventListener('mouseup', e => {
     if (e.button === 1) { mid = null; return; }
+    if (R && R.targeting === 'firebreak' && R.fbStart && e.button === 0 && running) {
+      const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY); const [sx, sy] = R.fbStart; R.fbStart = null;
+      const mx = (sx + wx) / 2, my = (sy + wy) / 2;
+      const cands = selected().filter(u => u.owner === game.human && game.fbSpec(u) && !(u.fbCd! > 0)).sort((a, b) => (game.fbSpec(b)!.len - game.fbSpec(a)!.len) || (Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my)));
+      const u = cands.find(c => Math.hypot(c.x - mx, c.y - my) <= game.fbSpec(c)!.reach) || cands[0];
+      if (u && game.cmdFirebreak(u.id, sx, sy, wx, wy)) { R.targeting = null; refreshCard(true); } else if (!u) { announce('Firebreak recharging', false, 'err'); sound.play('error'); }
+      return;
+    }
     if (!drag || !running) return;
     if (drag.on) boxSelect(drag.x, drag.y, e.clientX, e.clientY, e.shiftKey);
     else {
@@ -348,7 +363,7 @@ function setupInput() {
     if (!running) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);
-    if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else { R.selection.clear(); refreshCard(true); } return; }
+    if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else { R.selection.clear(); refreshCard(true); } return; }
     if (e.key === 'F10' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
     if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }
     if (e.key === 'Home') { const s = game.starts[game.human]; R.cam.centerOn(s.x, s.y); return; }
@@ -417,13 +432,14 @@ function frame(now: number) {
     }
     // placement preview
     const [wx, wy] = R.cam.toWorld(mouse.x, mouse.y); R.mouseWorld = [wx, wy];
+    if (R.targeting === 'firebreak') { const fb = selected().filter(u => u.owner === game.human && game.fbSpec(u)).sort((a, b) => ((a.fbCd || 0) > 0 ? 1 : 0) - ((b.fbCd || 0) > 0 ? 1 : 0) || game.fbSpec(b)!.len - game.fbSpec(a)!.len)[0]; if (!fb) { R.targeting = null; R.fbStart = null; R.fbInfo = null; } else { const sp = game.fbSpec(fb)!; R.fbInfo = { len: sp.len, reach: sp.reach, x: fb.x, y: fb.y }; } }
     if (R.placing) { const b = BLDGS[R.placing.key]; R.placing.tx = Math.floor(wx - b.size / 2 + 0.5); R.placing.ty = Math.floor(wy - b.size / 2 + 0.5); R.placing.ok = game.canPlace(game.human, R.placing.key, R.placing.tx, R.placing.ty).ok && game.afford(game.players[game.human], b.cost); }
     R.hover = pickAt(mouse.x, mouse.y);
     $('game').style.cursor = R.placing || R.targeting ? 'crosshair' : amoveMode || patrolMode ? 'crosshair' : R.hover && game.isEnemy(game.human, R.hover.owner) && R.hover.kind !== 'obj' && R.hover.kind !== 'res' ? 'pointer' : 'default';
     for (const id of [...R.selection]) if (!game.get(id)) R.selection.delete(id);
     R.draw(dt);
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); tips(); }
-    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
+    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
   }
   requestAnimationFrame(frame);
 }

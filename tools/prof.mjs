@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+page.on('pageerror', e => console.log('PAGEERR ' + e.message));
+await page.goto('file:///home/user/lw/dist/dbg.html');
+await page.evaluate(() => { window.__lw.menuState.faction = 'L'; window.__lw.menuState.seed = 7; window.__lw.menuState.mut = {}; });
+await page.click('#start'); await page.waitForTimeout(300);
+await page.evaluate(() => { const lw = window.__lw; lw.setRunning(false); window.__ai0 = new lw.AI(lw.game, 0); });
+const client = await page.context().newCDPSession(page);
+await client.send('Profiler.enable'); await client.send('Profiler.start');
+await page.evaluate(() => { const lw = window.__lw, g = lw.game; for (let s = 0; s < 14 * 60 * 30; s++) { g.update(1/30); window.__ai0.update(1/30); lw.ai.update(1/30); } });
+const { profile } = await client.send('Profiler.stop');
+const self = {}; const dt = profile.timeDeltas; const idIdx = {}; profile.nodes.forEach(n => idIdx[n.id] = n);
+const counts = {}; profile.samples.forEach((id, i) => { const n = idIdx[id]; const k = n.callFrame.functionName + ':' + n.callFrame.columnNumber; counts[k] = (counts[k] || 0) + (dt[i] || 0); });
+console.log(Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, v]) => (v / 1000).toFixed(0) + 'ms ' + k).join('\n'));
+await browser.close();
