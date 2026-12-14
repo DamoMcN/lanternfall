@@ -4,6 +4,7 @@ Settled with Damon in a one-question-at-a-time grill on 2026-12-14.
 
 ## Bearers (both factions, mirrored)
 - **Lantern Porter / Gloom Carrier** (tier 1, barracks/den): cheap, fragile, weak attack, carries light/darkness (radius 4.5). Can lead a formation.
+- **Lantern Skiff / Eelrider** (sea, tier 1): the fleet bearers, light/dark 5, light attack. Ships right-clicked onto them follow.
 - **Lightbearer / Shroudbearer** (tier 2): tanky (560/580 hp, heavy armour), weak attack, bigger light (6.5). Leads formations. **[D] Aegis / Carapace**: a 6s dome (radius 3.6) that follows the bearer; everyone of that owner inside takes 80% less combat damage. 40s cooldown.
 
 ## Formations

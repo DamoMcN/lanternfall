@@ -104,6 +104,12 @@ export class AI {
       if (this.attacking) { const idle = fighters.filter(u => u.order!.type === 'idle' && !(u as any)._squad && Math.hypot(u.x - this.rallyPt.x, u.y - this.rallyPt.y) > 25); const tgt = this.attackTarget(); if (tgt && idle.length) g.cmdMove(idle.map(u => u.id), tgt.x, tgt.y, true); }
     }
     // ships: hunt wrecks and enemy ships
+    // fleets: idle warships fall in behind the nearest sea bearer
+    const seaLead = units.filter(u => u.u!.domain === 'sea' && u.u!.bearer);
+    for (const s of units.filter(u => u.u!.domain === 'sea' && !u.u!.bearer && u.order!.type === 'idle')) {
+      const L = seaLead.filter(l => (l.nFollow || 0) < 6).sort((a, c) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(c.x - s.x, c.y - s.y))[0];
+      if (L && Math.hypot(L.x - s.x, L.y - s.y) < 25) { g.cmdFollow([s.id], L.id); L.fmode = L.fmode || 'engage'; }
+    }
     for (const s of units.filter(u => u.u!.domain === 'sea' && u.order!.type === 'idle')) {
       const wreck = g.list.find(o => !o.dead && o.kind === 'obj' && o.objKind === 'wreck');
       if (wreck && Math.random() < 0.5) g.cmdMove([s.id], wreck.x, wreck.y, true);
@@ -216,7 +222,7 @@ export class AI {
         const want = Math.min(1 + this.p.tier, 1 + Math.floor(fighters / 7));
         if (have < want) { const k = bearerKeys[bearerKeys.length - 1]; if (g.afford(this.p, UNITS[k].cost)) { g.train(b.id, k); continue; } }
       }
-      const opts = allOpts.filter(k => !UNITS[k].bearer);
+      const opts = role0(b) === 'prod' ? allOpts.filter(k => !UNITS[k].bearer) : allOpts;
       if (!opts.length) continue;
       let pick = opts[0];
       const role = b.b!.role;

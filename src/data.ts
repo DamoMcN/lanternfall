@@ -52,8 +52,8 @@ addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 
   attack: { type: 'siege', dmg: 55, range: 8.5, minRange: 2, cd: 4, targets: G, splash: 1.3, proj: 'shell', ignite: 0.5 }, desc: 'Siege. Crushes heavy armour, buildings and ships. Sets forests ablaze.' }));
 addU(U({ key: 'colossus', name: 'Brass Colossus', faction: 'L', armor: 'heavy', hp: 1400, speed: 1.2, cost: { t: 400, o: 400 }, time: 50, tier: 3, shape: 'colossus', supply: 6, size: 0.8,
   attack: { type: 'siege', dmg: 65, range: 3.5, cd: 2.0, targets: G, splash: 1.6, proj: 'flame', ignite: 0.8 }, light: 6, sight: 9, desc: 'Late-game walking furnace. Flamethrower, huge light.' }));
-addU(U({ key: 'skiff', name: 'Lantern Skiff', faction: 'L', domain: 'sea', armor: 'naval', hp: 170, speed: 3.2, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5,
-  attack: { type: 'pierce', dmg: 10, range: 5.5, cd: 1.1, targets: ALL, proj: 'arrow' }, light: 3, desc: 'Fast boat. Hits ships, shores and air.' }));
+addU(U({ key: 'skiff', name: 'Lantern Skiff', faction: 'L', domain: 'sea', armor: 'naval', hp: 220, speed: 3.2, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5, bearer: true,
+  attack: { type: 'pierce', dmg: 7, range: 5.5, cd: 1.1, targets: ALL, proj: 'arrow' }, light: 5, desc: 'The fleet\'s light-bearer: a tough little boat with a great lantern. Ships right-clicked onto it follow inside its light. Light attack on ships, shores and air.' }));
 addU(U({ key: 'ironclad', name: 'Ironclad Barge', faction: 'L', domain: 'sea', armor: 'naval', hp: 520, speed: 2.0, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
   attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'shell', ignite: 0.3 }, desc: 'Siege ship. Bombards coasts and fleets.' }));
 addU(U({ key: 'kitelight', name: 'Kitelight', faction: 'L', domain: 'air', armor: 'air', hp: 70, speed: 4.2, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,
@@ -83,8 +83,8 @@ addU(U({ key: 'catapult', name: 'Bone Catapult', faction: 'G', armor: 'heavy', h
   attack: { type: 'siege', dmg: 55, range: 8.5, minRange: 2, cd: 4, targets: G, splash: 1.3, proj: 'skull' }, desc: 'Siege. Flings skulls at heavies, buildings and ships.' }));
 addU(U({ key: 'mawlord', name: 'Mawlord', faction: 'G', armor: 'heavy', hp: 1500, speed: 1.2, cost: { t: 400, o: 400 }, time: 50, tier: 3, shape: 'colossus', supply: 6, size: 0.85,
   attack: { type: 'siege', dmg: 60, range: 2.2, cd: 1.8, targets: G, splash: 1.5 }, dark: 7, sight: 9, desc: 'Late-game horror. Devours light around it.' }));
-addU(U({ key: 'eelrider', name: 'Eelrider', faction: 'G', domain: 'sea', armor: 'naval', hp: 160, speed: 3.5, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5,
-  attack: { type: 'pierce', dmg: 10, range: 5.5, cd: 1.1, targets: ALL, proj: 'spit' }, desc: 'Fast sea serpent rider.' }));
+addU(U({ key: 'eelrider', name: 'Eelrider', faction: 'G', domain: 'sea', armor: 'naval', hp: 210, speed: 3.5, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5, bearer: true,
+  attack: { type: 'pierce', dmg: 7, range: 5.5, cd: 1.1, targets: ALL, proj: 'spit' }, dark: 5, desc: 'The deep\'s darkness-bearer: a serpent trailing a cloud of night. Sea beasts right-clicked onto it follow inside its darkness. Light attack.' }));
 addU(U({ key: 'hulk', name: 'Drowned Hulk', faction: 'G', domain: 'sea', armor: 'naval', hp: 540, speed: 1.9, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
   attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'skull' }, dark: 3, desc: 'Rotting siege wreck that still sails.' }));
 addU(U({ key: 'moth', name: 'Murkmoth', faction: 'G', domain: 'air', armor: 'air', hp: 70, speed: 4.4, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,

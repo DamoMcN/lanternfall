@@ -27,6 +27,8 @@ const TIPS: [number, string, string][] = [
   [110, 'Train your hero from your hall. Press F with the hero selected to use their ability.', 'both'],
   [130, 'Lantern Porters carry light into the dark. Select soldiers and right-click a Porter: they follow it in a ring and stay in its light.', 'L'],
   [130, 'Gloom Carriers carry darkness into the light. Select creatures and right-click a Carrier: they follow it and stay in its shadow.', 'G'],
+  [175, 'Ships can form up too: select warships and right-click a Lantern Skiff so they sail inside its light.', 'L'],
+  [175, 'Sea beasts can form up too: select them and right-click an Eelrider so they swim inside its darkness.', 'G'],
   [150, 'Press B to open the Behaviour tab and choose what your units do on their own: chasing, fleeing, repairing, formations.', 'both'],
   [160, 'Yellow markers on the minimap are lighthouses, shrines and treasure caches worth capturing.', 'both'],
   [190, 'Wildfire spreading? Select a flier (best) or your hero and press G, then drag a firebreak line that fire cannot cross.', 'both'],

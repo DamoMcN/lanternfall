@@ -24,7 +24,7 @@ export const CATS: CatDef[] = [
   ] },
   { key: 'infantry', name: 'Infantry', who: 'Melee soldiers and heavies', rules: [chase, lowhp, unsafe] },
   { key: 'ranged', name: 'Ranged', who: 'Archers, spitters and heroes', rules: [chase, lowhp, unsafe] },
-  { key: 'bearers', name: 'Bearers & formations', who: 'Lantern Porters, Lightbearers, Gloom Carriers, Shroudbearers', rules: [
+  { key: 'bearers', name: 'Bearers & formations', who: 'Porters, Lightbearers, Carriers, Shroudbearers, and any formation (Lantern Skiffs and Eelriders lead ships)', rules: [
     { key: 'fmode', label: 'New formations start in', def: 'hold', help: 'Hold the Light: followers only fight from inside the light. Engage: followers chase a little way out. Change it per formation with [M].',
       opts: [['hold', 'Hold the Light'], ['engage', 'Engage']] },
     { key: 'leaderDies', label: 'When the bearer dies', def: 'retreat', help: 'What a formation does when it loses its bearer.',
@@ -40,8 +40,8 @@ export const CATS: CatDef[] = [
 
 export function catOf(u: UnitDef): Cat {
   if (u.worker) return 'workers';
-  if (u.bearer) return 'bearers';
   if (u.domain === 'sea') return 'ships';
+  if (u.bearer) return 'bearers';
   if (u.domain === 'air') return 'air';
   if (u.attack?.type === 'siege') return 'siege';
   if (u.attack && u.attack.range >= 2) return 'ranged';

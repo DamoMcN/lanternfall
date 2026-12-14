@@ -668,7 +668,11 @@ export class Game {
       this.near(e.x, e.y, r, t => { if (!foe && this.isEnemy(e.owner, t.owner) && t.owner < 2 && (t.kind === 'unit' ? !!t.u!.attack && t.u!.domain === u.domain : !!t.b!.attack) && this.visibleToOwner(e.owner, t) && Math.hypot(t.x - e.x, t.y - e.y) < r) foe = true; });
       e.tgt = undefined;
       // pause while the followers fight, but never stall for long (enemies may be out of reach)
-      if (foe && (e.haltT || 0) < 10) { e.haltT = (e.haltT || 0) + dt; e.path = undefined; return; }
+      if (foe && (e.haltT || 0) < 10) {
+        e.haltT = (e.haltT || 0) + dt; e.path = undefined;
+        if (u.attack && e.cd! <= 0) { const t = this.findTarget(e, u.attack.range + 0.3); if (t) { e.facing = Math.atan2(t.y - e.y, t.x - e.x); this.attack(e, t, u.attack); } }
+        return;
+      }
       if (!foe) e.haltT = Math.max(0, (e.haltT || 0) - dt * 2); else if ((e.haltT || 0) < 16) e.haltT = (e.haltT || 0) + dt; else e.haltT = 0;
     }
     const canAuto = u.attack && !(leading && (o.type === 'amove' || o.type === 'patrol')) && (o.type === 'idle' || o.type === 'amove' || o.type === 'hold' || o.type === 'patrol' || o.type === 'follow');
