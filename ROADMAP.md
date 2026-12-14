@@ -4,14 +4,18 @@ Headings are columns, bullets are cards. `[[name]]` opens `briefs/name.md`.
 Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
-- Port the game to Unity 6.4 in `unity/` [[unity-port]]
+- Bearers, formations, Behaviour tab, building upgrades and sizes [[bearers-formations]] (PR open, needs Damon's playtest)
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
+- Balance bearers and building upgrades after playtesting (shield 80% block, porter cost, upgrade prices)
+- AI economy: the Lamplighter AI runs out of timber mid-game and hoards oil (seen in AI-vs-AI sims before this work too)
 - AI learns to use firebreaks
 - Balance pass: Lamplighters vs Gloam win rates across all three difficulties
 
 ## Backlog
+- Behaviour tab: per-unit-type overrides on top of the category rules
+- Unity port in `unity/` (paused 2026-12-14, 2D is the active build) [[unity-port]]
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done

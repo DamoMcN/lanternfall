@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -65,6 +65,11 @@ addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', a
 addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true,
   attack: { type: 'magic', dmg: 34, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area.' }));
 
+addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
+  attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
+addU(U({ key: 'lightbearer', name: 'Lightbearer', faction: 'L', armor: 'heavy', hp: 560, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
+  attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, light: 6.5, sight: 9, ability: 'shield', desc: 'Tough standard-bearer with a great lamp. Weak attack. [D] Aegis: a dome that blocks most damage for everyone near it. Leads formations.' }));
+
 // ---------------- GLOAM ----------------
 addU(U({ key: 'grub', name: 'Grub', faction: 'G', hp: 55, speed: 2.3, cost: { t: 50, o: 0 }, time: 11, worker: true, shape: 'worker',
   attack: { type: 'blade', dmg: 4, range: 0.8, cd: 1.2, targets: G }, sight: 6, desc: 'Worker. Gnaws rot from trees, sips ichor from seeps.' }));
@@ -91,6 +96,11 @@ addU(U({ key: 'umbral', name: 'Umbral Ray', faction: 'G', domain: 'air', armor: 
 addU(U({ key: 'murk', name: 'Mother Murk', faction: 'G', armor: 'hero', hp: 1000, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.45, hero: true,
   attack: { type: 'magic', dmg: 32, range: 4.5, cd: 1.1, targets: ALL, proj: 'voidbolt' }, dark: 6, sight: 10, ability: 'swallow', desc: 'Hero. [F] Swallow the Light: a well of night that drains Lamplighters and births Shades.' }));
 
+addU(U({ key: 'gloomcarrier', name: 'Gloom Carrier', faction: 'G', hp: 90, speed: 2.3, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
+  attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, dark: 4.5, sight: 8, desc: 'Hauls a sac of living night. Barely fights. Leads a formation: right-click it with units selected and they follow inside its darkness.' }));
+addU(U({ key: 'shroudbearer', name: 'Shroudbearer', faction: 'G', armor: 'heavy', hp: 580, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
+  attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, dark: 6.5, sight: 9, ability: 'shield', desc: 'Hulking horror wrapped in a shroud of night. Weak attack. [D] Carapace: a dome that blocks most damage for everyone near it. Leads formations.' }));
+
 // ---------------- NEUTRAL ----------------
 addU(U({ key: 'hollow', name: 'Hollow Beast', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
   attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'Feral guardian of a relic cache.' }));
@@ -101,29 +111,29 @@ export const BLDGS: Record<string, BldgDef> = {};
 function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }
 const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 0 }, time: 30, tier: 1, sight: 7, role: 'misc', desc: '', ...d } as BldgDef);
 
-addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 4, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
+addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
   trains: ['wickling', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings and your hero. Advance tiers here.' }));
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, light: 2.5, role: 'supply', desc: '+10 supply.' }));
 addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
-addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'brazier'], desc: 'Trains infantry and knights.' }));
+addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'brazier', 'lightbearer'], desc: 'Trains infantry and knights.' }));
 addB(B({ key: 'dockyard', name: 'Dockyard', faction: 'L', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, light: 3, role: 'dock', shore: true, dropoff: true, trains: ['skiff', 'ironclad'], desc: 'Shipyard. Must touch water.' }));
 addB(B({ key: 'aerie', name: 'Kite Aerie', faction: 'L', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, light: 3, role: 'air', trains: ['kitelight', 'flarewing', 'dawnbringer'], desc: 'Launches kites, gyros and zeppelins.' }));
-addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 3, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
-addB(B({ key: 'watchtower', name: 'Watchtower', faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 60 }, time: 30, light: 7, role: 'tower', sight: 9,
+addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 4, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
+addB(B({ key: 'watchtower', name: 'Watchtower', faction: 'L', size: 1, hp: 800, cost: { t: 100, o: 60 }, time: 30, light: 7, role: 'tower', sight: 9,
   attack: { type: 'pierce', dmg: 15, range: 7, cd: 1.2, targets: ALL, proj: 'arrow' }, desc: 'Defensive tower with a great lamp.' }));
 addB(B({ key: 'sunforge', name: 'Sunforge Lance', faction: 'L', size: 4, hp: 2500, cost: { t: 600, o: 700 }, time: 90, tier: 3, light: 6, role: 'super', super: 'lance', desc: 'SUPERWEAPON. Calls down a pillar of sunfire every 3 minutes.' }));
 
-addB(B({ key: 'heart', name: 'Heart of Murk', faction: 'G', size: 4, hp: 3000, cost: { t: 450, o: 100 }, time: 90, dark: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
+addB(B({ key: 'heart', name: 'Heart of Murk', faction: 'G', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, dark: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
   trains: ['grub', 'murk', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'spit' }, desc: 'Headquarters. Spawns Grubs and your hero. Advance tiers here.' }));
 addB(B({ key: 'gloomspire', name: 'Gloomspire', faction: 'G', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, dark: 6.5, role: 'light', sight: 6, desc: 'Spreads the dark. Build only in your darkness, so chain them outward.' }));
 addB(B({ key: 'broodpod', name: 'Brood Pod', faction: 'G', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, dark: 2.5, role: 'supply', desc: '+10 supply.' }));
 addB(B({ key: 'rotcache', name: 'Rot Cache', faction: 'G', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, dark: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
-addB(B({ key: 'den', name: 'Shade Den', faction: 'G', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, dark: 3, role: 'prod', trains: ['shade', 'spitter', 'brute'], desc: 'Births infantry and brutes.' }));
+addB(B({ key: 'den', name: 'Shade Den', faction: 'G', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, dark: 3, role: 'prod', trains: ['shade', 'spitter', 'gloomcarrier', 'brute', 'shroudbearer'], desc: 'Births infantry and brutes.' }));
 addB(B({ key: 'grotto', name: 'Sunken Grotto', faction: 'G', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, dark: 3, role: 'dock', shore: true, dropoff: true, trains: ['eelrider', 'hulk'], desc: 'Sea lair. Must touch water.' }));
 addB(B({ key: 'roost', name: 'Moth Roost', faction: 'G', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, dark: 3, role: 'air', trains: ['moth', 'wraith', 'umbral'], desc: 'Hatches flying horrors.' }));
-addB(B({ key: 'ossuary', name: 'Ossuary', faction: 'G', size: 3, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, dark: 4, role: 'siege', trains: ['catapult', 'mawlord'], desc: 'Grows siege beasts and Mawlords.' }));
-addB(B({ key: 'lurker', name: 'Lurker Spine', faction: 'G', size: 2, hp: 800, cost: { t: 100, o: 60 }, time: 30, dark: 7, role: 'tower', sight: 9,
+addB(B({ key: 'ossuary', name: 'Ossuary', faction: 'G', size: 4, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, dark: 4, role: 'siege', trains: ['catapult', 'mawlord'], desc: 'Grows siege beasts and Mawlords.' }));
+addB(B({ key: 'lurker', name: 'Lurker Spine', faction: 'G', size: 1, hp: 800, cost: { t: 100, o: 60 }, time: 30, dark: 7, role: 'tower', sight: 9,
   attack: { type: 'pierce', dmg: 15, range: 7, cd: 1.2, targets: ALL, proj: 'spit' }, desc: 'Defensive spine that fires barbs.' }));
 addB(B({ key: 'maw', name: 'Abyssal Maw', faction: 'G', size: 4, hp: 2500, cost: { t: 600, o: 700 }, time: 90, tier: 3, dark: 6, role: 'super', super: 'vortex', desc: 'SUPERWEAPON. Opens a devouring void every 3 minutes.' }));
 
@@ -142,3 +152,46 @@ export const PAL = {
   G: { main: '#7d4bd1', dark: '#2a1640', light: '#c49bff', accent: '#3be8b0', glow: 'rgba(150,90,255,', team: '#a070ff' },
   N: { main: '#7a8a7a', dark: '#303a30', light: '#b8c8b0', accent: '#d0d060', glow: 'rgba(200,220,180,', team: '#b0b0a0' },
 };
+
+// ---------------- BUILDING UPGRADES & RESEARCH ----------------
+export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string }
+// one or two specific upgrades per building; effects are read in game.ts via hasUpg()
+export const BLDG_UPGS: Record<string, UpgDef[]> = {
+  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }],
+  lamppost: [{ key: 'greatlamp', name: 'Great Lamp', cost: { t: 40, o: 40 }, time: 15, tier: 1, desc: 'A bigger lamp: +40% light radius, +50% health.' }],
+  cottage: [{ key: 'hearth', name: 'Hearthfire', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+6 supply.' }],
+  cistern: [{ key: 'refinery', name: 'Refinery', cost: { t: 100, o: 50 }, time: 30, tier: 1, desc: 'Oil delivered here is worth 20% more.' }],
+  barracks: [{ key: 'drill', name: 'Drill Yard', cost: { t: 150, o: 100 }, time: 40, tier: 1, desc: 'Units trained here start with one veteran star.' }],
+  dockyard: [{ key: 'drydock', name: 'Dry Dock', cost: { t: 120, o: 60 }, time: 30, tier: 1, desc: 'Repairs your ships within 6 tiles.' }],
+  aerie: [{ key: 'winches', name: 'Kite Winches', cost: { t: 120, o: 100 }, time: 30, tier: 1, desc: 'Aircraft launched here fly 20% faster.' }],
+  foundry: [{ key: 'bellows', name: 'Great Bellows', cost: { t: 150, o: 150 }, time: 40, tier: 2, desc: 'Builds 35% faster.' }],
+  watchtower: [{ key: 'lens', name: 'Burning Lens', cost: { t: 80, o: 80 }, time: 25, tier: 1, desc: '+40% damage.' }, { key: 'scope', name: 'Spyglass', cost: { t: 60, o: 40 }, time: 20, tier: 1, desc: '+2 range and +3 sight.' }],
+  sunforge: [{ key: 'capacitor', name: 'Sun Capacitor', cost: { t: 300, o: 300 }, time: 60, tier: 3, desc: 'Charges 30% faster.' }],
+  heart: [{ key: 'ballistae', name: 'Gnashing Maws', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The heart spits twice as fast.' }],
+  gloomspire: [{ key: 'greatlamp', name: 'Deep Shadow', cost: { t: 40, o: 40 }, time: 15, tier: 1, desc: 'Deeper dark: +40% darkness radius, +50% health.' }],
+  broodpod: [{ key: 'hearth', name: 'Swollen Pod', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+6 supply.' }],
+  rotcache: [{ key: 'refinery', name: 'Fermenter', cost: { t: 100, o: 50 }, time: 30, tier: 1, desc: 'Ichor delivered here is worth 20% more.' }],
+  den: [{ key: 'drill', name: 'Blood Pit', cost: { t: 150, o: 100 }, time: 40, tier: 1, desc: 'Creatures spawned here start with one veteran star.' }],
+  grotto: [{ key: 'drydock', name: 'Tide Pool', cost: { t: 120, o: 60 }, time: 30, tier: 1, desc: 'Heals your sea beasts within 6 tiles.' }],
+  roost: [{ key: 'winches', name: 'Thermals', cost: { t: 120, o: 100 }, time: 30, tier: 1, desc: 'Fliers hatched here fly 20% faster.' }],
+  ossuary: [{ key: 'bellows', name: 'Marrow Vats', cost: { t: 150, o: 150 }, time: 40, tier: 2, desc: 'Grows 35% faster.' }],
+  lurker: [{ key: 'lens', name: 'Venom Barbs', cost: { t: 80, o: 80 }, time: 25, tier: 1, desc: '+40% damage.' }, { key: 'scope', name: 'Long Spine', cost: { t: 60, o: 40 }, time: 20, tier: 1, desc: '+2 range and +3 sight.' }],
+  maw: [{ key: 'capacitor', name: 'Endless Hunger', cost: { t: 300, o: 300 }, time: 60, tier: 3, desc: 'Charges 30% faster.' }],
+};
+// levels I-III for every building: level n costs this share of the building's cost
+export const LEVEL_COST_MULT = [0, 0, 0.5, 0.9];
+export const LEVEL_TIME = [0, 0, 25, 40];
+export const LEVEL_TIER = [0, 0, 1, 2]; // level 3 needs tier 2
+export function levelCost(key: string, lvl: number): Cost {
+  const c = BLDGS[key].cost; const m = LEVEL_COST_MULT[lvl] || 1;
+  return { t: Math.round((c.t * m + 40) / 5) * 5, o: Math.round((c.o * m + 30 * lvl) / 5) * 5 };
+}
+// army-wide research, done at the infantry building
+export interface ResDef { key: 'atk' | 'arm' | 'spd'; max: number; names: Record<Faction, string[]>; desc: string }
+export const RESEARCH: ResDef[] = [
+  { key: 'atk', max: 3, names: { L: ['Tempered Blades', 'Glass Arrowheads', 'Sunsteel'], G: ['Sharpened Claws', 'Acid Glands', 'Voidfangs'] }, desc: '+10% damage for all your units.' },
+  { key: 'arm', max: 3, names: { L: ['Padded Coats', 'Brass Plate', 'Lantern Mail'], G: ['Thick Hide', 'Bone Plates', 'Shadow Skin'] }, desc: 'All your units take 8% less damage.' },
+  { key: 'spd', max: 1, names: { L: ['Hobnail Boots'], G: ['Long Legs'] }, desc: 'Ground units move 10% faster.' },
+];
+export function researchCost(lvl: number): Cost & { time: number } { return { t: 100 * lvl + 50, o: 100 * lvl, time: 30 + 15 * lvl }; }
+export function researchTier(lvl: number) { return lvl; } // research level n needs tier n
