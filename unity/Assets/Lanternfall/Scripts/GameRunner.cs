@@ -45,6 +45,14 @@ namespace Lanternfall
             hud = gameObject.AddComponent<Hud>(); hud.Init(this);
             input = gameObject.AddComponent<PlayerInput>(); input.Init(this);
             hud.ShowMenu();
+            // "-quickstart" (optionally "-faction G") skips the menu, handy for launching straight into a match
+            var args = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(args, "-quickstart") >= 0)
+            {
+                int fi = System.Array.IndexOf(args, "-faction");
+                if (fi >= 0 && fi + 1 < args.Length && args[fi + 1].Length > 0) menuFaction = char.ToUpper(args[fi + 1][0]) == 'G' ? 'G' : 'L';
+                StartGame();
+            }
         }
 
         void SetupScene()

@@ -345,7 +345,7 @@ namespace Lanternfall.View
             }
             // small team-coloured base disc so you can tell sides apart at a glance
             if (u.domain == Domain.Ground && f != 'N')
-                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.3f, u.size * 1.05f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.35f)), default, false);
+                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.28f, u.size * 0.9f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.2f)), default, false);
             v.body.localScale = Vector3.one * (u.shape == "colossus" || u.shape == "airship" || u.shape == "bigship" || u.shape == "leviathan" ? s * 0.55f : s);
             if (u.shape == "worker" || u.shape == "infantry" || u.shape == "archer" || u.shape == "hero") v.body.localScale = Vector3.one * 0.95f;
             if (u.shape == "knight" || u.shape == "siege" || u.shape == "beast") v.body.localScale = Vector3.one * 0.85f;
@@ -499,7 +499,7 @@ namespace Lanternfall.View
             current = v.body;
             Color c = e.star ? Pal.Hex("#ffd870") : Pal.Hex("#3be8b0");
             M(Meshes.Disc, 0, 0.04f, 0, 0.55f, 1, 0.55f, Mats.Solid(new Color(0.05f, 0.08f, 0.08f), 0, 0.95f));
-            M(Meshes.Disc, 0, 0.06f, 0, 0.38f, 1, 0.38f, Mats.Solid(c, 2.2f, 0.95f));
+            M(Meshes.Disc, 0, 0.06f, 0, 0.38f, 1, 0.38f, Mats.Solid(c, 1.3f, 0.95f));
             for (int k = 0; k < 3; k++) { float a = k * 2.1f; P(PrimitiveType.Cube, Mathf.Cos(a) * 0.45f, 0.12f, Mathf.Sin(a) * 0.45f, 0.18f, 0.22f, 0.18f, Mats.Solid(Pal.Hex("#4a4a50")), 10, k * 30, 5); }
             if (e.star) P(PrimitiveType.Cube, 0, 0.35f, 0, 0.22f, 0.5f, 0.22f, Mats.Solid(c, 3f), 20, 45, 10);
             v.light = Build.PointLight(v.go.transform, new Vector3(0, 0.6f, 0), c, 3.2f, 1.6f); v.baseIntensity = 1.6f;
