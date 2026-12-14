@@ -156,7 +156,7 @@ namespace Lanternfall.View
             for (int i = 0; i < VisualStyle.Names.Length; i++)
             {
                 var k = (StyleKind)i;
-                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-170 + i * 170, -705), new Vector2(160, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
+                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-205 + i * 150, -705), new Vector2(140, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
                 styleBtns.Add((b.GetComponent<Image>(), k));
             }
             Label(box, "Left-click select · Right-click command · Arrows / screen edge / middle-drag to pan · Wheel to zoom · Esc cancels", 16, new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 130), new Vector2(940, 30));

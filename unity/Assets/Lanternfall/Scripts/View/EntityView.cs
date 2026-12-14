@@ -93,7 +93,8 @@ namespace Lanternfall.View
                     float flick = 0.9f + 0.1f * Mathf.Sin(t * 7 + e.id) + (Random.value - 0.5f) * 0.05f;
                     float on = e.kind == "bldg" && !e.built ? 0.35f : 1;
                     float evm = g.ev?.kind == "eclipse" ? 0.75f : g.ev?.kind == "aurora" ? 1.25f : 1;
-                    v.light.intensity = v.baseIntensity * flick * on * evm;
+                    float gl = 0; if (VisualStyle.Horror) { int ti = Mathf.Clamp((int)e.y, 0, MapGen.N - 1) * MapGen.N + Mathf.Clamp((int)e.x, 0, MapGen.N - 1); gl = g.darkG[ti]; }
+                    v.light.intensity = v.baseIntensity * flick * on * evm * VisualStyle.Flicker(t, e.id, gl);
                     if (e.kind == "obj") UpdateObjLight(e, v);
                 }
                 if (v.flame != null) { if (v.flameBase == Vector3.zero) v.flameBase = v.flame.localScale; v.flame.localScale = v.flameBase * (0.9f + 0.15f * Mathf.Sin(t * 11 + e.id)); }

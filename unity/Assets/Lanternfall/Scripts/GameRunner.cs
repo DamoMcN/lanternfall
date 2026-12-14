@@ -173,7 +173,7 @@ namespace Lanternfall
             sun.color = Color.Lerp(sun.color, target, k); sun.intensity = Mathf.Lerp(sun.intensity, inten, k);
             colorAdj.colorFilter.value = Color.Lerp(colorAdj.colorFilter.value, filter, k);
             RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, amb, k);
-            float fogEnd = ek == "fog" ? 70 : 170; float fogStart = ek == "fog" ? 20 : 70;
+            float fogEnd = ek == "fog" ? 70 : VisualStyle.FogEnd; float fogStart = ek == "fog" ? 20 : VisualStyle.FogStart;
             RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, fogEnd, k);
             RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, fogStart, k);
             RenderSettings.fogColor = ek == "fog" ? new Color(0.25f, 0.27f, 0.32f) : VisualStyle.FogTint;

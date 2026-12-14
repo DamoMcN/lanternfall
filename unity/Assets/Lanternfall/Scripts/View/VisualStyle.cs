@@ -1,17 +1,18 @@
+using Lanternfall.Sim;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace Lanternfall.View
 {
-    public enum StyleKind { Classic, Diorama, Ink, Storybook }
+    public enum StyleKind { Classic, Diorama, Ink, Storybook, Dread }
 
     /// <summary>Art style presets, picked on the menu. Each one sets colour grading, terrain painting, outlines and
     /// atmosphere. They are look tests: the chosen one becomes the base for the final art.</summary>
     public static class VisualStyle
     {
         public static StyleKind Current = StyleKind.Diorama;
-        public static readonly string[] Names = { "Classic", "Lantern Diorama", "Ink & Ember", "Storybook" };
+        public static readonly string[] Names = { "Classic", "Lantern Diorama", "Ink & Ember", "Storybook", "Dread" };
         public static StyleKind Default = StyleKind.Diorama;
 
         public static bool Outlines => Current == StyleKind.Diorama || Current == StyleKind.Ink;
@@ -21,6 +22,7 @@ namespace Lanternfall.View
                 public static float Paint => Current == StyleKind.Storybook ? 0.5f : 0;
         public static bool Fireflies => Current == StyleKind.Diorama || Current == StyleKind.Storybook;
         public static bool Mist => Current != StyleKind.Classic && Current != StyleKind.Ink;
+        public static bool Horror => Current == StyleKind.Dread;
         public static bool TiltShift => Current == StyleKind.Diorama || Current == StyleKind.Storybook;
 
         /// <summary>Terrain colour tweak per style (applied to the base colour of each tile).</summary>
@@ -38,6 +40,13 @@ namespace Lanternfall.View
                     {
                         Color.RGBToHSV(c, out var h, out var s, out var v);
                         return Color.HSVToRGB(h, s * 0.8f, Mathf.Lerp(v, 0.55f, 0.25f) * 1.08f);
+                    }
+                case StyleKind.Dread:
+                    {
+                        // grim and muddy: drain the colour, pull hues towards sick olive-brown, darken
+                        Color.RGBToHSV(c, out var h, out var s, out var v);
+                        var drained = Color.HSVToRGB(h, s * 0.35f, v * 0.7f);
+                        return Color.Lerp(drained, new Color(0.22f, 0.21f, 0.15f) * (0.6f + v * 0.8f), 0.35f);
                     }
                 case StyleKind.Diorama:
                     {
@@ -128,6 +137,8 @@ namespace Lanternfall.View
             if (!prof.TryGet(out SplitToning st)) st = prof.Add<SplitToning>(true);
             if (!prof.TryGet(out DepthOfField dof)) dof = prof.Add<DepthOfField>(true);
             st.active = false; dof.active = false;
+            if (prof.TryGet(out FilmGrain fg0)) fg0.active = false;
+            if (prof.TryGet(out ChromaticAberration ch0)) ch0.active = false;
             bloom.threshold.Override(1.05f); bloom.intensity.Override(0.75f); bloom.scatter.Override(0.6f);
             ca.postExposure.Override(0.35f); ca.saturation.Override(12); ca.contrast.Override(8);
             vig.intensity.Override(0.3f);
@@ -147,6 +158,17 @@ namespace Lanternfall.View
                     vig.intensity.Override(0.18f);
                     sun.shadowStrength = 1f;
                     break;
+                case StyleKind.Dread:
+                    st.active = true; st.shadows.Override(new Color(0.42f, 0.55f, 0.5f)); st.highlights.Override(new Color(0.95f, 0.78f, 0.5f)); st.balance.Override(-35);
+                    ca.saturation.Override(-40); ca.contrast.Override(24); ca.postExposure.Override(0.5f);
+                    bloom.threshold.Override(0.95f); bloom.intensity.Override(0.6f); bloom.scatter.Override(0.5f);
+                    vig.intensity.Override(0.55f); vig.smoothness.Override(0.5f);
+                    if (!prof.TryGet(out FilmGrain fg)) fg = prof.Add<FilmGrain>(true);
+                    fg.active = true; fg.type.Override(FilmGrainLookup.Medium3); fg.intensity.Override(0.55f); fg.response.Override(0.7f);
+                    if (!prof.TryGet(out ChromaticAberration chr)) chr = prof.Add<ChromaticAberration>(true);
+                    chr.active = true; chr.intensity.Override(0.25f);
+                    sun.shadowStrength = 1f;
+                    break;
                 case StyleKind.Storybook:
                     st.active = true; st.shadows.Override(new Color(0.4f, 0.45f, 0.7f)); st.highlights.Override(new Color(1f, 0.82f, 0.62f)); st.balance.Override(10);
                     ca.saturation.Override(-8); ca.contrast.Override(-6); ca.postExposure.Override(0.7f);
@@ -157,18 +179,82 @@ namespace Lanternfall.View
             }
         }
 
-        public static float FogScale => Current == StyleKind.Diorama ? 0.8f : 1;
-        public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : 1;
-        public static Color NightColor => Current == StyleKind.Diorama ? new Color(8 / 255f, 10 / 255f, 30 / 255f) : new Color(6 / 255f, 6 / 255f, 20 / 255f);
-        public static float SunScale => Current == StyleKind.Ink ? 1.5f : Current == StyleKind.Storybook ? 1.2f : 1;
-        public static Color AmbientTint => Current == StyleKind.Storybook ? new Color(1.35f, 1.3f, 1.55f) : Current == StyleKind.Ink ? new Color(1.2f, 1.15f, 1.2f) : Color.white;
-        public static Color FogTint => Current == StyleKind.Storybook ? new Color(0.12f, 0.12f, 0.2f) : new Color(0.024f, 0.024f, 0.055f);
+        public static float FogScale => Current == StyleKind.Diorama ? 0.8f : Current == StyleKind.Dread ? 1.04f : 1;
+        public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : Current == StyleKind.Dread ? 0.55f : 1;
+        public static Color NightColor => Current == StyleKind.Diorama ? new Color(8 / 255f, 10 / 255f, 30 / 255f) : Current == StyleKind.Dread ? new Color(3 / 255f, 4 / 255f, 5 / 255f) : new Color(6 / 255f, 6 / 255f, 20 / 255f);
+        public static float FogStart => Current == StyleKind.Dread ? 50 : 70;
+        public static float FogEnd => Current == StyleKind.Dread ? 125 : 170;
+
+        /// <summary>Light flicker multiplier: in Dread lanterns gutter and sputter, worse in Gloam darkness.</summary>
+        public static float Flicker(float t, int id, float gloam)
+        {
+            if (Current != StyleKind.Dread) return 1;
+            float n = Mathf.PerlinNoise(t * 2.2f, id * 0.37f);
+            float gutter = n < 0.28f + gloam * 0.3f ? Mathf.Lerp(0.35f, 1, n / 0.5f) : 1;
+            return gutter * (0.85f + Random.value * 0.25f);
+        }
+        public static float SunScale => Current == StyleKind.Ink ? 1.5f : Current == StyleKind.Storybook ? 1.2f : Current == StyleKind.Dread ? 0.7f : 1;
+        public static Color AmbientTint => Current == StyleKind.Dread ? new Color(0.65f, 0.7f, 0.7f) : Current == StyleKind.Storybook ? new Color(1.35f, 1.3f, 1.55f) : Current == StyleKind.Ink ? new Color(1.2f, 1.15f, 1.2f) : Color.white;
+        public static Color FogTint => Current == StyleKind.Dread ? new Color(0.012f, 0.016f, 0.016f) : Current == StyleKind.Storybook ? new Color(0.12f, 0.12f, 0.2f) : new Color(0.024f, 0.024f, 0.055f);
     }
 
     /// <summary>Ambient particles for the stylised looks: fireflies and embers near the camera, low mist.</summary>
     public class Atmosphere : MonoBehaviour
     {
         ParticleSystem flies, mist;
+        Transform eyesRoot;
+        class Eye { public Transform root; public Material mat; public float life, max, blink; public Color col; }
+        readonly System.Collections.Generic.List<Eye> eyes = new();
+        float eyeT;
+
+        /// <summary>Pairs of eyes that open in the darkness just past the edge of your light, stare, blink and fade.</summary>
+        void UpdateEyes(Vector3 focus)
+        {
+            var g = GameRunner.I != null ? GameRunner.I.game : null; if (g == null) return;
+            float dt = Time.deltaTime;
+            eyeT -= dt;
+            if (eyeT <= 0 && eyes.Count < 10)
+            {
+                eyeT = Random.Range(0.4f, 1.6f);
+                // look for a dark tile near the view that sits close to light, so the eyes lurk at the edge
+                for (int tries = 0; tries < 30; tries++)
+                {
+                    float fx = focus.x + Random.Range(-22f, 22f), fy = -focus.z + Random.Range(-22f, 22f);
+                    int tx = Mathf.FloorToInt(fx), ty = Mathf.FloorToInt(fy); if (tx < 3 || ty < 3 || tx >= MapGen.N - 3 || ty >= MapGen.N - 3) continue;
+                    int i = ty * MapGen.N + tx; if (g.eff[i] > 0.05f || g.terrain[i] == MapGen.T_WATER) continue;
+                    bool edge = false; for (int k = -3; k <= 3 && !edge; k += 3) for (int m = -3; m <= 3 && !edge; m += 3) if (g.eff[(ty + k) * MapGen.N + tx + m] > 0.3f) edge = true;
+                    if (!edge && Random.value < 0.75f) continue;
+                    SpawnEye(new Vector3(fx, map.GroundY(fx, fy) + Random.Range(0.35f, 0.9f), -fy));
+                    break;
+                }
+            }
+            var cam = Camera.main;
+            for (int k = eyes.Count - 1; k >= 0; k--)
+            {
+                var e = eyes[k]; e.life += dt;
+                float a = Mathf.Clamp01(e.life / 0.8f) * Mathf.Clamp01((e.max - e.life) / 0.8f);
+                e.blink -= dt; if (e.blink < -0.12f) e.blink = Random.Range(1.5f, 4f);
+                if (e.blink < 0) a = 0;
+                e.mat.SetColor("_BaseColor", e.col * a);
+                if (cam != null) e.root.rotation = Quaternion.LookRotation(e.root.position - cam.transform.position);
+                if (e.life >= e.max) { Destroy(e.root.gameObject); Destroy(e.mat); eyes.RemoveAt(k); }
+            }
+        }
+
+        void SpawnEye(Vector3 at)
+        {
+            var root = new GameObject("eyes").transform; root.SetParent(eyesRoot, false); root.position = at;
+            var col = Random.value < 0.7f ? new Color(1f, 0.25f, 0.12f, 1) : new Color(0.85f, 0.95f, 0.6f, 1);
+            var mat = Mats.NewGlow(col, true);
+            float gap = Random.Range(0.12f, 0.22f), size = Random.Range(0.06f, 0.1f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var d = Build.Part(root, PrimitiveType.Sphere, new Vector3(s * gap, 0, 0), new Vector3(size * 1.3f, size, size), mat, Vector3.zero);
+                d.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            var l = Build.PointLight(root, new Vector3(0, 0, 0.1f), col, 1.2f, 0.6f); l.shadows = LightShadows.None;
+            eyes.Add(new Eye { root = root, mat = mat, life = 0, max = Random.Range(3f, 7f), blink = Random.Range(1f, 3f), col = col });
+        }
         Camera cam; MapView map;
 
         public void Init(Camera c, MapView m)
@@ -176,7 +262,8 @@ namespace Lanternfall.View
             cam = c; map = m;
             var soft = SoftDot();
             if (VisualStyle.Fireflies) flies = Make("Fireflies", soft, true, new Color(1f, 0.8f, 0.4f, 0.9f), 0.12f, 5, 70, new Vector3(46, 1.5f, 46), 0.6f);
-            if (VisualStyle.Mist) mist = Make("Mist", soft, false, new Color(0.55f, 0.6f, 0.9f, VisualStyle.Current == StyleKind.Storybook ? 0.09f : 0.06f), 9f, 14, 14, new Vector3(60, 0.4f, 60), 0.15f);
+            if (VisualStyle.Horror) { eyesRoot = new GameObject("Eyes").transform; eyesRoot.SetParent(transform, false); }
+            if (VisualStyle.Mist) mist = Make("Mist", soft, false, VisualStyle.Horror ? new Color(0.5f, 0.55f, 0.5f, 0.11f) : new Color(0.55f, 0.6f, 0.9f, VisualStyle.Current == StyleKind.Storybook ? 0.09f : 0.06f), 9f, 14, VisualStyle.Horror ? 22 : 14, new Vector3(60, 0.4f, 60), 0.15f);
         }
 
         ParticleSystem Make(string name, Texture2D tex, bool additive, Color c, float size, float life, float rate, Vector3 box, float noise)
@@ -227,6 +314,7 @@ namespace Lanternfall.View
             var focus = ray.GetPoint(t);
             if (flies != null) flies.transform.position = focus + Vector3.up * 1.2f;
             if (mist != null) mist.transform.position = focus + Vector3.up * 0.25f + fwd * 6;
+            if (eyesRoot != null) UpdateEyes(focus);
         }
     }
 }

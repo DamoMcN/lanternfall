@@ -30,8 +30,8 @@ namespace Lanternfall.View
             BuildTerrainMesh();
             BuildWater();
             trunkMesh = Meshes.Prim(PrimitiveType.Cylinder); canopyMesh = Meshes.Cone;
-            trunkMat = Mats.Solid(Pal.Hex("#4a3424"), 0, 0.1f);
-            canopyMat = Mats.Solid(Pal.Hex("#2f5a2c"), 0, 0.15f);
+            trunkMat = Mats.Solid(VisualStyle.Ground(Pal.Hex("#4a3424")), 0, 0.1f);
+            canopyMat = Mats.Solid(VisualStyle.Horror ? Pal.Hex("#2a2a22") : Pal.Hex("#2f5a2c"), 0, 0.15f);
             canopyGloamMat = Mats.Solid(Pal.Hex("#3b2f52"), 0, 0.15f);
             fireMat = Mats.Solid(Pal.Hex("#ff7a1e"), 3.2f, 0.1f);
             charMat = Mats.Solid(Pal.Hex("#1c1612"), 0, 0.05f);
