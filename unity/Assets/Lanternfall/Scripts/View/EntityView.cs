@@ -162,6 +162,19 @@ namespace Lanternfall.View
         // ------------------------------------------------------------------ model building
         char FactionOf(Ent e) => e.owner >= 0 && e.owner < 2 ? g.players[e.owner].faction : 'N';
 
+        /// <summary>World positions of warm lights (lanterns, fires) within r of a point, for ember effects.</summary>
+        public void LightSources(List<Vector3> into, Vector3 near, float r)
+        {
+            float r2 = r * r;
+            foreach (var v in vis.Values)
+            {
+                var l = v.light; if (l == null || !l.enabled || !v.go.activeInHierarchy || l.intensity < 0.5f) continue;
+                if (l.color.r < l.color.b) continue;
+                var p = l.transform.position; if ((p - near).sqrMagnitude > r2) continue;
+                into.Add(p);
+            }
+        }
+
         Vis Create(Ent e)
         {
             var v = new Vis { go = new GameObject(e.kind + ":" + e.key + "#" + e.id) };

@@ -112,6 +112,7 @@ namespace Lanternfall
             fxv = world.AddComponent<FxView>(); fxv.Init(game, map, ents);
             VisualStyle.ApplyPost(volume.sharedProfile, sun);
             world.AddComponent<Atmosphere>().Init(cam, map);
+            if (VisualStyle.Horror) world.AddComponent<HorrorFx>().Init(cam, map, ents);
             rig.Init(cam, map);
             var s = game.starts[0]; rig.CenterOn(s.x + 2, s.y + 2); rig.dist = 34;
             game.OnEvent = OnGameEvent;

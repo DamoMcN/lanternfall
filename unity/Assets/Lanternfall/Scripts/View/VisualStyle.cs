@@ -182,8 +182,8 @@ namespace Lanternfall.View
         public static float FogScale => Current == StyleKind.Diorama ? 0.8f : Current == StyleKind.Dread ? 1.04f : 1;
         public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : Current == StyleKind.Dread ? 0.55f : 1;
         public static Color NightColor => Current == StyleKind.Diorama ? new Color(8 / 255f, 10 / 255f, 30 / 255f) : Current == StyleKind.Dread ? new Color(3 / 255f, 4 / 255f, 5 / 255f) : new Color(6 / 255f, 6 / 255f, 20 / 255f);
-        public static float FogStart => Current == StyleKind.Dread ? 50 : 70;
-        public static float FogEnd => Current == StyleKind.Dread ? 125 : 170;
+        public static float FogStart => Current == StyleKind.Dread ? 36 : 70;
+        public static float FogEnd => Current == StyleKind.Dread ? 105 : 170;
 
         /// <summary>Light flicker multiplier: in Dread lanterns gutter and sputter, worse in Gloam darkness.</summary>
         public static float Flicker(float t, int id, float gloam)
@@ -195,7 +195,7 @@ namespace Lanternfall.View
         }
         public static float SunScale => Current == StyleKind.Ink ? 1.5f : Current == StyleKind.Storybook ? 1.2f : Current == StyleKind.Dread ? 0.7f : 1;
         public static Color AmbientTint => Current == StyleKind.Dread ? new Color(0.65f, 0.7f, 0.7f) : Current == StyleKind.Storybook ? new Color(1.35f, 1.3f, 1.55f) : Current == StyleKind.Ink ? new Color(1.2f, 1.15f, 1.2f) : Color.white;
-        public static Color FogTint => Current == StyleKind.Dread ? new Color(0.012f, 0.016f, 0.016f) : Current == StyleKind.Storybook ? new Color(0.12f, 0.12f, 0.2f) : new Color(0.024f, 0.024f, 0.055f);
+        public static Color FogTint => Current == StyleKind.Dread ? new Color(0.05f, 0.058f, 0.058f) : Current == StyleKind.Storybook ? new Color(0.12f, 0.12f, 0.2f) : new Color(0.024f, 0.024f, 0.055f);
     }
 
     /// <summary>Ambient particles for the stylised looks: fireflies and embers near the camera, low mist.</summary>
