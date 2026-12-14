@@ -20,3 +20,15 @@ Open `dist/index.html` in a browser to play.
 - `src/render.ts` isometric renderer, lighting overlay, effects, minimap
 - `src/audio.ts` synthesised sound effects, generative music, announcer
 - `src/main.ts` menus, HUD, input
+
+## Desktop app
+
+`desktop/` wraps the same single-file build in Electron so it runs as a normal app.
+
+```
+node build.mjs            # build dist/index.html
+cd desktop && npm install
+npm start                 # run it
+npm run pack:win          # Windows app in desktop/out/Lanternfall-win32-x64 (also pack:mac, pack:linux)
+```
+F11 toggles fullscreen.

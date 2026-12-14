@@ -56,3 +56,8 @@ Template:
 - **Decided:** five layouts instead of one fixed diagonal strait: The Strait (width, wobble and corner seas now vary), Crossed Rivers (one or two meandering rivers through a central lake), Lakelands (scattered lakes, sometimes joined by a river), Shattered Isles (lots of water, bases on big islands) and Dry Highlands (one winding river, more rock and forest). The seed also rotates and flips the map, so bases start in different corners, and objectives are nudged per seed. Maps stay 180-degree symmetric so neither side is favoured. A Map picker (default Random) and a 🎲 new-seed button sit on the menu; the map name is announced at the start.
 - **Bridges:** new terrain tile. Routes between the bases are traced and every water crossing gets a straight two-wide timber bridge (short crossings) or a ford (long ones), until the bases are linked by land. Ships sail under bridges; nothing can be built on them. Bases far from water get a winding creek so docks always have open water. The Leviathan now spawns in the deep water furthest from both bases.
 - **Shipped:** pushed to PR #3; play link updated.
+
+## 2026-12-14: Desktop app
+- **Asked:** an export of the game "like an application".
+- **Decided:** Electron wrapper in `desktop/` that loads the same `dist/index.html`, so the browser and desktop versions never drift apart. Packaged with @electron/packager (no installer yet; a zipped folder with Lanternfall.exe). F11 fullscreen, no menu bar. Checked that the Linux build launches and loads the game.
+- **Shipped:** Windows x64 zip in project files (exports/Lanternfall-Windows-x64.zip).
