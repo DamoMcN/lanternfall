@@ -1,6 +1,6 @@
 // Isometric canvas renderer
 import { Game, Ent } from './game';
-import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW } from './map';
+import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 
@@ -69,6 +69,7 @@ export class Renderer {
       case T_MARSH: return [40 + d * 10, 62 + d * 10, 52];
       case T_WATER: return [12, 34 + hgt * 60, 62 + hgt * 90];
       case T_SHALLOW: return [30, 80, 98];
+      case T_BRIDGE: return [16, 44, 74];
       case T_ROCK: return [70 + d * 10, 70 + d * 10, 78 + d * 10];
     }
     return [0, 0, 0];
@@ -98,9 +99,9 @@ export class Renderer {
       if (t === T_DIRT && d % 4 === 0) { c.fillStyle = '#6e5e46'; c.fillRect(x + (d % 7), y + ((d >> 2) % 7), 2, 1); }
       if (t === T_MARSH && d % 3 === 0) { c.fillStyle = '#2a4a5a'; c.fillRect(x + (d % 5), y + (d % 6), 3, 2); }
       if (t === T_ROCK) { c.fillStyle = '#5a5a64'; c.fillRect(x + (d % 6), y + ((d >> 2) % 6), 2, 2); }
-      if (t === T_SHALLOW || t === T_WATER) {
+      if (t === T_SHALLOW || t === T_WATER || t === T_BRIDGE) {
         const xx = i % N, yy = (i / N) | 0; let land = false;
-        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = xx + ox, ny = yy + oy; if (nx >= 0 && ny >= 0 && nx < N && ny < N) { const tt = this.g.terrain[ny * N + nx]; if (tt !== T_WATER && tt !== T_SHALLOW) land = true; } }
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = xx + ox, ny = yy + oy; if (nx >= 0 && ny >= 0 && nx < N && ny < N) { const tt = this.g.terrain[ny * N + nx]; if (tt !== T_WATER && tt !== T_SHALLOW && tt !== T_BRIDGE) land = true; } }
         if (land) { c.fillStyle = 'rgba(180,220,230,0.07)'; c.fillRect(x, y, TEX, TEX); }
       }
     }
@@ -113,7 +114,7 @@ export class Renderer {
   }
   buildMini() {
     const c = this.miniBase.getContext('2d')!; const img = c.createImageData(N, N);
-    for (let i = 0; i < N * N; i++) { const col = this.tileColor(i); const tr = this.g.trees[i] > 0; img.data[i * 4] = tr ? 20 : col[0] * 1.2; img.data[i * 4 + 1] = tr ? 50 : col[1] * 1.2; img.data[i * 4 + 2] = tr ? 30 : col[2] * 1.2; img.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < N * N; i++) { const col = this.tileColor(i); const tr = this.g.trees[i] > 0; if (this.g.terrain[i] === T_BRIDGE) { img.data[i * 4] = 150; img.data[i * 4 + 1] = 110; img.data[i * 4 + 2] = 60; img.data[i * 4 + 3] = 255; continue; } img.data[i * 4] = tr ? 20 : col[0] * 1.2; img.data[i * 4 + 1] = tr ? 50 : col[1] * 1.2; img.data[i * 4 + 2] = tr ? 30 : col[2] * 1.2; img.data[i * 4 + 3] = 255; }
     c.putImageData(img, 0, 0);
   }
 
@@ -177,6 +178,7 @@ export class Renderer {
       const i = y * N + x;
       if (!g.explored[i]) continue;
       if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
+      else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
       else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
@@ -507,6 +509,27 @@ export class Renderer {
       const s = big ? 1.6 : 1;
       if (prog >= 1) { c.fillStyle = '#ffe9a0'; c.fillRect(px - 4 * s * z, py - h - 8 * s * z, 8 * s * z, 9 * s * z); c.fillStyle = '#2a2018'; c.beginPath(); c.moveTo(px - 6 * s * z, py - h - 8 * s * z); c.lineTo(px, py - h - 14 * s * z); c.lineTo(px + 6 * s * z, py - h - 8 * s * z); c.fill(); }
     } else drawGloamSmall(c, e.key, px, py, z, prog, this.t + e.id, (k: string) => this.g.hasUpg(e, k));
+  }
+
+  // a timber bridge deck over water, with rails on the sides that face water
+  drawBridge(x: number, y: number) {
+    const c = this.ctx, z = this.cam.zoom, g = this.g; const H = 4;
+    const p = (a: number, b: number, h = 0) => { const [sx, sy] = this.cam.toScreen(a, b); return [sx, sy - h * z]; };
+    const wet = (a: number, b: number) => { if (a < 0 || b < 0 || a >= N || b >= N) return true; const t = g.terrain[b * N + a]; return t === T_WATER || t === T_SHALLOW; };
+    const poly = (pts: number[][], col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.fill(); };
+    // front faces give the deck thickness
+    if (wet(x, y + 1)) poly([p(x, y + 1), p(x + 1, y + 1), p(x + 1, y + 1, H), p(x, y + 1, H)], '#3a2716');
+    if (wet(x + 1, y)) poly([p(x + 1, y), p(x + 1, y + 1), p(x + 1, y + 1, H), p(x + 1, y, H)], '#2e1f12');
+    poly([p(x, y, H), p(x + 1, y, H), p(x + 1, y + 1, H), p(x, y + 1, H)], '#7a5634');
+    const alongX = wet(x, y - 1) || wet(x, y + 1);
+    c.strokeStyle = 'rgba(40,24,12,0.7)'; c.lineWidth = 1 * z;
+    for (let k = 1; k < 4; k++) { const f = k / 4; const [a1, a2] = alongX ? p(x + f, y, H) : p(x, y + f, H); const [b1, b2] = alongX ? p(x + f, y + 1, H) : p(x + 1, y + f, H); c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.stroke(); }
+    c.strokeStyle = '#4a3220'; c.lineWidth = 2 * z;
+    const rail = (ax: number, ay: number, bx: number, by: number) => { const [a1, a2] = p(ax, ay, H + 7), [b1, b2] = p(bx, by, H + 7); c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.stroke(); for (const [qx, qy] of [[ax, ay], [bx, by]]) { const [u1, u2] = p(qx, qy, H), [v1, v2] = p(qx, qy, H + 8); c.beginPath(); c.moveTo(u1, u2); c.lineTo(v1, v2); c.stroke(); } };
+    if (wet(x, y - 1)) rail(x, y + 0.08, x + 1, y + 0.08);
+    if (wet(x, y + 1)) rail(x, y + 0.92, x + 1, y + 0.92);
+    if (wet(x - 1, y)) rail(x + 0.08, y, x + 0.08, y + 1);
+    if (wet(x + 1, y)) rail(x + 0.92, y, x + 0.92, y + 1);
   }
 
   // units ------------------------------------------------------------

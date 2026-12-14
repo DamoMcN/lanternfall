@@ -5,6 +5,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
 - Bearers, formations, Behaviour tab, building upgrades and sizes [[bearers-formations]] (PR open, needs Damon's playtest)
+- Desktop app build (Electron wrapper)
 - Gloam "Drowned Choir" redesign (on PR #3, needs Damon's look)
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
@@ -21,6 +22,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Map variety: five layouts, rotation, bridges
 - Design settled (light is territory, two asymmetric factions)
 - Wild build chosen as the main game
 - Firebreaks (key G)

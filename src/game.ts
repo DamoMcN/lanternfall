@@ -1,7 +1,7 @@
 // Core simulation for Lanternfall
 import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost } from './data';
 import { Rules, defaultRules, catOf } from './behaviour';
-import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, generateMap, RNG } from './map';
+import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath } from './path';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number }
@@ -48,10 +48,11 @@ export class Game {
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
   shake = 0; pathBudget = 0; visVersion = 0;
-  constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators }) {
+  layout = 'strait';
+  constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string }) {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
     this.mut = opts.mutators; this.difficulty = opts.difficulty;
-    const m = generateMap(opts.seed);
+    const m = generateMap(opts.seed, opts.layout); this.layout = m.layout;
     this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts;
     this.burnt = new Uint8Array(N * N);
     for (let i = 0; i < 256; i++) this.buckets.push([]);
@@ -152,7 +153,7 @@ export class Game {
   }
 
   passGround = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.trees[i] <= 0 && this.occ[i] === 0; };
-  passSea = (i: number) => { const t = this.terrain[i]; return (t === T_WATER || t === T_SHALLOW) && this.occ[i] === 0; };
+  passSea = (i: number) => { const t = this.terrain[i]; return (t === T_WATER || t === T_SHALLOW || t === T_BRIDGE) && this.occ[i] === 0; };
   passAir = (_i: number) => true;
   passFor(d: Domain) { return d === 'ground' ? this.passGround : d === 'sea' ? this.passSea : this.passAir; }
 
@@ -190,7 +191,7 @@ export class Game {
     for (let y = ty; y < ty + b.size; y++) for (let x = tx; x < tx + b.size; x++) {
       if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return { ok: false, why: 'Out of bounds' };
       const i = y * N + x; const t = this.terrain[i];
-      if (t === T_WATER || t === T_SHALLOW || t === T_ROCK) return { ok: false, why: 'Blocked terrain' };
+      if (t === T_WATER || t === T_SHALLOW || t === T_ROCK || t === T_BRIDGE) return { ok: false, why: 'Blocked terrain' };
       if (this.trees[i] > 0 || this.occ[i]) return { ok: false, why: 'Blocked' };
       if (!this.explored[i] && owner === this.human) return { ok: false, why: 'Unexplored' };
     }
@@ -1321,7 +1322,7 @@ export class Game {
       this.leviathanSpawned = true;
       // find deep water near middle of strait
       let best = -1, bd = 1e9;
-      for (let i = 0; i < N * N; i++) if (this.terrain[i] === T_WATER) { const x = i % N, y = (i / N) | 0; const d = Math.hypot(x - 92, y - 35); if (d < bd) { bd = d; best = i; } }
+      for (let i = 0; i < N * N; i++) if (this.terrain[i] === T_WATER) { const x = i % N, y = (i / N) | 0; const d = -Math.min(Math.hypot(x - this.starts[0].x, y - this.starts[0].y), Math.hypot(x - this.starts[1].x, y - this.starts[1].y)) + (this.terrain[i - 1] === T_WATER && this.terrain[i + 1] === T_WATER && this.terrain[i - N] === T_WATER && this.terrain[i + N] === T_WATER ? 0 : 50); if (d < bd) { bd = d; best = i; } }
       if (best >= 0) {
         const lv = this.spawnUnit(2, 'leviathan', (best % N) + 0.5, ((best / N) | 0) + 0.5);
         lv.home = { x: lv.x, y: lv.y };
@@ -1359,7 +1360,7 @@ export class Game {
     }
     if (!e.order!.x || this.moveTo(e, e.order!.x!, e.order!.y!, dt)) {
       // pick a new deep water point
-      for (let k = 0; k < 30; k++) { const x = Math.random() * N, y = Math.random() * N; const i = this.tileOf(x, y); if (this.terrain[i] === T_WATER && Math.abs(x + y - (N - 1)) < 20) { e.order = { type: 'move', x, y }; e.path = undefined; break; } }
+      for (let k = 0; k < 30; k++) { const x = Math.random() * N, y = Math.random() * N; const i = this.tileOf(x, y); if (this.terrain[i] === T_WATER && (!e.home || Math.hypot(x - e.home.x, y - e.home.y) < 40)) { e.order = { type: 'move', x, y }; e.path = undefined; break; } }
     }
   }
   updateFx(dt: number) {

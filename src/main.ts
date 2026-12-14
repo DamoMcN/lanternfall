@@ -1,4 +1,5 @@
 // Lanternfall — entry point, UI and input
+import { LAYOUTS } from './map';
 import { Game, Ent, Mutators } from './game';
 import { Renderer, unitIcon } from './render';
 import { AI } from './ai';
@@ -38,20 +39,21 @@ const TIPS: [number, string, string][] = [
 function tips() { const f = game.players[game.human].faction; while (tipIdx < TIPS.length && game.time >= TIPS[tipIdx][0]) { const t = TIPS[tipIdx++]; if (t[2] === 'both' || t[2] === f) { announce('Tip: ' + t[1], false, 'tip'); break; } } }
 
 // ======================================================================= menu
-const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999) };
+const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random' };
 function setupMenu() {
   document.querySelectorAll<HTMLElement>('[data-faction]').forEach(el => el.onclick = () => { menuState.faction = el.dataset.faction as Faction; document.querySelectorAll('[data-faction]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui_select'); });
   document.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { menuState.difficulty = el.dataset.diff!; document.querySelectorAll('[data-diff]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
   document.querySelectorAll<HTMLElement>('[data-mut]').forEach(el => el.onclick = () => { const k = el.dataset.mut! as keyof Mutators; (menuState.mut as any)[k] = !menuState.mut[k]; el.classList.toggle('on', !!menuState.mut[k]); sound.init(); sound.play('ui'); });
   ($('seed') as HTMLInputElement).value = String(menuState.seed);
-  $('start').onclick = () => { sound.init(); menuState.seed = parseInt(($('seed') as HTMLInputElement).value) || 1; startGame(); };
+  $('start').onclick = () => { sound.init(); menuState.seed = parseInt(($('seed') as HTMLInputElement).value) || 1; menuState.layout = ($('layout') as HTMLSelectElement).value; startGame(); };
+  ($('reseed') as HTMLElement).onclick = () => { ($('seed') as HTMLInputElement).value = String(Math.floor(Math.random() * 99999)); };
   $('lp-icon').innerHTML = `<img src="${unitIcon('hero', 'L', 96)}">`;
   $('gl-icon').innerHTML = `<img src="${unitIcon('hero', 'G', 96)}">`;
 }
 
 function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
-  game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut });
+  game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout });
   R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
   ai = new AI(game, 1);
   loadRules(); $('behav').style.display = 'none';
@@ -62,6 +64,7 @@ function startGame() {
   resize(); refreshCard();
   const f = menuState.faction;
   announce(f === 'L' ? 'Light the lanterns. Hold back the dark.' : 'Smother the light. The night is ours.', true);
+  announce('Map: ' + (LAYOUTS[game.layout] || game.layout) + ' · seed ' + menuState.seed, false, 'tip');
   document.body.dataset.faction = f;
 }
 

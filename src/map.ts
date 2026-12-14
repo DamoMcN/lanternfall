@@ -1,4 +1,4 @@
-// Map generation: 2-player rotationally symmetric island world with a central sea strip
+// Map generation: 2-player rotationally symmetric worlds in several layouts (strait, rivers, lakes, isles, highlands)
 export const N = 128;
 export const T_GRASS = 0, T_DIRT = 1, T_WATER = 2, T_ROCK = 3, T_SAND = 4, T_MARSH = 5, T_SHALLOW = 6;
 
@@ -35,93 +35,148 @@ export function fbm(rng: RNG, size: number, cells: number[], weights: number[]) 
 export interface MapObj { kind: string; x: number; y: number; data?: any }
 export interface GenMap {
   terrain: Uint8Array; trees: Float32Array; deco: Uint8Array; height: Float32Array;
-  starts: { x: number; y: number }[]; objs: MapObj[];
+  starts: { x: number; y: number }[]; objs: MapObj[]; layout: string;
 }
+export const T_BRIDGE = 7;
+export const LAYOUTS: Record<string, string> = {
+  strait: 'The Strait', rivers: 'Crossed Rivers', lakes: 'Lakelands', isles: 'Shattered Isles', highlands: 'Dry Highlands',
+};
 
-export function generateMap(seed: number): GenMap {
+// Every map is 180-degree rotationally symmetric so both sides are fair. The layout picks where the
+// water goes; the seed also turns and flips the whole map, so bases land in different corners.
+export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   const rng = new RNG(seed);
+  const keys = Object.keys(LAYOUTS);
+  const layout = LAYOUTS[layoutPick] ? layoutPick : keys[Math.floor(rng.next() * keys.length)];
   const terrain = new Uint8Array(N * N), trees = new Float32Array(N * N), deco = new Uint8Array(N * N);
   const h1 = fbm(rng, N, [32, 16, 8, 4], [1, 0.6, 0.3, 0.15]);
   const forest = fbm(rng, N, [16, 8, 4], [1, 0.6, 0.3]);
   const rock = fbm(rng, N, [12, 6], [1, 0.5]);
   const wet = fbm(rng, N, [20, 10], [1, 0.5]);
   const height = new Float32Array(N * N);
-  const starts = [{ x: 20, y: 20 }, { x: N - 21, y: N - 21 }];
-  const fords = [0.5, 0.2, 0.8]; // positions along the strait (t along anti-diagonal)
+  const j = rng.int(-4, 4), j2 = rng.int(-4, 4);
+  const starts = [{ x: 20 + j, y: 20 + j2 }, { x: N - 21 - j, y: N - 21 - j2 }];
+  const mid = (N - 1) / 2;
+  const s0 = starts[0];
+  const distBase = (x: number, y: number) => Math.min(Math.hypot(x - s0.x, y - s0.y), Math.hypot(x - starts[1].x, y - starts[1].y));
+  // river distance field from meandering paths (stamped on one half, the mirror gives the other)
+  const riv = new Float32Array(N * N).fill(99);
+  const stampPath = (x: number, y: number, tx: number, ty: number, wig: number) => {
+    let a = Math.atan2(ty - y, tx - x); const ph = rng.range(0, 6), fq = rng.range(0.05, 0.12);
+    for (let k = 0; k < 260; k++) {
+      const want = Math.atan2(ty - y, tx - x); a = want + Math.sin(k * fq + ph) * wig;
+      x += Math.cos(a); y += Math.sin(a);
+      for (let oy = -6; oy <= 6; oy++) for (let ox = -6; ox <= 6; ox++) { const xx = Math.round(x) + ox, yy = Math.round(y) + oy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const d = Math.hypot(ox, oy); const i = yy * N + xx; if (d < riv[i]) riv[i] = d; }
+      if (Math.hypot(tx - x, ty - y) < 1.5) break;
+    }
+  };
+  // layout parameters
+  const P = {
+    W: rng.range(5, 11), amp: rng.range(1, 5), fq: rng.range(8, 24), lakeT: rng.range(-0.3, -0.2),
+    corners: rng.next() < 0.6, cornerR: rng.range(0.14, 0.26), centreLake: rng.range(5, 13), rivW: rng.range(1.8, 3.4),
+    lakes: [] as { x: number; y: number; r: number }[], sea: rng.range(0.02, 0.07),
+  };
+  if (layout === 'rivers') {
+    const n = rng.int(1, 2);
+    for (let k = 0; k < n; k++) {
+      const ex = rng.next() < 0.5; const e = rng.range(45, 120);
+      stampPath(ex ? e : 0, ex ? 0 : e, mid, mid, rng.range(0.5, 1.1));
+    }
+  } else if (layout === 'highlands') {
+    // one winding river crossing between the bases
+    const e = rng.range(40, 100);
+    stampPath(e, 0, mid, mid, rng.range(0.6, 1.2));
+    P.rivW = rng.range(2.4, 3.2);
+  } else if (layout === 'lakes') {
+    const n = rng.int(2, 4);
+    for (let k = 0; k < 40 && P.lakes.length < n; k++) {
+      const x = rng.range(10, N - 10), y = rng.range(10, N - 10), r = rng.range(7, 15);
+      if (x + y > N - 1) continue; if (distBase(x, y) < r + 14) continue;
+      P.lakes.push({ x, y, r });
+    }
+    if (rng.next() < 0.6 && P.lakes.length) { const l = P.lakes[0]; stampPath(l.x, l.y, mid, mid, 0.8); P.rivW = rng.range(1.6, 2.6); }
+  }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    // only compute "upper half" (x + y <= N-1) and mirror for symmetry
-    let i = y * N + x;
-    const d = (x + y - (N - 1)) / Math.SQRT2; // distance from anti-diagonal
-    let h = h1[i] - 0.5;
-    // strait: deep in the middle
-    const along = (x - y + N) / (2 * N); // 0..1 along strait
-    const strait = Math.abs(d) - 8 - 2.5 * Math.sin(along * 17);
-    let v = Math.min(strait * 0.06 + h * 0.5, strait < 0 ? -0.05 : 1);
-    // fords (shallow crossings) at some points
-    for (const f of fords) { const fd = Math.abs(along - f) * N; if (fd < 3.5 && v < 0) v = -0.01; }
-    // lakes
-    if (h < -0.24) v = Math.min(v, -0.1);
-    // map edge islands/coast: corners opposite to bases are sea
-    const corner = Math.hypot(x - (N - 1), y) / N;
-    const corner2 = Math.hypot(x, y - (N - 1)) / N;
-    if (corner < 0.22 || corner2 < 0.22) v = Math.min(v, (Math.min(corner, corner2) - 0.22) * 2);
+    const i = y * N + x; const h = h1[i] - 0.5;
+    const d = (x + y - (N - 1)) / Math.SQRT2; const along = (x - y + N) / (2 * N);
+    let v = 0.2 + h * 0.5;
+    if (layout === 'strait') {
+      const st = Math.abs(d) - P.W - P.amp * Math.sin(along * P.fq);
+      v = Math.min(st * 0.06 + h * 0.5, st < 0 ? -0.05 : 1);
+      if (h < P.lakeT) v = Math.min(v, -0.1);
+    } else if (layout === 'rivers' || layout === 'highlands' || layout === 'lakes') {
+      if (riv[i] < 99) v = Math.min(v, (riv[i] - P.rivW) * 0.05);
+      if (layout === 'rivers') { const cd = Math.hypot(x - mid, y - mid) - P.centreLake + h * 10; v = Math.min(v, cd * 0.04); }
+      if (layout === 'lakes') for (const l of P.lakes) { const ld = Math.hypot(x - l.x, y - l.y) / l.r - 1 + h * 1.3; v = Math.min(v, ld * 0.5); }
+      if (h < (layout === 'highlands' ? -0.3 : P.lakeT)) v = Math.min(v, -0.1);
+    } else if (layout === 'isles') {
+      v = h * 1.1 + P.sea + Math.max(0, 1 - distBase(x, y) / 30) * 0.35 - (Math.abs(d) < 10 ? 0.08 : 0);
+    }
+    if (P.corners && layout !== 'isles') {
+      const c1 = Math.hypot(x - (N - 1), y) / N, c2 = Math.hypot(x, y - (N - 1)) / N;
+      if (c1 < P.cornerR || c2 < P.cornerR) v = Math.min(v, (Math.min(c1, c2) - P.cornerR) * 2);
+    }
     height[i] = v;
   }
-  // mirror
+  // mirror (180 degree rotation)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (x + y > N - 1 || (x + y === N - 1 && x > y)) {
-      const j = (N - 1 - y) * N + (N - 1 - x);
-      height[y * N + x] = height[j];
-      h1[y * N + x] = h1[j]; forest[y * N + x] = forest[j]; rock[y * N + x] = rock[j]; wet[y * N + x] = wet[j];
+      const jj = (N - 1 - y) * N + (N - 1 - x), i = y * N + x;
+      height[i] = height[jj]; h1[i] = h1[jj]; forest[i] = forest[jj]; rock[i] = rock[jj]; wet[i] = wet[jj];
     }
   }
+  const rockT = layout === 'highlands' ? 0.6 : 0.68, forestT = layout === 'highlands' ? 0.55 : layout === 'isles' ? 0.62 : 0.58;
   for (let i = 0; i < N * N; i++) {
     const x = i % N, y = (i / N) | 0;
     const v = height[i];
     let t = T_GRASS;
     if (v < -0.035) t = T_WATER; else if (v < 0) t = T_SHALLOW; else if (v < 0.03) t = T_SAND;
     else {
-      if (rock[i] > 0.68 && v > 0.06) t = T_ROCK;
+      if (rock[i] > rockT && v > 0.06) t = T_ROCK;
       else if (wet[i] > 0.66) t = T_MARSH;
       else if (h1[i] > 0.62) t = T_DIRT;
     }
     if (x === 0 || y === 0 || x === N - 1 || y === N - 1) { if (t !== T_WATER && t !== T_SHALLOW) t = T_ROCK; }
     terrain[i] = t;
-    if ((t === T_GRASS || t === T_DIRT || t === T_MARSH) && forest[i] > 0.58) trees[i] = 120 + forest[i] * 80;
+    if ((t === T_GRASS || t === T_DIRT || t === T_MARSH) && forest[i] > forestT) trees[i] = 120 + forest[i] * 80;
     deco[i] = Math.floor(rng.next() * 256);
   }
-  // shallow water is walkable (fords). Make deep water in the strait centre
-  // clear base areas
+  const mirrorI = (i: number) => (N - 1 - ((i / N) | 0)) * N + (N - 1 - (i % N));
+  const setT = (x: number, y: number, t: number) => { if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return; const i = y * N + x; terrain[i] = t; trees[i] = 0; const m = mirrorI(i); terrain[m] = t; trees[m] = 0; };
   const objs: MapObj[] = [];
   for (const s of starts) clearArea(terrain, trees, s.x, s.y, 9, true);
-  // seeps & forests near each base (symmetric)
   const baseFeatures = (s: { x: number; y: number }, sign: number) => {
     const p = (dx: number, dy: number) => ({ x: s.x + dx * sign, y: s.y + dy * sign });
     for (const [dx, dy] of [[7, -2], [-2, 8], [9, 7]]) { const q = p(dx, dy); clearArea(terrain, trees, q.x, q.y, 1.5, true); objs.push({ kind: 'seep', x: q.x, y: q.y, data: { amount: 2500 } }); }
-    // forest groves next to base
     for (const [dx, dy] of [[-8, 2], [3, -9], [-7, -7]]) { const q = p(dx, dy); grove(terrain, trees, q.x, q.y, 3.5, rng); }
   };
   baseFeatures(starts[0], 1); baseFeatures(starts[1], -1);
-  // ensure each base has water access to the strait for docks: carve a channel towards the strait
-  for (const [s, sign] of [[starts[0], 1], [starts[1], -1]] as [any, number][]) {
-    let cx = s.x + sign * 9, cy = s.y - sign * 1;
-    for (let k = 0; k < 80; k++) {
-      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const ii = (Math.round(cy) + oy) * N + Math.round(cx) + ox;
-        if (ii >= 0 && ii < N * N) { terrain[ii] = T_WATER; trees[ii] = 0; }
+  // every base needs open water for docks: carve a channel to the biggest body of water
+  const comp = waterComponents(terrain);
+  if (comp.biggest >= 0) {
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < N * N; i++) if (comp.id[i] === comp.biggest) { const d = Math.hypot(i % N - s0.x, ((i / N) | 0) - s0.y); if (d < bd) { bd = d; best = i; } }
+    if (best >= 0 && bd > 11) {
+      const tx = best % N, ty = (best / N) | 0; const a = Math.atan2(ty - s0.y, tx - s0.x);
+      // a winding creek rather than a straight canal
+      const sx = s0.x + Math.cos(a) * 9, sy = s0.y + Math.sin(a) * 9; const L = Math.hypot(tx - sx, ty - sy); const ph = rng.range(0, 6), amp = Math.min(6, L / 6);
+      for (let k = 0; k <= L * 1.5; k++) {
+        const f = k / (L * 1.5); const off = Math.sin(f * Math.PI * 2.5 + ph) * amp * Math.sin(f * Math.PI);
+        const cx = sx + (tx - sx) * f - Math.sin(a) * off, cy = sy + (ty - sy) * f + Math.cos(a) * off;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) setT(Math.round(cx) + ox, Math.round(cy) + oy, T_WATER);
       }
-      if (Math.abs(cx + cy - (N - 1)) < 7) break;
-      cx += sign * 0.7; cy += sign * 0.7;
     }
   }
-  // objectives (placed in mirrored pairs + center)
-  const mid = (N - 1) / 2;
+  // objectives: mirrored pairs, nudged per seed, moved onto land (or water for wrecks)
   const pair = (kind: string, x: number, y: number, data?: any) => {
-    objs.push({ kind, x, y, data: { ...data } });
-    objs.push({ kind, x: N - 1 - x, y: N - 1 - y, data: { ...data } });
+    const wantWater = kind === 'wreck';
+    let q = findTile(terrain, x + rng.range(-7, 7), y + rng.range(-7, 7), wantWater, 14, starts);
+    if (!q) { if (wantWater) return; q = { x: Math.round(x), y: Math.round(y) }; }
+    objs.push({ kind, x: q.x, y: q.y, data: { ...data } });
+    objs.push({ kind, x: N - 1 - q.x, y: N - 1 - q.y, data: { ...data } });
   };
-  // lighthouses: center island + two flanking
-  makeIsland(terrain, trees, mid, mid, 4);
+  const centreWater = terrain[Math.round(mid) * N + Math.round(mid)] === T_WATER;
+  if (centreWater || layout === 'strait') makeIsland(terrain, trees, mid, mid, 4);
   objs.push({ kind: 'lighthouse', x: mid, y: mid });
   pair('lighthouse', 30, 70);
   pair('shrine', 52, 30);
@@ -135,10 +190,83 @@ export function generateMap(seed: number): GenMap {
   pair('seep', 22, 82, { amount: 3000 });
   pair('seep', 84, 22, { amount: 3000 });
   for (const o of objs) {
-    if (o.kind === 'wreck') { o.x = Math.round(o.x); o.y = Math.round(o.y); ensureWater(terrain, trees, o.x, o.y); }
+    if (o.kind === 'wreck') ensureWater(terrain, trees, o.x, o.y);
     else if (o.kind !== 'lighthouse' || (o.x !== mid)) clearArea(terrain, trees, o.x, o.y, o.kind === 'seep' ? 1.5 : 3, true);
   }
-  return { terrain, trees, deco, height, starts, objs };
+  // bridges: walk a few routes between the bases; short water crossings get a bridge, long ones a ford
+  const routes: [number, number][] = [[mid, mid], [mid - rng.range(18, 34), mid + rng.range(18, 34)], [mid + rng.range(18, 34), mid - rng.range(18, 34)]];
+  const bridgeRoute = (wx: number, wy: number) => {
+    const pts: [number, number][] = [];
+    const seg = (ax: number, ay: number, bx: number, by: number) => { const L = Math.ceil(Math.hypot(bx - ax, by - ay) * 2); for (let k = 0; k <= L; k++) pts.push([ax + (bx - ax) * k / L, ay + (by - ay) * k / L]); };
+    seg(s0.x, s0.y, wx, wy); seg(wx, wy, starts[1].x, starts[1].y);
+    let run: [number, number][] = []; let before: [number, number] | null = null;
+    const wetT = (x: number, y: number) => { const t = terrain[y * N + x]; return t === T_WATER || t === T_SHALLOW; };
+    const flush = () => {
+      if (!run.length) return;
+      const [ax, ay] = run[0], [bx, by] = run[run.length - 1];
+      // a straight, axis-aligned bridge from the near bank to the far bank. It must cross the water
+      // (water on both sides of the deck), not run down the length of a creek.
+      const tryAxis = (horiz: boolean) => {
+        const dir = Math.sign(horiz ? bx - ax : by - ay) || 1;
+        let x = Math.round(before ? before[0] : ax), y = Math.round(before ? before[1] : ay); const span: [number, number][] = []; let landed = false;
+        for (let k = 0; k < 26; k++) { if (horiz) x += dir; else y += dir; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) break; if (!wetT(x, y)) { landed = terrain[y * N + x] !== T_ROCK; break; } span.push([x, y]); }
+        if (!landed || !span.length) return null;
+        let across = 0; for (const [sx, sy] of span) { const ok = horiz ? (wetT(sx, Math.max(0, sy - 2)) && wetT(sx, Math.min(N - 1, sy + 3))) : (wetT(Math.max(0, sx - 2), sy) && wetT(Math.min(N - 1, sx + 3), sy)); if (ok) across++; }
+        return across >= span.length * 0.6 ? span : null;
+      };
+      const h0 = Math.abs(bx - ax) >= Math.abs(by - ay);
+      let horiz = h0, span = tryAxis(h0); if (!span) { horiz = !h0; span = tryAxis(!h0); }
+      if (span) for (const [sx, sy] of span) { setT(sx, sy, T_BRIDGE); if (horiz) { if (wetT(sx, sy + 1)) setT(sx, sy + 1, T_BRIDGE); } else if (wetT(sx + 1, sy)) setT(sx + 1, sy, T_BRIDGE); }
+      else for (const [rx, ry] of run) for (let o = -1; o <= 1; o++) { const tx2 = Math.round(horiz ? rx : rx + o), ty2 = Math.round(horiz ? ry + o : ry); if (terrain[ty2 * N + tx2] === T_WATER) setT(tx2, ty2, T_SHALLOW); }
+      run = [];
+    };
+    for (const [x, y] of pts) { const t = terrain[Math.round(y) * N + Math.round(x)]; if (t === T_WATER) run.push([x, y]); else { flush(); before = [x, y]; } }
+    flush();
+  };
+  const linked = () => groundLinked(terrain, s0, starts[1]);
+  const nRoutes = layout === 'highlands' || layout === 'isles' ? 3 : rng.int(1, 3);
+  for (let k = 0; k < nRoutes; k++) bridgeRoute(routes[k][0], routes[k][1]);
+  for (let k = 0; k < 6 && !linked(); k++) bridgeRoute(rng.range(30, 98), rng.range(30, 98));
+  // keep base areas clear of anything the bridging touched
+  for (const s of starts) clearArea(terrain, trees, s.x, s.y, 7, true);
+  // spin and flip the whole map so bases land in different corners
+  const rot = rng.int(0, 3), flip = rng.next() < 0.5;
+  const tf = (x: number, y: number): [number, number] => { let a = x, b = y; if (flip) [a, b] = [b, a]; for (let k = 0; k < rot; k++) [a, b] = [N - 1 - b, a]; return [a, b]; };
+  const re = <T extends Uint8Array | Float32Array>(arr: T): T => { const out = new (arr.constructor as any)(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [a, b] = tf(x, y); out[b * N + a] = arr[y * N + x]; } return out; };
+  const tfP = (q: { x: number; y: number }) => { const fx = Math.floor(q.x), fy = Math.floor(q.y); const [a, b] = tf(fx, fy); return { x: a + (q.x - fx), y: b + (q.y - fy) }; };
+  return {
+    terrain: re(terrain), trees: re(trees), deco: re(deco), height: re(height), layout,
+    starts: starts.map(tfP), objs: objs.map(o => ({ ...o, ...tfP(o) })),
+  };
+}
+
+function waterComponents(terrain: Uint8Array) {
+  const id = new Int32Array(N * N).fill(-1); let biggest = -1, bsize = 0, cur = 0; const st: number[] = [];
+  for (let i = 0; i < N * N; i++) {
+    if (id[i] >= 0 || terrain[i] !== T_WATER) continue;
+    let size = 0; st.push(i); id[i] = cur;
+    while (st.length) { const k = st.pop()!; size++; const x = k % N, y = (k / N) | 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (id[j] < 0 && terrain[j] === T_WATER) { id[j] = cur; st.push(j); } } }
+    if (size > bsize) { bsize = size; biggest = cur; } cur++;
+  }
+  return { id, biggest: bsize > 150 ? biggest : -1 };
+}
+function groundLinked(terrain: Uint8Array, a: { x: number; y: number }, b: { x: number; y: number }) {
+  const seen = new Uint8Array(N * N); const st = [Math.round(a.y) * N + Math.round(a.x)]; seen[st[0]] = 1; const goal = Math.round(b.y) * N + Math.round(b.x);
+  while (st.length) { const k = st.pop()!; if (k === goal) return true; const x = k % N, y = (k / N) | 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; const t = terrain[j]; if (!seen[j] && t !== T_WATER && t !== T_ROCK) { seen[j] = 1; st.push(j); } } }
+  return false;
+}
+function findTile(terrain: Uint8Array, x: number, y: number, water: boolean, r: number, starts: { x: number; y: number }[]) {
+  const cx = Math.round(x), cy = Math.round(y);
+  for (let d = 0; d <= r; d++) for (let oy = -d; oy <= d; oy++) for (let ox = -d; ox <= d; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== d) continue;
+    const tx = cx + ox, ty = cy + oy; if (tx < 4 || ty < 4 || tx >= N - 4 || ty >= N - 4) continue;
+    if (tx + ty >= N - 2) continue; // stay on our half so the mirror doesn't collide
+    if (starts.some(s => Math.hypot(s.x - tx, s.y - ty) < 13)) continue;
+    let ok = true;
+    for (let qy = -1; qy <= 1 && ok; qy++) for (let qx = -1; qx <= 1 && ok; qx++) { const t = terrain[(ty + qy) * N + tx + qx]; ok = water ? t === T_WATER : (t !== T_WATER && t !== T_SHALLOW && t !== T_ROCK && t !== T_BRIDGE); }
+    if (ok) return { x: tx, y: ty };
+  }
+  return null;
 }
 
 function clearArea(terrain: Uint8Array, trees: Float32Array, cx: number, cy: number, r: number, land: boolean) {

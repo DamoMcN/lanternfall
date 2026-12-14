@@ -22,7 +22,7 @@ button{font-family:inherit}
 .lbl{color:#8a8070;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:14px}
 #start{margin-top:22px;font-size:26px;padding:12px 60px;border:2px solid #ffb347;background:linear-gradient(#5a3a14,#2a1a08);color:#ffe9b0;border-radius:8px;cursor:pointer;letter-spacing:4px;box-shadow:0 0 30px rgba(255,160,60,.35)}
 #start:hover{filter:brightness(1.3)}
-#seed{background:#111;border:1px solid #444;color:#ccc;padding:6px;width:90px;border-radius:4px}
+#seed,#layout{background:#111;border:1px solid #444;color:#ccc;padding:6px;width:90px;border-radius:4px}#layout{width:auto}
 #menu .guide{max-width:820px;font-size:13px;color:#9a907e;margin-top:18px;line-height:1.5;text-align:center}
 #hud{display:none}
 #top{position:fixed;top:0;left:0;right:0;height:38px;display:flex;align-items:center;gap:18px;padding:0 14px;background:linear-gradient(rgba(10,8,14,.95),rgba(10,8,14,.75));border-bottom:1px solid #3a3020;font-size:15px;z-index:5}
@@ -106,7 +106,7 @@ body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#7af5e3}
     <button class="chip" data-mut="endlessNight">🌑 Endless Night<small>light shrinks</small></button>
     <button class="chip" data-mut="turbo">⏩ Turbo<small>start at 1.5× speed</small></button>
   </div>
-  <div class="row" style="align-items:center;gap:8px"><span class="lbl" style="margin:0">Map seed</span><input id="seed"></div>
+  <div class="row" style="align-items:center;gap:8px"><span class="lbl" style="margin:0">Map</span><select id="layout"><option value="random">Random layout</option><option value="strait">The Strait</option><option value="rivers">Crossed Rivers</option><option value="lakes">Lakelands</option><option value="isles">Shattered Isles</option><option value="highlands">Dry Highlands</option></select><span class="lbl" style="margin:0">Seed</span><input id="seed"><button class="chip" id="reseed" title="New random seed">🎲</button></div>
   <button id="start">BEGIN</button>
   <div class="guide">Gather timber from forests and oil from glowing seeps. Chain Lamp Posts (or Gloomspires) outward to claim land. Ground, sea and air units counter each other: <b>blade</b> cuts light units, <b>pierce</b> shreds air, <b>siege</b> smashes heavy armour, ships and buildings. Capture lighthouses and shrines, plunder relic caches and sunken wrecks, and beware the Leviathan that wakes at 15:00. Press <b>?</b> in game for controls.</div>
 </div>
