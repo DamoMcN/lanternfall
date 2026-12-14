@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lanternfall</title>
-<meta name="claude:search" content="A real-time strategy game in the browser, played on an isometric night map where light is territory. You lead the lantern-burning Lamplighters or the shadow-dwelling Gloam against a computer opponent, gathering timber and oil, building bases, and fighting with ground, sea and air units. Glowing amber and violet light against a near-black world, with storms, eclipses, superweapons and a sea monster. Similar to classic base-building RTS games.">
+<meta name="claude:search" content="A real-time strategy game in the browser, played on an isometric night map where light is territory. You lead the lantern-burning Lamplighters or the shadow-dwelling Gloam against a computer opponent, gathering timber and oil, building bases, and fighting with ground, sea and air units. Glowing amber and teal light against a near-black world, with storms, eclipses, superweapons and a sea monster. Similar to classic base-building RTS games.">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#05050c;color:#e8dcc8;font-family:Georgia,'Palatino Linotype',serif;user-select:none}
 canvas#game{position:fixed;inset:0;display:block}#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 button{font-family:inherit}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 40%,rgba(255,160,60,.18),transparent 50%),radial-gradient(ellipse at 70% 60%,rgba(130,70,255,.2),transparent 50%),#05050c;overflow:auto;padding:20px}
 #menu h1{font-size:64px;letter-spacing:8px;margin:0;color:#ffd27a;text-shadow:0 0 30px rgba(255,170,60,.6),0 0 80px rgba(255,120,40,.3)}
-#menu h1 span{color:#c49bff;text-shadow:0 0 30px rgba(150,80,255,.7)}
+#menu h1 span{color:#7af5e3;text-shadow:0 0 30px rgba(150,80,255,.7)}
 #menu .tag{color:#9a8f80;margin:6px 0 22px;font-style:italic}
 .row{display:flex;gap:18px;margin:8px 0;flex-wrap:wrap;justify-content:center}
 .fcard{width:300px;padding:16px;border:2px solid #333;border-radius:10px;background:rgba(20,18,26,.85);cursor:pointer;transition:.2s;display:flex;gap:12px;align-items:center}
 .fcard img{width:80px;height:80px}
 .fcard h3{margin:0 0 4px}.fcard p{margin:0;font-size:13px;color:#a89c8a}
-.fcard[data-faction=L] h3{color:#ffb347}.fcard[data-faction=G] h3{color:#b08aff}
-.fcard.on[data-faction=L]{border-color:#ffb347;box-shadow:0 0 24px rgba(255,170,60,.45)}.fcard.on[data-faction=G]{border-color:#a070ff;box-shadow:0 0 24px rgba(150,80,255,.5)}
+.fcard[data-faction=L] h3{color:#ffb347}.fcard[data-faction=G] h3{color:#5fe8d8}
+.fcard.on[data-faction=L]{border-color:#ffb347;box-shadow:0 0 24px rgba(255,170,60,.45)}.fcard.on[data-faction=G]{border-color:#3fc8d8;box-shadow:0 0 24px rgba(63,240,216,.45)}
 .chip{padding:8px 16px;border:1px solid #444;border-radius:20px;background:#15131c;color:#ccc;cursor:pointer;font-size:14px}
 .chip.on{background:#3a2c18;border-color:#ffb347;color:#ffd27a}
 .chip small{display:block;font-size:10px;color:#888}
@@ -34,20 +34,20 @@ button{font-family:inherit}
 #event.ev-eclipse{color:#ff5050}#event.ev-aurora{color:#80ffc0}#event.ev-storm{color:#a0b8ff}#event.ev-fog{color:#c0c8d0}
 .tb{background:#1d1a24;border:1px solid #444;color:#ddd;border-radius:4px;padding:3px 9px;cursor:pointer;font-size:14px}
 #bottom{position:fixed;left:0;right:0;bottom:0;height:200px;display:flex;gap:10px;padding:8px;background:linear-gradient(rgba(12,10,16,.82),rgba(8,6,10,.97));border-top:2px solid #3a3020;z-index:5}
-body[data-faction=G] #bottom,body[data-faction=G] #top{border-color:#3a2a50}
+body[data-faction=G] #bottom,body[data-faction=G] #top{border-color:#163042}
 #miniwrap{width:260px;height:184px;position:relative;flex:none}
 #mini{width:260px;height:184px;cursor:pointer}
 #selinfo{flex:1;padding:6px 10px;overflow:hidden;font-size:13px;min-width:200px}
 #selinfo .hint{color:#8a8070;margin-top:40px;text-align:center}
 .single{display:flex;gap:12px}.single img{width:72px;height:72px;background:rgba(255,255,255,.04);border-radius:6px}
 .bigico{width:72px;height:72px;font-size:42px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04);border-radius:6px;flex:none}
-.nm{font-size:18px;color:#ffd27a}body[data-faction=G] .nm{color:#c49bff}
+.nm{font-size:18px;color:#ffd27a}body[data-faction=G] .nm{color:#7af5e3}
 .rank{color:#ffd700;font-size:14px}.hp{color:#8f8;margin:2px 0}.st{color:#bbb}.st.enemy{color:#f77}.ds{color:#8a8070;font-style:italic;margin-top:4px;max-width:480px}
 .queue{display:flex;gap:4px;margin-top:6px}.qi{width:36px;height:36px;border:1px solid #555;position:relative;background:#111;cursor:pointer;display:flex;align-items:center;justify-content:center}.qi img{width:32px}.qp{position:absolute;left:0;bottom:0;height:3px;background:#fc6}
 .multi{display:flex;flex-wrap:wrap;gap:6px}.mi{width:52px;height:60px;border:1px solid #444;background:#111;position:relative;cursor:pointer;text-align:center}.mi img{width:40px}.mi span{position:absolute;right:2px;top:0;font-size:12px;color:#fff}.mi .hb{position:absolute;left:3px;right:3px;bottom:3px;height:3px;background:#300}.mi .hb div{height:100%;background:#5f5}
 #card{width:380px;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:58px;gap:4px;flex:none;align-content:start}
 .cb{position:relative;background:linear-gradient(#2a2418,#15120c);border:1px solid #5a4a30;color:#eee;border-radius:5px;cursor:pointer;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}
-body[data-faction=G] .cb{background:linear-gradient(#241a34,#110c18);border-color:#4a3a6a}
+body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-color:#1d3a55}
 .cb:hover{filter:brightness(1.4)}.cb.dis{opacity:.45}
 .cb img{width:40px;height:40px}.cb .bico{font-size:24px;line-height:30px}
 .cb .hk{position:absolute;top:1px;left:3px;font-size:10px;color:#ffd27a}
@@ -79,7 +79,7 @@ body[data-faction=G] .cb{background:linear-gradient(#241a34,#110c18);border-colo
 #behav label{display:block;margin:7px 0}#behav label span{display:block;color:#ddd}#behav select{width:100%;background:#1a1410;color:#eee;border:1px solid #5a4a30;padding:3px}
 #behav small{display:block;color:#776;font-size:11px;line-height:1.3;margin-top:2px}
 #behav .bh-foot{margin-top:10px}#behav .bh-foot button{background:#2a2016;color:#ddd;border:1px solid #5a4a30;padding:4px 10px;cursor:pointer}
-body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#c49bff}
+body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#7af5e3}
 #help h2{color:#ffd27a;margin-top:0}#help table{border-collapse:collapse}#help td,#help th{border:1px solid #333;padding:3px 8px;text-align:center}
 #end{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.82);z-index:30}
 #end-title{font-size:80px;letter-spacing:10px;text-shadow:0 0 40px currentColor}

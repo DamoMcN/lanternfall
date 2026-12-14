@@ -2,6 +2,7 @@
 import { Game, Ent } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW } from './map';
 import { PAL, BLDGS } from './data';
+import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 
 export const TW = 64, TH = 32;
 const TEX = 8; // terrain texture px per tile
@@ -48,11 +49,11 @@ export class Renderer {
     this.buildTexture();
     for (let i = 0; i < 260; i++) this.rain.push({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.6 });
     for (let i = 0; i < 16; i++) this.fogBlobs.push({ x: Math.random() * N, y: Math.random() * N, r: 6 + Math.random() * 10, v: 0.2 + Math.random() * 0.4 });
-    for (const k of ['amber', 'violet', 'white', 'red', 'teal', 'fire']) this.glowSprites[k] = this.makeGlow(k);
+    for (const k of ['amber', 'violet', 'white', 'red', 'teal', 'fire', 'lure']) this.glowSprites[k] = this.makeGlow(k);
   }
   makeGlow(kind: string) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
-    const col: Record<string, string> = { amber: '255,170,70', violet: '150,80,255', white: '255,250,230', red: '255,60,40', teal: '80,255,200', fire: '255,120,30' };
+    const col: Record<string, string> = { amber: '255,170,70', violet: '150,80,255', white: '255,250,230', red: '255,60,40', teal: '80,255,200', fire: '255,120,30', lure: '63,240,216' };
     const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, `rgba(${col[kind]},0.9)`); gr.addColorStop(0.25, `rgba(${col[kind]},0.35)`); gr.addColorStop(1, `rgba(${col[kind]},0)`);
     x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return c;
@@ -124,15 +125,17 @@ export class Renderer {
       const e = g.eff[i], dk = g.darkG[i]; const exp = g.explored[i], v = g.vis[i];
       let a = 0.76 * (1 - e) + 0.06; // world darkness
       let r = 6, gg = 6, b = 20;
-      if (dk > 0.1) { r = 24; gg = 8; b = 46; }
+      if (dk > 0.1) { r = 3; gg = 12; b = 28; }
       if (g.event?.kind === 'eclipse') { r += 30; a = Math.min(0.94, a + 0.06); }
       if (!exp) a = 1;
-      else if (v) a = Math.min(a, lp ? 0.62 : 0.4 + (1 - dk) * 0.15);
+      else if (v) a = Math.min(a, lp ? 0.62 : 0.7 + (1 - dk) * 0.07);
       else a = 1 - (1 - Math.max(a, 0.55)) * 0.55;
       const k = i * 4; d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = a * 255;
-      const glowA = exp ? e * (lp ? 0.22 : 0.2) : 0;
       const aur = g.event?.kind === 'aurora';
-      gl[k] = aur ? 120 : 255; gl[k + 1] = aur ? 230 : 160; gl[k + 2] = aur ? 190 : 70; gl[k + 3] = glowA * 255;
+      // the Gloam see their deep water as a faint teal bioluminescence instead of warm lamplight
+      const lure = !lp && !aur && exp && dk > 0.1 && e < 0.3;
+      const glowA = lure ? dk * 0.1 : exp ? e * (lp ? 0.22 : 0.2) : 0;
+      gl[k] = aur ? 120 : lure ? 63 : 255; gl[k + 1] = aur ? 230 : lure ? 240 : 160; gl[k + 2] = aur ? 190 : lure ? 216 : 70; gl[k + 3] = glowA * 255;
     }
     this.darkCtx.putImageData(this.darkImg, 0, 0); this.glowCtx.putImageData(this.glowImg, 0, 0);
   }
@@ -198,7 +201,7 @@ export class Renderer {
       if (e.dead || e.kind !== 'unit' || !e.u!.bearer || e.owner !== g.human || !inView(e)) continue;
       const sel = this.selection.has(e.id); if (!sel && !(e.nFollow! > 0)) continue;
       const [gx, gy] = this.cam.toScreen(e.x, e.y); const r = g.safeR(e) * this.cam.zoom; const engage = (e.fmode || g.players[g.human].rules.bearers.fmode) === 'engage';
-      ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -this.t * 10; ctx.strokeStyle = engage ? 'rgba(255,120,90,0.55)' : g.players[g.human].faction === 'L' ? 'rgba(255,220,130,0.5)' : 'rgba(190,140,255,0.55)'; ctx.lineWidth = 1.5;
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.lineDashOffset = -this.t * 10; ctx.strokeStyle = engage ? 'rgba(255,120,90,0.55)' : g.players[g.human].faction === 'L' ? 'rgba(255,220,130,0.5)' : 'rgba(80,240,220,0.55)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(gx, gy, r * 32, r * 16, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       if (sel) for (const f of g.list) if (!f.dead && f.kind === 'unit' && f.order?.type === 'follow' && f.order.target === e.id) { const [fx, fy] = this.cam.toScreen(f.x, f.y); ctx.fillStyle = 'rgba(255,230,150,0.6)'; ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI * 2); ctx.fill(); }
     }
@@ -388,16 +391,11 @@ export class Renderer {
       } else face([p(x0, y0, h), p(x1, y0, h), p(x1, y1, h), p(x0, y1, h)], '#5a4a3a');
       this.buildingExtrasL(e, p, h, prog);
     } else {
-      // Gloam: organic mounds
+      // Gloam: Drowned Choir clams, coral and bone
       const [cx, cy] = p(e.x, e.y);
-      const rw = s * 26 * z, rh = h * z + s * 6 * z;
-      const gr = c.createRadialGradient(cx - rw * 0.3, cy - rh * 0.8, 2, cx, cy - rh * 0.4, rw * 1.2);
-      gr.addColorStop(0, flash ? '#fff' : '#4a2a6a'); gr.addColorStop(1, wallR);
-      c.fillStyle = gr; c.beginPath(); c.moveTo(cx - rw, cy); c.bezierCurveTo(cx - rw, cy - rh * 1.2, cx + rw, cy - rh * 1.2, cx + rw, cy); c.ellipse(cx, cy, rw, rw * 0.4, 0, 0, Math.PI); c.fill();
-      // veins
-      c.strokeStyle = hex(pal.accent, 0.55 + 0.3 * Math.sin(this.t * 2 + e.id)); c.lineWidth = 1.5 * z;
-      for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(cx + (k - 1.5) * rw * 0.4, cy); c.quadraticCurveTo(cx + (k - 1.5) * rw * 0.2, cy - rh * 0.5, cx + (k - 1.5) * rw * 0.1, cy - rh * 0.9); c.stroke(); }
-      this.buildingExtrasG(e, cx, cy, rw, rh, prog);
+      if (flash) c.filter = 'brightness(3)';
+      drawGloamBldg(c, e.key, cx, cy, s, z, prog, { t: this.t + e.id * 0.37, lv: e.level || 1, up: (k: string) => this.g.hasUpg(e, k), charge: e.charge || 0, built: !!e.built });
+      c.filter = 'none';
     }
     if (!e.built) { // scaffolding
       c.strokeStyle = 'rgba(200,180,140,0.7)'; c.lineWidth = 1 * z;
@@ -445,27 +443,6 @@ export class Renderer {
       const [tx, ty] = p(e.x, e.y, h); c.fillStyle = '#4a4a50'; c.beginPath(); c.ellipse(tx, ty - 8 * z, 16 * z, 8 * z, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#c98a2a'; c.beginPath(); c.ellipse(tx, ty - 9 * z, 12 * z, 5 * z, 0, 0, Math.PI * 2); c.fill();
     }
   }
-  buildingExtrasG(e: Ent, cx: number, cy: number, rw: number, rh: number, prog: number) {
-    const c = this.ctx, z = this.cam.zoom; if (prog < 1) return;
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * 2 + e.id);
-    if (e.key === 'heart') {
-      c.fillStyle = '#1a0e26'; c.beginPath(); c.ellipse(cx, cy - rh * 0.55, rw * 0.35, rh * 0.3, 0, 0, Math.PI * 2); c.fill();
-      const beat = 1 + 0.12 * Math.max(0, Math.sin(this.t * 4));
-      c.fillStyle = `rgba(200,60,120,${0.7 + 0.3 * pulse})`; c.beginPath(); c.ellipse(cx, cy - rh * 0.55, rw * 0.2 * beat, rh * 0.18 * beat, 0, 0, Math.PI * 2); c.fill();
-      for (let k = 0; k < 5; k++) { const a = -Math.PI * 0.9 + k * Math.PI * 0.2; c.strokeStyle = '#1a0e26'; c.lineWidth = 4 * z; c.beginPath(); c.moveTo(cx + Math.cos(a) * rw * 0.7, cy - rh * 0.4 + Math.sin(a) * rh * 0.4); c.quadraticCurveTo(cx + Math.cos(a) * rw, cy - rh * 1.2, cx + Math.cos(a) * rw * 0.6, cy - rh * 1.6 - k * 3 * z); c.stroke(); }
-    } else if (e.key === 'lurker' || e.key === 'maw' || e.key === 'ossuary') {
-      const n = e.key === 'maw' ? 9 : 5;
-      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI - Math.PI; const sx = cx + Math.cos(a) * rw * 0.6, sy = cy - rh * 0.5 + Math.sin(a) * rh * 0.2; c.fillStyle = e.key === 'ossuary' ? '#d8d0c0' : '#1a0e26'; c.beginPath(); c.moveTo(sx - 3 * z, sy); c.lineTo(sx, sy - (e.key === 'lurker' ? 40 : 22) * z); c.lineTo(sx + 3 * z, sy); c.fill(); }
-      if (e.key === 'maw') { const ch = e.charge! / 180; c.fillStyle = `rgba(${120 + ch * 100},40,255,${0.4 + ch * 0.6})`; c.beginPath(); c.ellipse(cx, cy - rh * 0.6, rw * 0.4 * (0.6 + ch * 0.4), rh * 0.2, 0, 0, Math.PI * 2); c.fill(); }
-    } else if (e.key === 'roost') {
-      for (let k = 0; k < 3; k++) { const a = this.t * 1.5 + k * 2.1; const mx = cx + Math.cos(a) * rw * 0.8, my = cy - rh * 1.2 + Math.sin(a * 2) * 6 * z; c.fillStyle = '#8a70b0'; c.beginPath(); c.ellipse(mx - 3 * z, my, 4 * z, 2 * z, Math.sin(this.t * 20) * 0.5, 0, Math.PI * 2); c.ellipse(mx + 3 * z, my, 4 * z, 2 * z, -Math.sin(this.t * 20) * 0.5, 0, Math.PI * 2); c.fill(); }
-    } else if (e.key === 'grotto') {
-      c.fillStyle = '#0a1a2a'; c.beginPath(); c.ellipse(cx, cy - rh * 0.3, rw * 0.4, rh * 0.3, 0, Math.PI, 0); c.fill();
-    }
-    // glowing eyes / pores
-    c.fillStyle = hex('#3be8b0', 0.5 + 0.5 * pulse);
-    for (let k = 0; k < Math.min(6, e.size! + 1); k++) { const a = (k * 2.4 + e.id) % (Math.PI * 2); c.beginPath(); c.arc(cx + Math.cos(a) * rw * 0.5, cy - rh * 0.4 + Math.sin(a) * rh * 0.25, 1.6 * z, 0, Math.PI * 2); c.fill(); }
-  }
   // 1x1 defensive towers: tall and narrow so they read as towers, not halls
   drawTower(e: Ent, f: string, pal: any, prog: number) {
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y); const h = 78 * prog * z; const flash = e.hitFlash! > 0;
@@ -483,21 +460,15 @@ export class Renderer {
       c.fillStyle = '#3a2a1a'; c.beginPath(); c.moveTo(px - 10 * z, py - h - 22 * z); c.lineTo(px, py - h - 36 * z); c.lineTo(px + 10 * z, py - h - 22 * z); c.fill();
       if (this.g.hasUpg(e, 'scope')) { c.fillStyle = '#b08a4a'; c.save(); c.translate(px + 9 * z, py - h - 12 * z); c.rotate(-0.4); c.fillRect(0, -1.5 * z, 14 * z, 3 * z); c.restore(); }
     } else {
-      const sw = Math.sin(this.t * 1.5 + e.id) * 3 * z;
-      c.fillStyle = flash ? '#fff' : '#1a0e26'; c.beginPath(); c.moveTo(px - 12 * z, py); c.quadraticCurveTo(px - 6 * z, py - h * 0.6, px + sw, py - h - 10 * z); c.quadraticCurveTo(px + 6 * z, py - h * 0.6, px + 12 * z, py); c.fill();
-      c.strokeStyle = '#d8d0c0'; c.lineWidth = 1.5 * z;
-      for (let k = 0; k < 5; k++) { const yy = py - h * (0.15 + k * 0.17), side = k % 2 ? 1 : -1, wx = (12 - k * 2) * z * side * 0.7; c.beginPath(); c.moveTo(px + wx * 0.5, yy); c.lineTo(px + wx * 1.6, yy - 6 * z); c.stroke(); }
-      if (prog < 1) return;
-      const venom = this.g.hasUpg(e, 'lens');
-      c.fillStyle = hex(venom ? '#7dff60' : pal.accent, 0.7 + 0.3 * Math.sin(this.t * 3 + e.id)); c.beginPath(); c.arc(px + sw, py - h - 8 * z, (venom ? 5 : 4) * z, 0, Math.PI * 2); c.fill();
-      if (this.g.hasUpg(e, 'scope')) { c.strokeStyle = '#d8d0c0'; c.lineWidth = 2 * z; c.beginPath(); c.moveTo(px + sw, py - h - 8 * z); c.lineTo(px + sw, py - h - 26 * z); c.stroke(); }
+      if (flash) c.filter = 'brightness(3)';
+      drawGloamSmall(c, e.key, px, py, z, prog, this.t + e.id, (k: string) => this.g.hasUpg(e, k)); c.filter = 'none';
     }
   }
   // level pips: I, II, III shown as small gold studs
   drawLevel(e: Ent, f: string, at: number[]) {
     const lv = e.level || 1; if (lv <= 1 || !e.built) return;
     const c = this.ctx, z = this.cam.zoom; const [x, y] = at;
-    for (let k = 0; k < lv; k++) { c.fillStyle = f === 'L' ? '#ffd040' : '#c49bff'; c.beginPath(); c.moveTo(x + (k * 7 + 12) * z, y - 4 * z); c.lineTo(x + (k * 7 + 15) * z, y - 8 * z); c.lineTo(x + (k * 7 + 18) * z, y - 4 * z); c.lineTo(x + (k * 7 + 15) * z, y); c.fill(); }
+    for (let k = 0; k < lv; k++) { c.fillStyle = f === 'L' ? '#ffd040' : '#7af5e3'; c.beginPath(); c.moveTo(x + (k * 7 + 12) * z, y - 4 * z); c.lineTo(x + (k * 7 + 15) * z, y - 8 * z); c.lineTo(x + (k * 7 + 18) * z, y - 4 * z); c.lineTo(x + (k * 7 + 15) * z, y); c.fill(); }
   }
   // per-building silhouette details and visible upgrades
   buildingDecor(e: Ent, f: string, p: (x: number, y: number, h?: number) => number[], h: number, x0: number, y0: number, x1: number, y1: number) {
@@ -526,17 +497,6 @@ export class Renderer {
       } else if (k === 'dockyard' && up('drydock')) { const [cx, cy] = p(x1, y0 + 0.5, h); c.strokeStyle = '#4a3020'; c.lineWidth = 2.5 * z; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx, cy - 34 * z); c.lineTo(cx + 22 * z, cy - 24 * z); c.stroke(); c.lineWidth = 1 * z; c.beginPath(); c.moveTo(cx + 22 * z, cy - 24 * z); c.lineTo(cx + 22 * z, cy - 8 * z); c.stroke(); }
       else if (k === 'aerie' && up('winches')) { const [cx, cy] = p(x0 + 0.6, y1 - 0.6, h); c.fillStyle = '#8a6a3a'; c.beginPath(); c.arc(cx, cy - 6 * z, 6 * z, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#ddd'; c.lineWidth = 0.6 * z; c.beginPath(); c.moveTo(cx, cy - 6 * z); c.lineTo(cx + 20 * z, cy - 50 * z); c.stroke(); }
       else if (k === 'sunforge' && up('capacitor')) { const [cx, cy] = p(e.x, e.y, h); for (const sx of [-26, 26]) { c.fillStyle = '#b08a4a'; c.fillRect(cx + (sx - 3) * z, cy - 30 * z, 6 * z, 30 * z); c.fillStyle = '#fff2a0'; c.beginPath(); c.arc(cx + sx * z, cy - 33 * z, 4 * z, 0, Math.PI * 2); c.fill(); } }
-    } else {
-      const [cx, cy] = p(e.x, e.y, 0); const rw = e.size! * 26 * z, rh = h * z + e.size! * 6 * z;
-      if (lv >= 2) { c.fillStyle = '#d8d0c0'; for (let i = 0; i < lv * 2; i++) { const a = Math.PI + (i + 0.5) / (lv * 2) * Math.PI; const sx = cx + Math.cos(a) * rw * 0.85, sy = cy + Math.sin(a) * rh * 0.6; c.beginPath(); c.moveTo(sx - 2 * z, sy); c.lineTo(sx + Math.cos(a) * 6 * z, sy - 12 * z); c.lineTo(sx + 2 * z, sy); c.fill(); } }
-      if (k === 'broodpod') { for (let i = 0; i < (up('hearth') ? 5 : 3); i++) { const ex = cx + (i - 1.5) * 9 * z, ey = cy - rh * 0.2 - (i % 2) * 6 * z; c.fillStyle = '#3a2650'; c.beginPath(); c.ellipse(ex, ey, 5 * z, 7 * z, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = hex('#3be8b0', 0.4 + 0.3 * Math.sin(this.t * 2 + i)); c.beginPath(); c.arc(ex, ey, 2 * z, 0, Math.PI * 2); c.fill(); } }
-      else if (k === 'den') { c.strokeStyle = '#d8d0c0'; c.lineWidth = 2.5 * z; for (let i = 0; i < 4; i++) { const ox = (i - 1.5) * rw * 0.35; c.beginPath(); c.moveTo(cx + ox, cy - rh * 0.3); c.quadraticCurveTo(cx + ox * 0.4, cy - rh * 1.4, cx, cy - rh * 1.2); c.stroke(); } if (up('drill')) { c.fillStyle = 'rgba(160,20,40,0.8)'; c.beginPath(); c.ellipse(cx + rw * 0.9, cy + 4 * z, 10 * z, 5 * z, 0, 0, Math.PI * 2); c.fill(); } }
-      else if (k === 'rotcache') { c.fillStyle = '#0a0412'; c.beginPath(); c.ellipse(cx, cy - rh * 0.5, rw * 0.45, rh * 0.25, 0, 0, Math.PI * 2); c.fill(); if (up('refinery')) { for (let i = 0; i < 3; i++) { const ph = (this.t * 0.5 + i / 3) % 1; c.fillStyle = `rgba(60,232,176,${0.6 * (1 - ph)})`; c.beginPath(); c.arc(cx + (i - 1) * 6 * z, cy - rh * 0.5 - ph * 20 * z, 3 * z, 0, Math.PI * 2); c.fill(); } } }
-      else if (k === 'roost') { c.strokeStyle = '#1a0e26'; c.lineWidth = 5 * z; c.beginPath(); c.moveTo(cx, cy - rh * 0.6); c.quadraticCurveTo(cx + 8 * z, cy - rh * 1.4, cx - 4 * z, cy - rh * 2); c.stroke(); c.fillStyle = '#2a1a3a'; c.beginPath(); c.ellipse(cx - 4 * z, cy - rh * 2, 14 * z, 6 * z, 0, 0, Math.PI * 2); c.fill(); if (up('winches')) { c.strokeStyle = 'rgba(190,150,255,0.5)'; c.lineWidth = 1 * z; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(cx, cy - rh * 2.2 - i * 8 * z, (10 + i * 6) * z, Math.PI * 1.2, Math.PI * 1.8); c.stroke(); } } }
-      else if (k === 'ossuary' && up('bellows')) { for (let i = 0; i < 2; i++) { c.fillStyle = 'rgba(200,40,80,0.7)'; c.beginPath(); c.ellipse(cx + (i ? 1 : -1) * rw * 0.5, cy - rh * 0.4, 8 * z, 10 * z, 0, 0, Math.PI * 2); c.fill(); } }
-      else if (k === 'grotto' && up('drydock')) { c.fillStyle = 'rgba(60,200,220,0.45)'; c.beginPath(); c.ellipse(cx + rw * 0.8, cy + 4 * z, 14 * z, 6 * z, 0, 0, Math.PI * 2); c.fill(); }
-      else if (k === 'heart' && up('ballistae')) { c.fillStyle = '#d8d0c0'; for (let i = 0; i < 6; i++) { const a = Math.PI + i / 5 * Math.PI; c.beginPath(); c.moveTo(cx + Math.cos(a) * rw * 0.4, cy - rh * 0.55 + Math.sin(a) * rh * 0.25); c.lineTo(cx + Math.cos(a) * rw * 0.25, cy - rh * 0.55 + Math.sin(a) * rh * 0.12); c.lineTo(cx + Math.cos(a + 0.15) * rw * 0.4, cy - rh * 0.55 + Math.sin(a + 0.15) * rh * 0.25); c.fill(); } }
-      else if (k === 'maw' && up('capacitor')) { c.fillStyle = 'rgba(180,90,255,0.7)'; for (let i = 0; i < 3; i++) { const a = this.t * 2 + i * 2.1; c.beginPath(); c.arc(cx + Math.cos(a) * rw * 0.6, cy - rh * 0.9 + Math.sin(a) * 6 * z, 4 * z, 0, Math.PI * 2); c.fill(); } }
     }
   }
   drawSpire(e: Ent, f: string, pal: any, prog: number) {
@@ -546,10 +506,7 @@ export class Renderer {
       c.fillStyle = '#3a2a1a'; c.fillRect(px - 6 * z, py - 3 * z, 12 * z, 3 * z);
       const s = big ? 1.6 : 1;
       if (prog >= 1) { c.fillStyle = '#ffe9a0'; c.fillRect(px - 4 * s * z, py - h - 8 * s * z, 8 * s * z, 9 * s * z); c.fillStyle = '#2a2018'; c.beginPath(); c.moveTo(px - 6 * s * z, py - h - 8 * s * z); c.lineTo(px, py - h - 14 * s * z); c.lineTo(px + 6 * s * z, py - h - 8 * s * z); c.fill(); }
-    } else {
-      c.fillStyle = '#1a0e26'; c.beginPath(); c.moveTo(px - 7 * z, py); c.quadraticCurveTo(px - 2 * z, py - h * 0.5, px + Math.sin(this.t) * 3 * z, py - h); c.quadraticCurveTo(px + 2 * z, py - h * 0.5, px + 7 * z, py); c.fill();
-      if (prog >= 1) { c.fillStyle = hex(pal.accent, 0.7 + 0.3 * Math.sin(this.t * 3 + e.id)); c.beginPath(); c.arc(px + Math.sin(this.t) * 3 * z, py - h, (big ? 5 : 3) * z, 0, Math.PI * 2); c.fill(); }
-    }
+    } else drawGloamSmall(c, e.key, px, py, z, prog, this.t + e.id, (k: string) => this.g.hasUpg(e, k));
   }
 
   // units ------------------------------------------------------------
@@ -618,19 +575,19 @@ export class Renderer {
         const [px, py] = this.cam.toScreen(e.x, e.y, air ? 1.2 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + e.id * 7);
         if (f === 'L') this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 : 14) * flick, 'amber', e.u!.light ? 0.85 : 0.3);
-        else if (f === 'G') this.glowAt(px, py - e.u!.size * 30 * z, 12 + (e.u!.dark || 0) * 4, 'violet', 0.35);
+        else if (f === 'G') this.glowAt(px, py - e.u!.size * 30 * z, 12 + (e.u!.dark || 0) * 4, 'lure', 0.35);
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
-        if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'violet', 0.5);
+        if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
       } else if (e.kind === 'bldg' && e.built && g.explored[ti]) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
         if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 130 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
-        else this.glowAt(px, py - (e.key === 'lurker' ? 96 : e.size === 1 ? 44 : 20) * z, (e.b!.dark || 3) * 8, 'violet', 0.4);
+        else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
       } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
         const [px, py] = this.cam.toScreen(e.x, e.y);
-        if (e.objKind === 'lighthouse') { const col = e.capOwner! < 0 ? 'white' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'violet'; this.glowAt(px, py - 86 * z, 60 + 10 * Math.sin(this.t * 2), col, e.capOwner! < 0 ? 0.3 : 0.9); if (e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') this.drawBeam(px, py - 86 * z); }
-        else if (e.objKind === 'shrine') this.glowAt(px, py - 22 * z, 36, e.capOwner! < 0 ? 'fire' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'violet', 0.7);
+        if (e.objKind === 'lighthouse') { const col = e.capOwner! < 0 ? 'white' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'lure'; this.glowAt(px, py - 86 * z, 60 + 10 * Math.sin(this.t * 2), col, e.capOwner! < 0 ? 0.3 : 0.9); if (e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') this.drawBeam(px, py - 86 * z); }
+        else if (e.objKind === 'shrine') this.glowAt(px, py - 22 * z, 36, e.capOwner! < 0 ? 'fire' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'lure', 0.7);
         else if (e.objKind === 'cache' || e.objKind === 'wreck') this.glowAt(px, py - 8 * z, 26, 'fire', 0.5 + 0.3 * Math.sin(this.t * 3));
       }
     }
@@ -704,7 +661,7 @@ export class Renderer {
     if (k === 'arrow' || k === 'bolt') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.6); const a = Math.atan2(py - qy, px - qx); c.strokeStyle = k === 'bolt' ? '#ffe9a0' : '#d8c8a0'; c.lineWidth = 1.5 * z; c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 10 * z, py - Math.sin(a) * 10 * z); c.stroke(); }
     else if (k === 'spit') { c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(px, py, 3 * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'shell' || k === 'bomb') { c.fillStyle = '#ffb040'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(120,120,120,0.4)'; c.beginPath(); c.arc(px - 4 * z, py + 3 * z, 3 * z, 0, Math.PI * 2); c.fill(); }
-    else if (k === 'skull') { c.fillStyle = '#e8e0d0'; c.beginPath(); c.arc(px, py, 5 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#7d4bd1'; c.fillRect(px - 2.5 * z, py - 1 * z, 2 * z, 2 * z); c.fillRect(px + 0.5 * z, py - 1 * z, 2 * z, 2 * z); }
+    else if (k === 'skull') { c.fillStyle = '#e8e0d0'; c.beginPath(); c.arc(px, py, 5 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3ff0d8'; c.fillRect(px - 2.5 * z, py - 1 * z, 2 * z, 2 * z); c.fillRect(px + 0.5 * z, py - 1 * z, 2 * z, 2 * z); }
     else if (k === 'flame') { for (let n = 0; n < 4; n++) { const t = n / 4; const [fx, fy] = this.cam.toScreen(p.x - (p.x - p.sx) * t * 0.5, p.y - (p.y - p.sy) * t * 0.5, p.z); c.fillStyle = `rgba(255,${180 - n * 30},40,${0.9 - t})`; c.beginPath(); c.arc(fx, fy, (6 - n) * z, 0, Math.PI * 2); c.fill(); } }
     else if (k === 'firebolt') { c.fillStyle = '#fff4c0'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'voidbolt') { c.fillStyle = '#d0a0ff'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1a0a2a'; c.beginPath(); c.arc(px, py, 2 * z, 0, Math.PI * 2); c.fill(); }
@@ -880,6 +837,7 @@ export class Renderer {
 export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string, pal: any, t: number, atk: number, e: Ent) {
   const L = f === 'L', G = f === 'G';
   const walk = e.moving ? Math.sin(t * 10) : 0;
+  if (G && drawGloam(c, shape, t, atk, walk, e)) return;
   const body = L ? '#6a4a2a' : G ? '#1e1230' : '#4a4a3a';
   const accent = pal.main;
   switch (shape) {
@@ -1067,7 +1025,7 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
         c.fillStyle = '#5a4a7a'; c.save(); c.rotate(fl); c.beginPath(); c.ellipse(-9, -8, 10, 6, -0.3, 0, Math.PI * 2); c.fill(); c.restore();
         c.save(); c.rotate(-fl); c.beginPath(); c.ellipse(9, -8, 10, 6, 0.3, 0, Math.PI * 2); c.fill(); c.restore();
         c.fillStyle = '#1a0e28'; c.beginPath(); c.ellipse(0, -8, 3, 8, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#c49bff'; c.beginPath(); c.arc(-8, -8, 2, 0, Math.PI * 2); c.arc(8, -8, 2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#7af5e3'; c.beginPath(); c.arc(-8, -8, 2, 0, Math.PI * 2); c.arc(8, -8, 2, 0, Math.PI * 2); c.fill();
       }
       break;
     }
@@ -1114,7 +1072,7 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
       } else {
         c.fillStyle = '#0e0618'; c.beginPath(); c.moveTo(-14, 0); c.quadraticCurveTo(-14, -30, 0, -44); c.quadraticCurveTo(14, -30, 14, 0); for (let k = 0; k < 6; k++) c.lineTo(14 - k * 5.6, -3 + Math.sin(t * 6 + k) * 3); c.fill();
         c.fillStyle = '#2a1640'; c.beginPath(); c.ellipse(0, -34, 8, 9, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#c49bff'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(-4 + k * 4, -35 + (k === 1 ? -3 : 0), 1.6, 0, Math.PI * 2); c.fill(); }
+        c.fillStyle = '#7af5e3'; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(-4 + k * 4, -35 + (k === 1 ? -3 : 0), 1.6, 0, Math.PI * 2); c.fill(); }
         c.strokeStyle = '#5a2a8a'; c.lineWidth = 2; for (let k = 0; k < 4; k++) { const a = t * 1.5 + k * 1.57; c.beginPath(); c.moveTo(0, -20); c.quadraticCurveTo(Math.cos(a) * 20, -20 + Math.sin(a) * 8, Math.cos(a) * 26, -14 + Math.sin(a) * 10); c.stroke(); }
         if (atk) { c.fillStyle = '#d0a0ff'; c.beginPath(); c.arc(12, -26, 5, 0, Math.PI * 2); c.fill(); }
       }

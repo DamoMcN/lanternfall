@@ -149,7 +149,7 @@ export const ABILITY_CD = 50;
 
 export const PAL = {
   L: { main: '#e8a33c', dark: '#7a4a1a', light: '#ffd27a', accent: '#c0392b', glow: 'rgba(255,180,80,', team: '#ffb347' },
-  G: { main: '#7d4bd1', dark: '#2a1640', light: '#c49bff', accent: '#3be8b0', glow: 'rgba(150,90,255,', team: '#a070ff' },
+  G: { main: '#1d3a55', dark: '#0e1c2c', light: '#7af5e3', accent: '#3ff0d8', glow: 'rgba(63,240,216,', team: '#3fc8d8' },
   N: { main: '#7a8a7a', dark: '#303a30', light: '#b8c8b0', accent: '#d0d060', glow: 'rgba(200,220,180,', team: '#b0b0a0' },
 };
 

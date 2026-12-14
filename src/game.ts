@@ -329,7 +329,7 @@ export class Game {
     else if (key.startsWith('upg:')) { const k = key.slice(4); b.upgs = [...(b.upgs || []), k]; if (k === 'greatlamp') { b.maxHp *= 1.5; b.hp *= 1.5; } if (k === 'hearth') this.recalcSupply(); }
     else if (key.startsWith('res:')) { const k = key.slice(4) as 'atk' | 'arm' | 'spd'; p.research[k]++; }
     this.lightTimer = 0;
-    this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.9, r: b.size! + 1, c: p.faction === 'L' ? '#ffe9a0' : '#c49bff' });
+    this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.9, r: b.size! + 1, c: p.faction === 'L' ? '#ffe9a0' : '#7af5e3' });
     this.onEvent('improved', { owner: b.owner, bkey: b.key, key, x: b.x, y: b.y });
   }
   cancelTrain(bid: number, idx: number) {
@@ -599,7 +599,7 @@ export class Game {
     if (!e.u || e.u.ability !== 'shield' || (e.shieldCd || 0) > 0) return false;
     e.shieldCd = 40;
     this.zones.push({ kind: 'shield', x: e.x, y: e.y, r: 3.6, t: 0, life: 6, owner: e.owner, src: e.id });
-    this.fx.push({ kind: 'nova', x: e.x, y: e.y, t: 0, life: 0.6, r: 3.6, c: this.players[e.owner].faction === 'L' ? '#fff0b0' : '#b080ff' });
+    this.fx.push({ kind: 'nova', x: e.x, y: e.y, t: 0, life: 0.6, r: 3.6, c: this.players[e.owner].faction === 'L' ? '#fff0b0' : '#7af5e3' });
     this.onEvent('sfx', { name: 'flare', x: e.x, y: e.y });
     return true;
   }
@@ -814,7 +814,7 @@ export class Game {
     } else {
       if (atk.splash) this.splash(t.x, t.y, atk, e.owner, mult, e.id); else this.damage(t, atk.dmg * mult, atk.type, e.owner, e.id);
       this.onEvent('sfx', { name: atk.type === 'siege' ? 'smash' : 'hit', x: e.x, y: e.y });
-      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#c49bff' });
+      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#7af5e3' });
     }
   }
   splash(x: number, y: number, atk: AttackDef, owner: number, mult: number, src: number) {
@@ -1075,7 +1075,7 @@ export class Game {
       if (Math.random() < dt * 2) this.onEvent('sfx', { name: 'hammer', x: b.x, y: b.y });
       if (b.progress! >= 1) {
         b.progress = 1; b.built = true; this.recalcSupply(); this.players[b.owner].stats.built++;
-        this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.8, r: b.size!, c: this.players[b.owner].faction === 'L' ? '#ffd27a' : '#a070ff' });
+        this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.8, r: b.size!, c: this.players[b.owner].faction === 'L' ? '#ffd27a' : '#3fc8d8' });
         if (b.owner === this.human) this.onEvent('built', { key: b.key, x: b.x, y: b.y });
         if (b.b!.super && b.owner !== this.human) this.onEvent('enemysuper', { key: b.key });
         this.nextOrder(e); if (e.order!.type === 'idle' && this.rule(e, 'idle') !== 'wait') this.autoGather(e);
@@ -1138,7 +1138,7 @@ export class Game {
         else if (item.key.startsWith('tier')) {
           p.tier = item.key === 'tier2' ? 2 : 3; q.shift();
           this.onEvent('tier', { owner: b.owner, tier: p.tier });
-          this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#a070ff' });
+          this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#3fc8d8' });
         } else {
           const u = UNITS[item.key];
           const pos = this.spawnPos(b, u.domain);

@@ -5,6 +5,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
 - Bearers, formations, Behaviour tab, building upgrades and sizes [[bearers-formations]] (PR open, needs Damon's playtest)
+- Gloam "Drowned Choir" redesign (on PR #3, needs Damon's look)
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
@@ -14,6 +15,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Balance pass: Lamplighters vs Gloam win rates across all three difficulties
 
 ## Backlog
+- Gloam: rename units and buildings to fit Drowned Choir (Scuttler, Eel Wraith, Angler, Shellback, Inkbearer, Pearl Heart...) if Damon wants
 - Behaviour tab: per-unit-type overrides on top of the category rules
 - Unity port in `unity/` (paused 2026-12-14, 2D is the active build) [[unity-port]]
 - Campaign: one persistent map across ~4 regions [[campaign]]

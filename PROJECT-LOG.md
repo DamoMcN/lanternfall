@@ -45,3 +45,8 @@ Template:
 - **Asked:** ships need a light bearer too; it can be the Lantern Skiff.
 - **Decided:** the Lantern Skiff becomes the fleet's bearer (light 3 to 5, which now actually lights the water; hp 170 to 220; damage 10 to 7 so it leads rather than fights). Mirror for the Gloam: the Eelrider carries darkness (dark 5, hp 210, damage 7). Ships right-clicked onto it follow in a ring; a leading bearer that pauses for a fight still shoots what is in range. Sea bearers keep the Ships behaviour rules. The AI's idle warships fall in behind the nearest sea bearer.
 - **Shipped:** pushed to PR #3, play link updated.
+
+## 2026-12-14: Gloam redesign, "Drowned Choir"
+- **Asked:** playing as the Gloam the screen felt too bright; before changing it, show redesigns because their look wasn't working.
+- **Decided:** three concept directions were drawn (Drowned Choir, Moth & Ash, Hollow Court); Damon picked **Drowned Choir**: the Gloam are deep-sea horrors (isopods, eels, anglers, hermit crabs, jellies) lit only by teal lures. Unit and building names stay as they are for now. Palette: ink-blue hide, teal lure `#3ff0d8`, deep violet only for ink orbs and the vortex.
+- **Shipped:** new `src/gloam.ts` draws every Gloam unit and building (Pearl Heart clam, Brood Clam den, egg-sac pods, oyster cache, rock-arch grotto, coral roost, whale-skeleton ossuary, tooth-ring maw, coral lure spires and angler-headed Lurker towers). The Gloam player's view is much darker and blue-tinted, with a faint teal glow over their own dark. UI and glows switched from violet to teal.
