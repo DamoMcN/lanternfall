@@ -110,6 +110,8 @@ namespace Lanternfall
             map = world.AddComponent<MapView>(); map.Init(game);
             ents = world.AddComponent<EntityView>(); ents.Init(game, map, cam);
             fxv = world.AddComponent<FxView>(); fxv.Init(game, map, ents);
+            VisualStyle.ApplyPost(volume.sharedProfile, sun);
+            world.AddComponent<Atmosphere>().Init(cam, map);
             rig.Init(cam, map);
             var s = game.starts[0]; rig.CenterOn(s.x + 2, s.y + 2); rig.dist = 34;
             game.OnEvent = OnGameEvent;
@@ -148,6 +150,7 @@ namespace Lanternfall
             ents.Tick(dt);
             fxv.Tick(dt);
             UpdateAtmosphere(dt);
+            if (volume.sharedProfile.TryGet(out DepthOfField dof) && dof.active) dof.focusDistance.value = rig.dist;
             hud.Tick(dt);
             Tips();
         }
@@ -165,6 +168,7 @@ namespace Lanternfall
                 case "storm": target = new Color(0.5f, 0.55f, 0.7f); inten = 0.3f; filter = new Color(0.85f, 0.9f, 1f); amb = new Color(0.1f, 0.11f, 0.15f); break;
                 case "fog": inten = 0.4f; filter = new Color(0.9f, 0.92f, 0.95f); break;
             }
+            inten *= VisualStyle.SunScale; amb *= VisualStyle.AmbientTint;
             float k = 1 - Mathf.Exp(-dt * 1.5f);
             sun.color = Color.Lerp(sun.color, target, k); sun.intensity = Mathf.Lerp(sun.intensity, inten, k);
             colorAdj.colorFilter.value = Color.Lerp(colorAdj.colorFilter.value, filter, k);
@@ -172,7 +176,7 @@ namespace Lanternfall
             float fogEnd = ek == "fog" ? 70 : 170; float fogStart = ek == "fog" ? 20 : 70;
             RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, fogEnd, k);
             RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, fogStart, k);
-            RenderSettings.fogColor = ek == "fog" ? new Color(0.25f, 0.27f, 0.32f) : Pal.Hex("#06060e");
+            RenderSettings.fogColor = ek == "fog" ? new Color(0.25f, 0.27f, 0.32f) : VisualStyle.FogTint;
         }
 
         static readonly (float t, string text, char f)[] TIPS =

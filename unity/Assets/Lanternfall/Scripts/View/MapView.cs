@@ -9,7 +9,7 @@ namespace Lanternfall.View
     /// <summary>Terrain mesh, water, forests and the light/dark/fog overlay painted into the terrain texture.</summary>
     public class MapView : MonoBehaviour
     {
-        const int TP = 2;              // texture pixels per tile
+        const int TP = 4;              // texture pixels per tile
         const int TS = N * TP;         // terrain texture size
         Game g;
         float[] vh;                    // vertex heights (N+1)^2
@@ -99,7 +99,7 @@ namespace Lanternfall.View
             mesh.vertices = verts; mesh.uv = uvs; mesh.triangles = tris; mesh.RecalculateNormals(); mesh.RecalculateBounds();
 
             tileCol = new Color[N * N];
-            for (int i = 0; i < N * N; i++) tileCol[i] = TileColor(i);
+            for (int i = 0; i < N * N; i++) tileCol[i] = VisualStyle.Ground(TileColor(i));
             pixNoise = new float[TS * TS];
             var r = new System.Random(7);
             for (int i = 0; i < pixNoise.Length; i++) pixNoise[i] = (float)r.NextDouble();
@@ -110,7 +110,7 @@ namespace Lanternfall.View
 
             var go = new GameObject("Terrain"); go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mats.Textured(baseTex, glowTex);
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mats.Textured(baseTex, glowTex); VisualStyle.ApplyDetail(mr.sharedMaterial);
             mr.shadowCastingMode = ShadowCastingMode.On;
         }
 
@@ -175,6 +175,7 @@ namespace Lanternfall.View
                 if (!exp) mc = new Color(0.02f, 0.02f, 0.05f);
                 miniPix[MiniIdx(i)] = mc;
             }
+            bool edges = VisualStyle.TerrainEdges;
             // base texture: bilinear-sample the per-tile overlay at each pixel
             for (int py = 0; py < TS; py++)
             {
@@ -191,7 +192,13 @@ namespace Lanternfall.View
                     if (g.burnt[ti] == 1) c = Color.Lerp(c, new Color(0.18f, 0.15f, 0.12f), 0.55f);
                     else if (g.burnt[ti] == 2) c = Color.Lerp(c, new Color(0.25f, 0.22f, 0.2f), 0.6f);
                     float n = pixNoise[py * TS + px];
-                    c *= 0.9f + n * 0.2f;
+                    if (VisualStyle.Bands == 0) c *= 0.9f + n * 0.2f;
+                    if (edges)
+                    {
+                        // ink line where two ground types meet
+                        int lx = px % TP, ly = py % TP, tx0 = px / TP, tyy = py / TP; byte me = g.terrain[ti];
+                        if ((lx == 0 && tx0 > 0 && g.terrain[ti - 1] != me) || (ly == 0 && tyy > 0 && g.terrain[ti - N] != me)) c *= 0.3f;
+                    }
                     if (g.firebreak[ti] > 0) c = Color.Lerp(c, new Color(0.45f, 0.85f, 1f), 0.55f);
                     c = Color.Lerp(c, dc, a);
                     // texture rows are bottom-up; map y=0 sits at the top

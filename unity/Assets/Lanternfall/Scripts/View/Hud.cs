@@ -21,6 +21,7 @@ namespace Lanternfall.View
         readonly List<(Image img, char f)> facBtns = new();
         readonly List<(Image img, string d)> diffBtns = new();
         readonly List<(Image img, Func<bool> on)> mutBtns = new();
+        readonly List<(Image img, StyleKind k)> styleBtns = new();
         InputField seedField;
 
         // hud
@@ -91,7 +92,7 @@ namespace Lanternfall.View
         {
             var m = Panel(root, "Menu", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.05f, 0.55f));
             menu = m.gameObject;
-            var box = Panel(m, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 820), PanelCol);
+            var box = Panel(m, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 890), PanelCol);
             Label(box, "LANTERNFALL", 84, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(900, 100), FontStyle.Bold);
             Label(box, "Light is territory. Hold back the dark, or become it.", 22, new Color(0.8f, 0.78f, 0.9f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(900, 30));
 
@@ -151,6 +152,13 @@ namespace Lanternfall.View
                 R.sound.Play("ui_select"); R.StartGame();
             }, 32);
             start.GetComponent<Image>().color = new Color(0.35f, 0.22f, 0.08f, 1);
+            Label(box, "Art style", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -705), new Vector2(200, 30));
+            for (int i = 0; i < VisualStyle.Names.Length; i++)
+            {
+                var k = (StyleKind)i;
+                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-170 + i * 170, -705), new Vector2(160, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
+                styleBtns.Add((b.GetComponent<Image>(), k));
+            }
             Label(box, "Left-click select · Right-click command · Arrows / screen edge / middle-drag to pan · Wheel to zoom · Esc cancels", 16, new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 130), new Vector2(940, 30));
             RefreshMenu();
         }
@@ -159,6 +167,7 @@ namespace Lanternfall.View
         {
             foreach (var (img, f) in facBtns) img.color = R.menuFaction == f ? Color.Lerp(Pal.Dark(f), Pal.Main(f), 0.45f) : new Color(0.1f, 0.08f, 0.14f, 1);
             foreach (var (img, d) in diffBtns) img.color = R.menuDifficulty == d ? new Color(0.45f, 0.3f, 0.1f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
+            foreach (var (img, k) in styleBtns) img.color = VisualStyle.Current == k ? new Color(0.45f, 0.3f, 0.1f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
             foreach (var (img, on) in mutBtns) img.color = on() ? new Color(0.2f, 0.38f, 0.3f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
         }
 

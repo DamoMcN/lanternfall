@@ -171,6 +171,7 @@ namespace Lanternfall.View
             else if (e.kind == "bldg") BuildBuilding(e, v, f);
             else if (e.kind == "res") BuildRes(e, v);
             else BuildObj(e, v);
+            VisualStyle.AddOutlines(v.go);
             v.rends = v.go.GetComponentsInChildren<Renderer>();
             v.smooth = WorldPos(e);
             v.go.transform.position = v.smooth;
