@@ -1,4 +1,4 @@
-// Lanternfall: Wild — unit and building definitions for both factions
+// Lanternfall — unit and building definitions for both factions
 export type Faction = 'L' | 'G';
 export type Domain = 'ground' | 'sea' | 'air';
 export type Armor = 'light' | 'heavy' | 'air' | 'naval' | 'building' | 'hero' | 'beast';

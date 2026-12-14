@@ -1,4 +1,4 @@
-// Lanternfall: Wild — entry point, UI and input
+// Lanternfall — entry point, UI and input
 import { Game, Ent, Mutators } from './game';
 import { Renderer, unitIcon } from './render';
 import { AI } from './ai';

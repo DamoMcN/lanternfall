@@ -1,4 +1,4 @@
-// Core simulation for Lanternfall: Wild
+// Core simulation for Lanternfall
 import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef } from './data';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, generateMap, RNG } from './map';
 import { findPath } from './path';

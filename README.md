@@ -1,6 +1,6 @@
-# Lanternfall: Wild (Build 2)
+# Lanternfall
 
-The "go crazy" variant of Lanternfall: the spec'd skirmish RTS plus extra mechanics and spectacle.
+A skirmish RTS where light is territory: Lamplighters burn oil to push back the dark, the Gloam thrive in shadow.
 Browser game, TypeScript + HTML5 Canvas, no assets: all art is drawn in code and all audio is synthesised with Web Audio.
 
 ## Build
