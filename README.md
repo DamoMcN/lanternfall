@@ -19,3 +19,5 @@ Open `dist/index.html` in a browser to play.
 - `src/render.ts` isometric renderer, lighting overlay, effects, minimap
 - `src/audio.ts` synthesised sound effects, generative music, announcer
 - `src/main.ts` menus, HUD, input
+- `src/pfx.ts` pixel-art effects (explosions, hit sparks, souls, implosions, lightning, splashes), baked at match start; F9 switches between them and the classic effects
+- `src/vendor/pixelfx/` a trimmed copy of [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, commit 5294518), only the core and the effects we use. See its LICENSE and NOTICE.md

@@ -3,6 +3,7 @@ import { Game, Ent, Mutators } from './game';
 import { Renderer, unitIcon } from './render';
 import { AI } from './ai';
 import { Sound } from './audio';
+import { pixelFx } from './pfx';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL } from './data';
 import { N } from './map';
 
@@ -46,6 +47,7 @@ function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
   game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut });
   R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
+  if (pixelFx.enabled) pixelFx.warm();
   ai = new AI(game, 1);
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
@@ -364,6 +366,7 @@ function setupInput() {
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);
     if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else { R.selection.clear(); refreshCard(true); } return; }
+    if (e.key === 'F9') { e.preventDefault(); announce(pixelFx.toggle() ? 'Pixel effects on (F9)' : 'Classic effects (F9)'); return; }
     if (e.key === 'F10' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
     if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }
     if (e.key === 'Home') { const s = game.starts[game.human]; R.cam.centerOn(s.x, s.y); return; }

@@ -2,6 +2,7 @@
 import { Game, Ent } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW } from './map';
 import { PAL, BLDGS } from './data';
+import { pixelFx } from './pfx';
 
 export const TW = 64, TH = 32;
 const TEX = 8; // terrain texture px per tile
@@ -25,7 +26,7 @@ function hex(c: string, a = 1) { const n = parseInt(c.slice(1), 16); return `rgb
 function shade(c: string, f: number) { const n = parseInt(c.slice(1), 16); const r = Math.min(255, (n >> 16) * f) | 0, g = Math.min(255, ((n >> 8) & 255) * f) | 0, b = Math.min(255, (n & 255) * f) | 0; return `rgb(${r},${g},${b})`; }
 
 export class Renderer {
-  ctx: CanvasRenderingContext2D; cam = new Camera(); g: Game;
+  ctx: CanvasRenderingContext2D; cam = new Camera(); g: Game; pfx = pixelFx; pfxT = 0;
   tex: HTMLCanvasElement; texCtx: CanvasRenderingContext2D;
   dark: HTMLCanvasElement; darkCtx: CanvasRenderingContext2D; darkImg: ImageData;
   glow: HTMLCanvasElement; glowCtx: CanvasRenderingContext2D; glowImg: ImageData;
@@ -214,6 +215,8 @@ export class Renderer {
     this.drawMotes(dt, minX, maxX, minY, maxY);
     ctx.globalCompositeOperation = 'source-over';
     for (const f of g.fx) this.drawFx(f, true);
+    this.pfx.sync(g.fx);
+    { const gdt = g.winner >= 0 ? dt : Math.max(0, g.time - this.pfxT); this.pfxT = g.time; this.pfx.draw(ctx, Math.min(0.25, gdt), (x, y, zz) => cam.toScreen(x, y, zz), z); }
     for (const zn of g.zones) this.drawZone(zn);
     // health bars & UI-in-world
     for (const e of g.list) {
@@ -631,7 +634,12 @@ export class Renderer {
       if (f.kind === 'death') {
         c.globalAlpha = 1 - k; c.fillStyle = f.c === 'L' ? '#5a3a1a' : f.c === 'G' ? '#2a1640' : '#3a3a30'; c.beginPath(); c.ellipse(px, py, 10 * z, 5 * z, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
       } else if (f.kind === 'collapse') { c.fillStyle = `rgba(90,80,70,${0.6 * (1 - k)})`; for (let n = 0; n < 6; n++) { c.beginPath(); c.arc(px + Math.cos(n) * f.r * 20 * z * k, py - k * 30 * z + Math.sin(n) * f.r * 8 * z, (10 + k * 20) * z, 0, Math.PI * 2); c.fill(); } }
-      else if (f.kind === 'splash') { c.strokeStyle = `rgba(180,220,255,${1 - k})`; c.lineWidth = 2 * z; c.beginPath(); c.ellipse(px, py, f.r * 32 * z * k, f.r * 16 * z * k, 0, 0, Math.PI * 2); c.stroke(); }
+      else if (f.kind === 'splash' && !this.pfx.handles(f)) { c.strokeStyle = `rgba(180,220,255,${1 - k})`; c.lineWidth = 2 * z; c.beginPath(); c.ellipse(px, py, f.r * 32 * z * k, f.r * 16 * z * k, 0, 0, Math.PI * 2); c.stroke(); }
+      return;
+    }
+    if (this.pfx.handles(f)) { // pixel effect draws it; keep the light it throws
+      if (f.kind === 'boom') this.glowAt(px, py - 8 * z, f.r * 40 * (1 - k * 0.5), 'fire', 1 - k);
+      else if (f.kind === 'bolt') { this.glowAt(px, py, 120, 'white', 1 - k); c.fillStyle = `rgba(200,210,255,${0.25 * (1 - k)})`; c.fillRect(0, 0, this.cam.W, this.cam.H); }
       return;
     }
     if (f.kind === 'boom') {
