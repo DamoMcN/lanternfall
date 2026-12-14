@@ -10,15 +10,15 @@ namespace Lanternfall.View
     /// atmosphere. They are look tests: the chosen one becomes the base for the final art.</summary>
     public static class VisualStyle
     {
-        public static StyleKind Current = StyleKind.Classic;
+        public static StyleKind Current = StyleKind.Diorama;
         public static readonly string[] Names = { "Classic", "Lantern Diorama", "Ink & Ember", "Storybook" };
+        public static StyleKind Default = StyleKind.Diorama;
 
         public static bool Outlines => Current == StyleKind.Diorama || Current == StyleKind.Ink;
         public static float OutlineScale => Current == StyleKind.Ink ? 1.13f : 1.07f;
         public static Color OutlineColor => Current == StyleKind.Ink ? new Color(0.02f, 0.015f, 0.02f) : new Color(0.09f, 0.05f, 0.03f);
         public static int Bands => Current == StyleKind.Ink ? 4 : 0;               // terrain colour posterising
-        public static bool TerrainEdges => Current == StyleKind.Ink;                // ink lines where ground types meet
-        public static float Paint => Current == StyleKind.Storybook ? 0.75f : Current == StyleKind.Diorama ? 0.45f : 0;
+                public static float Paint => Current == StyleKind.Storybook ? 0.5f : 0;
         public static bool Fireflies => Current == StyleKind.Diorama || Current == StyleKind.Storybook;
         public static bool Mist => Current != StyleKind.Classic && Current != StyleKind.Ink;
         public static bool TiltShift => Current == StyleKind.Diorama || Current == StyleKind.Storybook;
@@ -54,7 +54,7 @@ namespace Lanternfall.View
             get
             {
                 if (outlineMat != null) return outlineMat;
-                outlineMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "outline" };
+                outlineMat = new Material(Mats.Solid(OutlineColor, 0, 0)) { name = "outline" };
                 outlineMat.SetColor("_BaseColor", OutlineColor);
                 outlineMat.SetFloat("_Cull", (float)CullMode.Front);
                 return outlineMat;
@@ -135,10 +135,10 @@ namespace Lanternfall.View
             switch (Current)
             {
                 case StyleKind.Diorama:
-                    st.active = true; st.shadows.Override(new Color(0.32f, 0.38f, 0.75f)); st.highlights.Override(new Color(1f, 0.74f, 0.42f)); st.balance.Override(-15);
-                    ca.saturation.Override(22); ca.contrast.Override(16); ca.postExposure.Override(0.45f);
+                    st.active = true; st.shadows.Override(new Color(0.45f, 0.48f, 0.68f)); st.highlights.Override(new Color(0.95f, 0.8f, 0.6f)); st.balance.Override(-25);
+                    ca.saturation.Override(14); ca.contrast.Override(14); ca.postExposure.Override(0.5f);
                     bloom.intensity.Override(0.95f); bloom.scatter.Override(0.7f);
-                    dof.active = true; dof.mode.Override(DepthOfFieldMode.Bokeh); dof.aperture.Override(4f); dof.focalLength.Override(70); dof.focusDistance.Override(34);
+                    dof.active = true; dof.mode.Override(DepthOfFieldMode.Bokeh); dof.aperture.Override(5.6f); dof.focalLength.Override(60); dof.focusDistance.Override(34);
                     vig.intensity.Override(0.32f);
                     break;
                 case StyleKind.Ink:
@@ -157,6 +157,9 @@ namespace Lanternfall.View
             }
         }
 
+        public static float FogScale => Current == StyleKind.Diorama ? 0.8f : 1;
+        public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : 1;
+        public static Color NightColor => Current == StyleKind.Diorama ? new Color(8 / 255f, 10 / 255f, 30 / 255f) : new Color(6 / 255f, 6 / 255f, 20 / 255f);
         public static float SunScale => Current == StyleKind.Ink ? 1.5f : Current == StyleKind.Storybook ? 1.2f : 1;
         public static Color AmbientTint => Current == StyleKind.Storybook ? new Color(1.35f, 1.3f, 1.55f) : Current == StyleKind.Ink ? new Color(1.2f, 1.15f, 1.2f) : Color.white;
         public static Color FogTint => Current == StyleKind.Storybook ? new Color(0.12f, 0.12f, 0.2f) : new Color(0.024f, 0.024f, 0.055f);
@@ -189,7 +192,8 @@ namespace Lanternfall.View
             var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.3f), new GradientAlphaKey(1, 0.7f), new GradientAlphaKey(0, 1) });
             col.color = gr;
             var pr = go.GetComponent<ParticleSystemRenderer>();
-            var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            var tpl = Resources.Load<Material>("LanternfallMats/Particles");
+            var m = tpl != null ? new Material(tpl) : new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
             m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Surface", 1); m.SetFloat("_Blend", additive ? 2 : 0);
             m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);

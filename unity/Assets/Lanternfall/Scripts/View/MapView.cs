@@ -9,14 +9,11 @@ namespace Lanternfall.View
     /// <summary>Terrain mesh, water, forests and the light/dark/fog overlay painted into the terrain texture.</summary>
     public class MapView : MonoBehaviour
     {
-        const int TP = 4;              // texture pixels per tile
-        const int TS = N * TP;         // terrain texture size
         Game g;
         float[] vh;                    // vertex heights (N+1)^2
-        Texture2D baseTex, glowTex;
-        Color32[] basePix, glowPix;
-        Color[] tileCol;               // static terrain colour per tile
-        float[] pixNoise;              // per pixel detail noise
+        Texture2D paintTex, glowTex, overTex;
+        Color32[] glowPix, overPix;
+        Color[] tileCol;               // static terrain colour per tile (minimap)
         int lastVis = -1;
         float overlayT, treeT;
         public Texture2D miniTex; Color32[] miniPix;
@@ -100,18 +97,28 @@ namespace Lanternfall.View
 
             tileCol = new Color[N * N];
             for (int i = 0; i < N * N; i++) tileCol[i] = VisualStyle.Ground(TileColor(i));
-            pixNoise = new float[TS * TS];
-            var r = new System.Random(7);
-            for (int i = 0; i < pixNoise.Length; i++) pixNoise[i] = (float)r.NextDouble();
-            baseTex = new Texture2D(TS, TS, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "terrainBase" };
+            paintTex = GroundPainter.Paint(g);
+            overTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "fogOverlay" };
             glowTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "terrainGlow" };
             miniTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point, name = "minimap" };
-            basePix = new Color32[TS * TS]; glowPix = new Color32[N * N]; miniPix = new Color32[N * N];
+            overPix = new Color32[N * N]; glowPix = new Color32[N * N]; miniPix = new Color32[N * N];
 
             var go = new GameObject("Terrain"); go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mats.Textured(baseTex, glowTex); VisualStyle.ApplyDetail(mr.sharedMaterial);
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mats.Textured(paintTex, glowTex); VisualStyle.ApplyDetail(mr.sharedMaterial);
             mr.shadowCastingMode = ShadowCastingMode.On;
+
+            // light, darkness, fog of war and scorch marks sit on a see-through copy of the terrain just above it,
+            // so the painted ground keeps its detail. It also covers water, so the sea darkens with the night.
+            var over = new Mesh { name = "fogOverlay", indexFormat = IndexFormat.UInt32 };
+            var ov = new Vector3[verts.Length];
+            for (int k = 0; k < verts.Length; k++) { var w = verts[k]; ov[k] = new Vector3(w.x, Mathf.Max(w.y, WaterY) + 0.03f, w.z); }
+            over.vertices = ov; over.uv = uvs; over.triangles = tris; over.RecalculateBounds();
+            var og = new GameObject("FogOverlay"); og.transform.SetParent(transform, false);
+            og.AddComponent<MeshFilter>().sharedMesh = over;
+            var omr = og.AddComponent<MeshRenderer>(); omr.shadowCastingMode = ShadowCastingMode.Off; omr.receiveShadows = false;
+            var om = Mats.NewGlow(Color.white); om.SetTexture("_BaseMap", overTex); om.renderQueue = 2995; om.name = "fogOverlay";
+            omr.sharedMaterial = om;
         }
 
         Color TileColor(int i)
@@ -137,6 +144,7 @@ namespace Lanternfall.View
             go.AddComponent<MeshFilter>().sharedMesh = Meshes.Prim(PrimitiveType.Plane);
             var mr = go.AddComponent<MeshRenderer>();
             waterMat = Mats.LitTransparent(new Color(0.08f, 0.22f, 0.32f, 0.62f), 0.92f);
+            waterMat.renderQueue = 2990; // under the fog layer
             mr.sharedMaterial = waterMat; mr.shadowCastingMode = ShadowCastingMode.Off;
             go.transform.position = Iso.W(N / 2f, N / 2f, WaterY);
             go.transform.localScale = new Vector3(N / 10f + 4, 1, N / 10f + 4);
@@ -155,16 +163,16 @@ namespace Lanternfall.View
             {
                 float e = g.eff[i], dk = g.darkG[i]; bool exp = g.explored[i] != 0, v = g.vis[i] != 0;
                 float a = 0.76f * (1 - e) + 0.06f;
-                Color dc = new Color(6 / 255f, 6 / 255f, 20 / 255f);
+                Color dc = VisualStyle.NightColor;
                 if (dk > 0.1f) dc = new Color(28 / 255f, 8 / 255f, 52 / 255f);
                 if (ecl) { dc.r += 30 / 255f; a = Mathf.Min(0.94f, a + 0.06f); }
                 if (!exp) a = 1;
                 else if (v) a = Mathf.Min(a, lp ? 0.55f : 0.36f + (1 - dk) * 0.15f);
                 else a = 1 - (1 - Mathf.Max(a, 0.55f)) * 0.55f;
                 // let the 3D lights do part of the work: keep the overlay a bit lighter than the 2D version
-                a *= 0.88f;
+                a *= 0.88f * VisualStyle.FogScale;
                 darkA[i] = a; darkC[i] = dc;
-                float glowA = exp ? e * (lp ? 0.30f : 0.26f) : 0;
+                float glowA = exp ? e * (lp ? 0.30f : 0.26f) * VisualStyle.GroundGlow : 0;
                 Color gc = aur ? new Color(120 / 255f, 230 / 255f, 190 / 255f) : new Color(1f, 160 / 255f, 70 / 255f);
                 gc *= glowA;
                 if (exp && dk > 0.25f && e < 0.3f) { gc += new Color(0.22f, 0.06f, 0.42f) * (dk * 0.18f); }
@@ -175,40 +183,23 @@ namespace Lanternfall.View
                 if (!exp) mc = new Color(0.02f, 0.02f, 0.05f);
                 miniPix[MiniIdx(i)] = mc;
             }
-            bool edges = VisualStyle.TerrainEdges;
-            // base texture: bilinear-sample the per-tile overlay at each pixel
-            for (int py = 0; py < TS; py++)
-            {
-                float fy = (py + 0.5f) / TP - 0.5f; int y0 = Mathf.Clamp(Mathf.FloorToInt(fy), 0, N - 1), y1 = Mathf.Min(N - 1, y0 + 1); float ty = Mathf.Clamp01(fy - y0);
-                int ty0 = (py / TP) * N;
-                for (int px = 0; px < TS; px++)
+            // fog layer per tile: scorch, firebreak tint, then darkness, composited over the painted ground
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
                 {
-                    float fx = (px + 0.5f) / TP - 0.5f; int x0 = Mathf.Clamp(Mathf.FloorToInt(fx), 0, N - 1), x1 = Mathf.Min(N - 1, x0 + 1); float tx = Mathf.Clamp01(fx - x0);
-                    int i00 = y0 * N + x0, i01 = y0 * N + x1, i10 = y1 * N + x0, i11 = y1 * N + x1;
-                    float a = Mathf.Lerp(Mathf.Lerp(darkA[i00], darkA[i01], tx), Mathf.Lerp(darkA[i10], darkA[i11], tx), ty);
-                    Color dc = darkC[i00];
-                    int ti = ty0 + px / TP;
-                    Color c = tileCol[ti];
-                    if (g.burnt[ti] == 1) c = Color.Lerp(c, new Color(0.18f, 0.15f, 0.12f), 0.55f);
-                    else if (g.burnt[ti] == 2) c = Color.Lerp(c, new Color(0.25f, 0.22f, 0.2f), 0.6f);
-                    float n = pixNoise[py * TS + px];
-                    if (VisualStyle.Bands == 0) c *= 0.9f + n * 0.2f;
-                    if (edges)
-                    {
-                        // ink line where two ground types meet
-                        int lx = px % TP, ly = py % TP, tx0 = px / TP, tyy = py / TP; byte me = g.terrain[ti];
-                        if ((lx == 0 && tx0 > 0 && g.terrain[ti - 1] != me) || (ly == 0 && tyy > 0 && g.terrain[ti - N] != me)) c *= 0.3f;
-                    }
-                    if (g.firebreak[ti] > 0) c = Color.Lerp(c, new Color(0.45f, 0.85f, 1f), 0.55f);
-                    c = Color.Lerp(c, dc, a);
-                    // texture rows are bottom-up; map y=0 sits at the top
-                    basePix[(TS - 1 - py) * TS + px] = c;
+                    int i = y * N + x;
+                    Color cp = Color.clear; float A = 0;
+                    void Layer(Color col, float al) { cp = col * al + cp * (1 - al); A = al + A * (1 - al); }
+                    if (g.burnt[i] == 1) Layer(new Color(0.12f, 0.1f, 0.08f), 0.6f);
+                    else if (g.burnt[i] == 2) Layer(new Color(0.22f, 0.2f, 0.18f), 0.6f);
+                    if (g.firebreak[i] > 0) Layer(new Color(0.45f, 0.85f, 1f), 0.45f);
+                    Layer(darkC[i], darkA[i]);
+                    Color c = A > 0.001f ? cp / A : Color.black;
+                    overPix[(N - 1 - y) * N + x] = (Color32)new Color(c.r, c.g, c.b, A);
                 }
-            }
             // glow texture is per tile, flipped the same way
             var gflip = new Color32[N * N];
             for (int y = 0; y < N; y++) System.Array.Copy(glowPix, y * N, gflip, (N - 1 - y) * N, N);
-            baseTex.SetPixels32(basePix); baseTex.Apply(false);
+            overTex.SetPixels32(overPix); overTex.Apply(false);
             glowTex.SetPixels32(gflip); glowTex.Apply(false);
             miniTex.SetPixels32(miniPix); miniTex.Apply(false);
         }
