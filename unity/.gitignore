@@ -25,3 +25,4 @@ sysinfo.txt
 *.apk
 *.aab
 *.unitypackage
+/Screenshots/

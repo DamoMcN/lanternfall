@@ -31,7 +31,7 @@ namespace Lanternfall
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (FindFirstObjectByType<GameRunner>() == null) new GameObject("Lanternfall").AddComponent<GameRunner>();
+            if (FindAnyObjectByType<GameRunner>() == null) new GameObject("Lanternfall").AddComponent<GameRunner>();
         }
 
         void Awake()
@@ -50,9 +50,9 @@ namespace Lanternfall
         void SetupScene()
         {
             // remove the template's camera and light so ours are the only ones
-            foreach (var c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) if (c.gameObject != gameObject) Destroy(c.gameObject);
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) Destroy(l.gameObject);
-            foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None)) Destroy(v.gameObject);
+            foreach (var c in FindObjectsByType<Camera>()) if (c.gameObject != gameObject) Destroy(c.gameObject);
+            foreach (var l in FindObjectsByType<Light>()) Destroy(l.gameObject);
+            foreach (var v in FindObjectsByType<Volume>()) Destroy(v.gameObject);
 
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             cam = camGo.AddComponent<Camera>();
@@ -77,14 +77,14 @@ namespace Lanternfall
             var volGo = new GameObject("Post Processing");
             volume = volGo.AddComponent<Volume>(); volume.isGlobal = true; volume.priority = 10;
             var prof = ScriptableObject.CreateInstance<VolumeProfile>();
-            var bloom = prof.Add<Bloom>(true); bloom.threshold.Override(0.95f); bloom.intensity.Override(1.1f); bloom.scatter.Override(0.72f);
+            var bloom = prof.Add<Bloom>(true); bloom.threshold.Override(1.05f); bloom.intensity.Override(0.75f); bloom.scatter.Override(0.6f);
             var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES);
             var vig = prof.Add<Vignette>(true); vig.intensity.Override(0.3f); vig.smoothness.Override(0.45f);
             colorAdj = prof.Add<ColorAdjustments>(true); colorAdj.postExposure.Override(0.35f); colorAdj.saturation.Override(12); colorAdj.contrast.Override(8);
             colorAdj.colorFilter.Override(Color.white);
             volume.sharedProfile = prof;
 
-            if (FindFirstObjectByType<EventSystem>() == null)
+            if (FindAnyObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<InputSystemUIInputModule>();
             }

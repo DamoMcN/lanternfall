@@ -123,7 +123,7 @@ namespace Lanternfall.View
         public static Mesh Prim(PrimitiveType t)
         {
             if (prim.TryGetValue(t, out var m)) return m;
-            var go = GameObject.CreatePrimitive(t); m = go.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(go);
+            var go = GameObject.CreatePrimitive(t); m = go.GetComponent<MeshFilter>().sharedMesh; Object.DestroyImmediate(go);
             prim[t] = m; return m;
         }
 

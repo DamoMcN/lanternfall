@@ -185,7 +185,7 @@ namespace Lanternfall.View
             => Build.Mesh(current, mesh, new Vector3(x, y, z), new Vector3(sx, sy, sz), m, new Vector3(rx, ry, rz));
         void Lamp(Vis v, float y, Color c, float range, float intensity, float bulb = 0.22f, float x = 0, float z = 0)
         {
-            var go = P(PrimitiveType.Sphere, x, y, z, bulb, bulb, bulb, Mats.Solid(c, 4f));
+            var go = P(PrimitiveType.Sphere, x, y, z, bulb, bulb, bulb, Mats.Solid(c, 2.2f));
             go.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             v.flame = go.transform;
             v.light = Build.PointLight(v.go.transform, new Vector3(x, y + 0.2f, z), c, range, intensity);
