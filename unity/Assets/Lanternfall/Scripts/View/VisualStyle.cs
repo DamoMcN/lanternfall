@@ -11,9 +11,9 @@ namespace Lanternfall.View
     /// atmosphere. They are look tests: the chosen one becomes the base for the final art.</summary>
     public static class VisualStyle
     {
-        public static StyleKind Current = StyleKind.Diorama;
+        public static StyleKind Current = StyleKind.Dread;
         public static readonly string[] Names = { "Classic", "Lantern Diorama", "Ink & Ember", "Storybook", "Dread" };
-        public static StyleKind Default = StyleKind.Diorama;
+        public static StyleKind Default = StyleKind.Dread;
 
         public static bool Outlines => Current == StyleKind.Diorama || Current == StyleKind.Ink;
         public static float OutlineScale => Current == StyleKind.Ink ? 1.13f : 1.07f;
