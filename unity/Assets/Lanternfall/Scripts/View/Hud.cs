@@ -98,8 +98,8 @@ namespace Lanternfall.View
             // ---- main screen: title top left, text menu bottom left, nothing else
             mainScr = Rt(m, "Main", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
             MenuText(mainScr.transform, "L A N T E R N F A L L", 72, new Color(0.85f, 0.8f, 0.69f), new Vector2(0, 1), new Vector2(96, -84), new Vector2(1400, 96));
-            MenuText(mainScr.transform, "T H E    C H O I R    I S    R I S I N G", 14, new Color(0.37f, 0.45f, 0.44f), new Vector2(0, 1), new Vector2(98, -190), new Vector2(800, 24));
-            MenuText(mainScr.transform, "v0.4", 12, new Color(0.24f, 0.28f, 0.27f), new Vector2(1, 0), new Vector2(-96, 40), new Vector2(120, 20), TextAnchor.LowerRight);
+            MenuText(mainScr.transform, "T H E    T A K E N    A R E    W A T C H I N G", 14, new Color(0.45f, 0.47f, 0.5f), new Vector2(0, 1), new Vector2(98, -190), new Vector2(800, 24));
+            MenuText(mainScr.transform, "v0.4", 12, new Color(0.27f, 0.28f, 0.3f), new Vector2(1, 0), new Vector2(-96, 40), new Vector2(120, 20), TextAnchor.LowerRight);
             var list = mainScr.AddComponent<MenuList>();
             MenuEntry(list, "Campaign", 34, 296, () => MenuScreen(campScr));
             MenuEntry(list, "Skirmish", 34, 240, () => MenuScreen(skirScr));

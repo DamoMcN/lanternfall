@@ -7,12 +7,14 @@ using UnityEngine.UI;
 
 namespace Lanternfall.View
 {
-    /// <summary>Animated main menu backdrop: a dark violet void, the Choir's mist drifting in three layers,
+    /// <summary>Animated main menu backdrop: a near-black void, cold grey fog drifting in three layers, the Taken's eyes,
     /// and a few distant lights flickering on the horizon. All RawImages, so the UI skin leaves it alone.</summary>
     public class MenuBackdrop : MonoBehaviour
     {
         class Layer { public RawImage img; public Vector2 speed; public float scale; }
-        class Light { public RawImage glow, core; public float baseA, seed; }
+        class Light { public RawImage glow, core, post; public float baseA, seed, outT, nextOut; }
+        class Eyes { public RectTransform rt; public RawImage l, r, hl, hr; public float seed, blinkT, nextBlink, gap, size, drift, driftT; public Vector2 home; }
+        readonly List<Eyes> eyes = new();
         readonly List<Layer> layers = new();
         readonly List<Light> lights = new();
         public Action onBack;
@@ -26,18 +28,25 @@ namespace Lanternfall.View
 
         public void Build(RectTransform root)
         {
-            // void: radial violet-black gradient, a touch brighter around the lights
-            var bg = Raw(root, "Void", Radial(128, new Color(0.07f, 0.05f, 0.1f), new Color(0.008f, 0.004f, 0.016f), 0.62f, 0.4f, 1.1f), Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            // void: near-black (#050505), a touch warmer around the Watch's lanterns
+            var bg = Raw(root, "Void", Radial(128, new Color(0.07f, 0.06f, 0.05f), new Color(0.02f, 0.02f, 0.02f), 0.62f, 0.4f, 1.1f), Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true; // block clicks to the world behind
             // distant lights sit under the mist so it drifts across them
             var glowTex = Radial(64, Color.white, new Color(1, 1, 1, 0), 0.5f, 0.5f, 0.5f, true);
-            AddLight(root, glowTex, new Vector2(0.63f, 0.41f), 1f, new Color(1f, 0.7f, 0.35f));
-            AddLight(root, glowTex, new Vector2(0.727f, 0.395f), 0.55f, new Color(1f, 0.66f, 0.31f));
-            AddLight(root, glowTex, new Vector2(0.292f, 0.38f), 0.4f, new Color(0.63f, 0.9f, 0.84f));
-            // mist: three tileable noise layers, violet and grey-violet, drifting at different speeds
-            AddMist(root, 3, 1.3f, new Color(0.4f, 0.34f, 0.5f, 0.5f), new Vector2(0.006f, 0.0015f), 0.15f, 1f);
-            AddMist(root, 9, 2.2f, new Color(0.46f, 0.36f, 0.58f, 0.32f), new Vector2(-0.01f, 0.002f), 0.3f, 1f);
-            AddMist(root, 15, 3.6f, new Color(0.44f, 0.42f, 0.54f, 0.2f), new Vector2(0.016f, -0.001f), 0.45f, 0.95f);
+            // the Last Watch's amber cage lanterns (#ffb347), far off and guttering
+            var amber = new Color(1f, 0.7f, 0.28f);
+            AddLight(root, glowTex, new Vector2(0.63f, 0.41f), 1f, amber);
+            AddLight(root, glowTex, new Vector2(0.727f, 0.395f), 0.55f, amber);
+            AddLight(root, glowTex, new Vector2(0.292f, 0.38f), 0.4f, amber);
+            AddLight(root, glowTex, new Vector2(0.84f, 0.43f), 0.32f, amber);
+            // the Taken: pairs of cold white pinprick eyes waiting in the dark, half lost in the fog
+            var eyeTex = Radial(32, Color.white, new Color(1, 1, 1, 0), 0.5f, 0.5f, 0.5f, true);
+            foreach (var (x, y, sz) in new[] { (0.43f, 0.36f, 1f), (0.53f, 0.31f, 0.8f), (0.2f, 0.47f, 1.2f), (0.9f, 0.3f, 0.75f), (0.77f, 0.52f, 1.3f), (0.36f, 0.56f, 1.1f) })
+                AddEyes(root, eyeTex, new Vector2(x, y), sz);
+            // mist: cold, desaturated grey-white fog (#9aa0a8) at low alpha, drifting slowly
+            AddMist(root, 3, 1.3f, new Color(0.6f, 0.63f, 0.66f, 0.17f), new Vector2(0.004f, 0.001f), 0.15f, 1f);
+            AddMist(root, 9, 2.2f, new Color(0.6f, 0.63f, 0.66f, 0.11f), new Vector2(-0.007f, 0.0015f), 0.3f, 1f);
+            AddMist(root, 15, 3.6f, new Color(0.62f, 0.64f, 0.67f, 0.08f), new Vector2(0.011f, -0.0008f), 0.45f, 0.95f);
             // vignette
             Raw(root, "Vignette", Radial(128, new Color(0, 0, 0, 0), new Color(0, 0, 0, 0.88f), 0.5f, 0.5f, 0.75f, false, 0.45f), Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
@@ -47,7 +56,19 @@ namespace Lanternfall.View
             var post = Raw(root, "Post", null, new Color(c.r, c.g, c.b, 0.25f), at, at, new Vector2(0, -8 - 30 * s), new Vector2(3, 60 * s));
             var glow = Raw(root, "Glow", glowTex, new Color(c.r, c.g, c.b, 0.45f), at, at, Vector2.zero, new Vector2(240, 240) * s);
             var core = Raw(root, "Core", glowTex, new Color(c.r * 1.2f, c.g * 1.2f, c.b * 1.2f, 1), at, at, Vector2.zero, new Vector2(16, 16) * Mathf.Max(0.7f, s));
-            lights.Add(new Light { glow = glow, core = core, baseA = 0.45f, seed = at.x * 37 });
+            lights.Add(new Light { glow = glow, core = core, post = post, baseA = 0.45f, seed = at.x * 37, nextOut = Time.unscaledTime + 6 + at.x * 20 });
+        }
+
+        void AddEyes(Transform root, Texture tex, Vector2 at, float s)
+        {
+            var rt = Raw(root, "Eyes", null, new Color(0, 0, 0, 0), at, at, Vector2.zero, new Vector2(40, 20)).rectTransform;
+            var e = new Eyes { rt = rt, seed = at.x * 91 + at.y * 13, size = s, gap = 7 * s, home = at };
+            e.hl = Raw(rt, "Halo", tex, new Color(0.96f, 0.97f, 1f, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 14 * s);
+            e.hr = Raw(rt, "Halo", tex, new Color(0.96f, 0.97f, 1f, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 14 * s);
+            e.l = Raw(rt, "Eye", tex, new Color(0.96f, 0.97f, 1f, 0.9f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 3.2f * s);
+            e.r = Raw(rt, "Eye", tex, new Color(0.96f, 0.97f, 1f, 0.9f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 3.2f * s);
+            e.nextBlink = Time.unscaledTime + 3 + (e.seed % 7);
+            eyes.Add(e);
         }
 
         public RawImage AddMist(Transform root, int seed, float scale, Color c, Vector2 speed, float top, float bottom)
@@ -67,9 +88,28 @@ namespace Lanternfall.View
             }
             foreach (var l in lights)
             {
-                float f = 0.75f + 0.25f * Mathf.PerlinNoise(t * 2.2f, l.seed) + 0.08f * Mathf.Sin(t * 13 + l.seed);
+                // guttering flicker; now and then a lantern goes out for a few seconds and sputters back
+                float f = 0.7f + 0.3f * Mathf.PerlinNoise(t * 2.6f, l.seed) + 0.1f * Mathf.Sin(t * 13 + l.seed);
+                if (t > l.nextOut) { l.outT = 2.5f + Mathf.PerlinNoise(l.seed, t) * 3; l.nextOut = t + l.outT + 12 + Mathf.PerlinNoise(t, l.seed) * 20; }
+                if (l.outT > 0) { l.outT -= dt; f *= l.outT > 0.6f ? 0.04f : (Mathf.Sin(t * 40) > 0 ? 0.8f : 0.1f); }
                 var c = l.glow.color; c.a = l.baseA * f; l.glow.color = c;
-                var k = l.core.color; k.a = Mathf.Clamp01(0.7f + 0.3f * f); l.core.color = k;
+                var k = l.core.color; k.a = Mathf.Clamp01((0.7f + 0.3f * f) * Mathf.Min(1, f * 1.6f)); l.core.color = k;
+            }
+            foreach (var e in eyes)
+            {
+                // they hold still and blink rarely; now and then a pair drifts a little closer
+                if (t > e.nextBlink) { e.blinkT = 0.16f; e.nextBlink = t + 4 + Mathf.PerlinNoise(e.seed, t) * 9; if (Mathf.PerlinNoise(t, e.seed) > 0.62f) e.driftT = 5; }
+                float open = 1;
+                if (e.blinkT > 0) { e.blinkT -= dt; open = 0.05f; }
+                if (e.driftT > 0) { e.driftT -= dt; e.drift = Mathf.Min(1, e.drift + dt * 0.12f); } else e.drift = Mathf.Max(0, e.drift - dt * 0.03f);
+                float grow = 1 + e.drift * 0.45f, gap = e.gap * grow;
+                e.rt.anchorMin = e.rt.anchorMax = e.home + new Vector2(0, -0.02f * e.drift);
+                e.l.rectTransform.anchoredPosition = e.hl.rectTransform.anchoredPosition = new Vector2(-gap / 2, 0);
+                e.r.rectTransform.anchoredPosition = e.hr.rectTransform.anchoredPosition = new Vector2(gap / 2, 0);
+                var sc = new Vector3(grow, grow * open, 1);
+                e.l.rectTransform.localScale = e.r.rectTransform.localScale = sc;
+                e.hl.rectTransform.localScale = e.hr.rectTransform.localScale = new Vector3(grow, grow, 1);
+                var hc = e.hl.color; hc.a = 0.1f * open; e.hl.color = e.hr.color = hc;
             }
             var kb = Keyboard.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame) onBack?.Invoke();
@@ -122,7 +162,7 @@ namespace Lanternfall.View
     public class MenuItem : MonoBehaviour, IPointerEnterHandler, IPointerClickHandler
     {
         public Text text; public Outline glow; public Action onClick; public MenuList list;
-        public Color rest = new(0.56f, 0.64f, 0.62f), hot = new(0.94f, 0.86f, 0.71f);
+        public Color rest = new(0.62f, 0.64f, 0.68f), hot = new(0.94f, 0.86f, 0.71f);
         public void OnPointerEnter(PointerEventData e) => list.Select(this);
         public void OnPointerClick(PointerEventData e) => onClick?.Invoke();
         public void SetHot(bool on) { text.color = on ? hot : rest; glow.enabled = on; }

@@ -11,7 +11,7 @@ namespace Lanternfall.View
     public class OptItem : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
         public Text text; public Outline glow; public Func<bool> on; public Action click, hover;
-        public Color off = new(0.44f, 0.47f, 0.5f), hot = new(0.94f, 0.86f, 0.71f), over = new(0.72f, 0.74f, 0.74f);
+        public Color off = new(0.44f, 0.47f, 0.5f), hot = new(0.94f, 0.86f, 0.71f), over = new(0.74f, 0.76f, 0.8f);
         bool inside;
         public void Refresh() { bool o = on != null && on(); text.color = o ? hot : inside ? over : off; glow.enabled = o; }
         public void OnPointerClick(PointerEventData e) { click?.Invoke(); }
@@ -23,7 +23,7 @@ namespace Lanternfall.View
     public partial class Hud
     {
         readonly List<OptItem> opts = new();
-        static readonly Color Warm = new(0.94f, 0.86f, 0.71f), Dim = new(0.6f, 0.64f, 0.63f), LabCol = new(0.49f, 0.44f, 0.56f), DescCol = new(0.64f, 0.62f, 0.69f);
+        static readonly Color Warm = new(0.94f, 0.86f, 0.71f), Dim = new(0.62f, 0.64f, 0.68f), LabCol = new(0.5f, 0.51f, 0.54f), DescCol = new(0.64f, 0.65f, 0.68f);
         static Sprite scrimSprite;
 
         // ---- layout helpers: everything is placed from the top left of the 1920x1080 reference canvas
@@ -67,7 +67,7 @@ namespace Lanternfall.View
                 scrimSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(28, 28, 28, 28));
             }
             var rt = TL(parent, x - 30, y - 30, w + 60, h + 60);
-            var img = rt.gameObject.AddComponent<Image>(); img.sprite = scrimSprite; img.type = Image.Type.Sliced; img.color = new Color(0.024f, 0.016f, 0.047f, 0.72f); img.raycastTarget = false;
+            var img = rt.gameObject.AddComponent<Image>(); img.sprite = scrimSprite; img.type = Image.Type.Sliced; img.color = new Color(0.02f, 0.02f, 0.022f, 0.72f); img.raycastTarget = false;
             return img;
         }
 
@@ -76,7 +76,7 @@ namespace Lanternfall.View
         void Heading(Transform p, string title, string sub)
         {
             Txt(p, Spaced(title), 46, new Color(0.85f, 0.8f, 0.69f), 96, 70, 1600);
-            if (sub != null) Txt(p, Spaced(sub.ToUpper()), 12, new Color(0.42f, 0.38f, 0.5f), 98, 136, 1000);
+            if (sub != null) Txt(p, Spaced(sub.ToUpper()), 12, new Color(0.44f, 0.45f, 0.48f), 98, 136, 1000);
         }
 
         void Corner(Transform p, string s, int size, bool right, Action click, bool warm = false)
@@ -252,7 +252,7 @@ namespace Lanternfall.View
             {
                 var r = rows[i]; float y = 240 + i * 54;
                 var nm = Txt(setRows, r.name, 24, i == 0 ? Warm : Dim, 460, y, 400);
-                var line = TL(setRows, 460, y + 44, 900, 1); var li = line.gameObject.AddComponent<Image>(); li.color = new Color(0.63f, 0.55f, 0.75f, 0.12f); li.raycastTarget = false;
+                var line = TL(setRows, 460, y + 44, 900, 1); var li = line.gameObject.AddComponent<Image>(); li.color = new Color(0.6f, 0.62f, 0.66f, 0.12f); li.raycastTarget = false;
                 Txt(setRows, r.val, 24, Warm, 980, y, 340, 34, TextAnchor.UpperRight);
                 if (r.prev != null)
                 {
@@ -283,7 +283,7 @@ namespace Lanternfall.View
             void Show(CampaignMap.Region rg) { name.text = rg.name; desc.text = rg.desc; goal.text = rg.goal; reward.text = rg.reward; }
             world.onSelect = Show; Show(world.Selected);
             Corner(p, "Back", 24, false, () => MenuScreen(mainScr));
-            Txt(p, "Lamplighters  ·  <color=#5c5470>Drowned Choir</color>", 18, LabCol, 300, 1080 - 60 - 28, 600).supportRichText = true;
+            Txt(p, "Lamplighters  ·  <color=#56585e>Drowned Choir</color>", 18, LabCol, 300, 1080 - 60 - 28, 600).supportRichText = true;
             Corner(p, "Push into the dark", 40, true, () =>
             {
                 // until campaign missions exist, a region plays as a match on its own fixed map
@@ -342,7 +342,7 @@ namespace Lanternfall.View
             if (ring) ringSprite = sp; else discSprite = sp; return sp;
         }
 
-        /// <summary>Lamplighters get warm brass-edged plates, the Choir cold violet ones.</summary>
+        /// <summary>Lamplighters get warm brass-edged plates, the dark side cold violet ones.</summary>
         void SkinPlates(char f)
         {
             bool L = f != 'G';
@@ -384,13 +384,13 @@ namespace Lanternfall.View
                     };
                     if (m.trees[i] > 0 && t != MapGen.T_BRIDGE) c = new Color(0.08f, 0.13f, 0.08f);
                     c += new Color(d, d, d);
-                    if (mystery) c = Color.Lerp(c, new Color(0.06f, 0.05f, 0.09f), 0.82f);
+                    if (mystery) c = Color.Lerp(c, new Color(0.05f, 0.05f, 0.055f), 0.82f);
                     px[(N - 1 - y) * N + x] = c;
                 }
             if (!mystery)
                 for (int k = 0; k < 2; k++)
                 {
-                    var s = m.starts[k]; var col = k == 0 ? new Color(1f, 0.69f, 0.31f) : new Color(0.72f, 0.55f, 1f);
+                    var s = m.starts[k]; var col = k == 0 ? new Color(1f, 0.7f, 0.28f) : new Color(0.93f, 0.95f, 1f);
                     for (int oy = -6; oy <= 6; oy++) for (int ox = -6; ox <= 6; ox++)
                         {
                             float r = Mathf.Sqrt(ox * ox + oy * oy); int x = s.x + ox, y = s.y + oy; if (x < 0 || y < 0 || x >= N || y >= N || r > 6) continue;

@@ -72,16 +72,16 @@ namespace Lanternfall.View
                 }
                 else if (!rg.front && !rg.water && rnd.NextDouble() < 0.2)
                 {
-                    for (int e = 0; e < 2; e++) { var eye = TL(root, rg.centre.x - 7 + e * 9, rg.centre.y - 3, 5, 4).gameObject.AddComponent<RawImage>(); eye.color = new Color(0.85f, 0.25f, 0.18f, 0.9f); eye.raycastTarget = false; }
+                    for (int e = 0; e < 2; e++) { var eye = TL(root, rg.centre.x - 4 + e * 6, rg.centre.y - 2, 2.5f, 2.5f).gameObject.AddComponent<RawImage>(); eye.color = new Color(0.96f, 0.97f, 1f, 0.85f); eye.raycastTarget = false; }
                 }
             }
             // the Heart of Murk waits in the far corner
             var hx = X0 + W * 0.93f; var hy = Y0 + H * 0.86f;
-            var hm = TL(root, hx - 70, hy - 70, 140, 140).gameObject.AddComponent<RawImage>(); hm.texture = glowTex; hm.color = new Color(0.6f, 0.3f, 0.85f, 0.45f); hm.raycastTarget = false;
-            var hc = TL(root, hx - 8, hy - 8, 16, 16).gameObject.AddComponent<RawImage>(); hc.texture = glowTex; hc.color = new Color(0.82f, 0.68f, 1f, 1); hc.raycastTarget = false;
-            Label(root, "Heart of Murk", null, hx, hy + 14, 15, new Color(0.73f, 0.6f, 0.9f), FontStyle.Italic);
+            var hm = TL(root, hx - 70, hy - 70, 140, 140).gameObject.AddComponent<RawImage>(); hm.texture = glowTex; hm.color = new Color(0.85f, 0.88f, 0.95f, 0.22f); hm.raycastTarget = false;
+            var hc = TL(root, hx - 8, hy - 8, 16, 16).gameObject.AddComponent<RawImage>(); hc.texture = glowTex; hc.color = new Color(0.96f, 0.97f, 1f, 1); hc.raycastTarget = false;
+            Label(root, "Heart of Murk", null, hx, hy + 14, 15, new Color(0.78f, 0.8f, 0.85f), FontStyle.Italic);
             // mist over the map, under the labels
-            backdrop.AddMist(root, 21, 1.3f, new Color(0.42f, 0.34f, 0.56f, 0.4f), new Vector2(0.005f, 0.001f), 0, 1);
+            backdrop.AddMist(root, 21, 1.3f, new Color(0.6f, 0.63f, 0.66f, 0.28f), new Vector2(0.005f, 0.001f), 0, 1);
             foreach (var rg in regions)
             {
                 if (rg.lit) Label(root, rg.name, null, rg.centre.x, rg.centre.y - 4, 16, new Color(0.96f, 0.88f, 0.74f));
@@ -128,7 +128,7 @@ namespace Lanternfall.View
             var ids = new int[TW * TH];
             for (int y = 0; y < TH; y++) for (int x = 0; x < TW; x++) ids[y * TW + x] = RegionAt(X0 + (x + 0.5f) * W / TW, Y0 + (y + 0.5f) * H / TH);
             var px = new Color32[TW * TH];
-            Color warmIn = new(0.48f, 0.35f, 0.16f), warmOut = new(0.16f, 0.12f, 0.08f), front = new(0.08f, 0.063f, 0.086f), dark = new(0.031f, 0.027f, 0.04f), sea = new(0.04f, 0.094f, 0.125f);
+            Color warmIn = new(0.48f, 0.35f, 0.16f), warmOut = new(0.16f, 0.12f, 0.08f), front = new(0.075f, 0.068f, 0.062f), dark = new(0.03f, 0.03f, 0.031f), sea = new(0.04f, 0.094f, 0.125f);
             int selId = sel.r * COLS + sel.c;
             for (int y = 0; y < TH; y++) for (int x = 0; x < TW; x++)
                 {
@@ -153,7 +153,7 @@ namespace Lanternfall.View
                         if (litEdge && !(rg.lit && other.lit && false)) c = new Color(0.63f, 0.38f, 0.17f);
                         else if (frontEdge) c = ((x + y) / 4) % 2 == 0 ? new Color(0.54f, 0.35f, 0.17f) : c;
                         else if (rg.water || other.water) c = new Color(0.075f, 0.19f, 0.23f);
-                        else c = new Color(0.11f, 0.086f, 0.13f);
+                        else c = new Color(0.1f, 0.1f, 0.105f);
                     }
                     px[(TH - 1 - y) * TW + x] = c;
                 }
