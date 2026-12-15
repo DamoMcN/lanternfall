@@ -155,7 +155,7 @@ namespace Lanternfall.View
             tmp.Clear(); GetComponentsInChildren(true, tmp);
             foreach (var gr in tmp)
             {
-                if (gr is RawImage || gr.gameObject.name == "skinframe") continue;
+                if (gr is RawImage || gr.gameObject.name == "skinframe" || gr.gameObject.name.StartsWith("noskin")) continue;
                 if (!recs.TryGetValue(gr, out var r))
                 {
                     r = new Rec { orig = gr.color, set = new Color(-1, -1, -1, -1) };

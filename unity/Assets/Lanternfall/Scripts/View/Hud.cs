@@ -16,6 +16,7 @@ namespace Lanternfall.View
         Font font;
         Canvas canvas; RectTransform root;
         GameObject menu, hud, end, help;
+        GameObject mainScr, skirScr, setScr, campScr; Font menuFont;
 
         // menu
         readonly List<(Image img, char f)> facBtns = new();
@@ -92,10 +93,35 @@ namespace Lanternfall.View
         // ------------------------------------------------------------------ menu
         void BuildMenu()
         {
-            var m = Panel(root, "Menu", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.02f, 0.05f, 0.55f));
+            var m = Rt(root, "Menu", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             menu = m.gameObject;
-            var box = Panel(m, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 950), PanelCol);
-            Label(box, "LANTERNFALL", 84, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(900, 100), FontStyle.Bold);
+            var backdrop = menu.AddComponent<MenuBackdrop>(); backdrop.Build(m);
+            backdrop.onBack = () => { if (!mainScr.activeSelf) MenuScreen(mainScr); };
+            menuFont = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Cambria", "Times New Roman" }, 32);
+
+            // ---- main screen: title top left, text menu bottom left, nothing else
+            mainScr = Rt(m, "Main", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
+            MenuText(mainScr.transform, "L A N T E R N F A L L", 72, new Color(0.85f, 0.8f, 0.69f), new Vector2(0, 1), new Vector2(96, -84), new Vector2(1400, 96));
+            MenuText(mainScr.transform, "T H E    C H O I R    I S    R I S I N G", 14, new Color(0.37f, 0.45f, 0.44f), new Vector2(0, 1), new Vector2(98, -190), new Vector2(800, 24));
+            MenuText(mainScr.transform, "v0.4", 12, new Color(0.24f, 0.28f, 0.27f), new Vector2(1, 0), new Vector2(-96, 40), new Vector2(120, 20), TextAnchor.LowerRight);
+            var list = mainScr.AddComponent<MenuList>();
+            MenuEntry(list, "Campaign", 34, 296, () => MenuScreen(campScr));
+            MenuEntry(list, "Skirmish", 34, 240, () => MenuScreen(skirScr));
+            MenuEntry(list, "Settings", 34, 184, () => MenuScreen(setScr));
+            MenuEntry(list, "Quit", 18, 120, () => { R.sound.Play("ui"); Application.Quit(); });
+            list.Select(list.items[0]);
+
+            // ---- campaign: not built yet
+            campScr = Rt(m, "Campaign", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
+            var cbox = Panel(campScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 300), PanelCol);
+            Label(cbox, "Campaign", 44, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(700, 60), FontStyle.Bold);
+            Label(cbox, "Coming soon. The world lies under the Choir's mist: you will push into it region by region until it is all lit.", 20, new Color(0.85f, 0.82f, 0.78f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(660, 70));
+            Btn(cbox, "Back", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(200, 50), () => MenuScreen(mainScr), 20);
+
+            // ---- skirmish setup
+            skirScr = Rt(m, "Skirmish", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
+            var box = Panel(skirScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 820), PanelCol);
+            Label(box, "Skirmish", 60, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(900, 80), FontStyle.Bold);
             Label(box, "Light is territory. Hold back the dark, or become it.", 22, new Color(0.8f, 0.78f, 0.9f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(900, 30));
 
             // factions
@@ -154,22 +180,55 @@ namespace Lanternfall.View
                 R.sound.Play("ui_select"); R.StartGame();
             }, 32);
             start.GetComponent<Image>().color = new Color(0.35f, 0.22f, 0.08f, 1);
-            Label(box, "Art style", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -705), new Vector2(200, 30));
+            Btn(box, "Back", new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(40, 50), new Vector2(160, 50), () => MenuScreen(mainScr), 20);
+
+            // ---- settings
+            setScr = Rt(m, "Settings", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
+            box = Panel(setScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 460), PanelCol);
+            Label(box, "Settings", 52, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(900, 70), FontStyle.Bold);
+            Btn(box, "Back", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(200, 50), () => MenuScreen(mainScr), 20);
+            Label(box, "Art style", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -160), new Vector2(200, 30));
             for (int i = 0; i < VisualStyle.Names.Length; i++)
             {
                 var k = (StyleKind)i;
-                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-205 + i * 150, -705), new Vector2(140, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
+                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-205 + i * 150, -160), new Vector2(140, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
                 styleBtns.Add((b.GetComponent<Image>(), k));
             }
-            Label(box, "Interface", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -765), new Vector2(200, 30));
+            Label(box, "Interface", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -225), new Vector2(200, 30));
             for (int i = 0; i < UiTheme.Names.Length; i++)
             {
                 var k = (UiThemeKind)i;
-                var b = Btn(box, UiTheme.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-180 + i * 180, -765), new Vector2(170, 44), () => { UiTheme.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
+                var b = Btn(box, UiTheme.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-180 + i * 180, -225), new Vector2(170, 44), () => { UiTheme.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
                 uiBtns.Add((b.GetComponent<Image>(), k));
             }
-            Label(box, "Left-click select · Right-click command · Arrows / screen edge / middle-drag to pan · Wheel to zoom · Esc cancels", 16, new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 130), new Vector2(940, 30));
+            Label(box, "Left-click select · Right-click command · Arrows / screen edge / middle-drag to pan · Wheel to zoom · Esc cancels", 16, new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 110), new Vector2(940, 30));
+            MenuScreen(mainScr);
             RefreshMenu();
+        }
+
+        void MenuScreen(GameObject scr)
+        {
+            if (mainScr == null) return;
+            if (scr != mainScr || !mainScr.activeSelf) R.sound?.Play(scr == mainScr ? "ui" : "ui_select");
+            foreach (var s in new[] { mainScr, skirScr, setScr, campScr }) if (s != null) s.SetActive(s == scr);
+        }
+
+        Text MenuText(Transform parent, string text, int size, Color col, Vector2 anchor, Vector2 pos, Vector2 sz, TextAnchor align = TextAnchor.MiddleLeft)
+        {
+            var rt = Rt(parent, "noskin", anchor, anchor, anchor, pos, sz);
+            var t = rt.gameObject.AddComponent<Text>(); t.font = menuFont; t.fontSize = size; t.color = col; t.alignment = align; t.text = text;
+            t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            return t;
+        }
+
+        void MenuEntry(MenuList list, string label, int size, float y, Action onClick)
+        {
+            var t = MenuText(list.transform, label, size, Color.white, Vector2.zero, new Vector2(96, y), new Vector2(420, size + 18), TextAnchor.MiddleLeft);
+            t.rectTransform.pivot = new Vector2(0, 0.5f); t.rectTransform.anchoredPosition = new Vector2(96, y); t.raycastTarget = true;
+            var glow = t.gameObject.AddComponent<Outline>(); glow.effectColor = new Color(1f, 0.66f, 0.35f, 0.12f); glow.effectDistance = new Vector2(1.2f, 1.2f);
+            var it = t.gameObject.AddComponent<MenuItem>(); it.text = t; it.glow = glow; it.list = list; it.onClick = onClick;
+            if (size < 30) it.rest = new Color(0.34f, 0.39f, 0.37f);
+            list.items.Add(it);
         }
 
         void RefreshMenu()
@@ -185,7 +244,7 @@ namespace Lanternfall.View
 
         public void ShowMenu()
         {
-            menu.SetActive(true); hud.SetActive(false); end.SetActive(false); help.SetActive(false);
+            menu.SetActive(true); hud.SetActive(false); end.SetActive(false); help.SetActive(false); MenuScreen(mainScr);
             R.menuSeed = UnityEngine.Random.Range(1, 99999); seedField.text = R.menuSeed.ToString(); RefreshMenu();
         }
         public void ShowGame()
