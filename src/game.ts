@@ -15,7 +15,8 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; // squad: id of the light (or dark) bearer this unit marches with
+  squad?: number; squadSpd?: number;
+  snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
@@ -42,6 +43,9 @@ export class Game {
   lightL = new Float32Array(N * N); darkG = new Float32Array(N * N); eff = new Float32Array(N * N);
   vis = new Uint8Array(N * N); explored = new Uint8Array(N * N);
   ents = new Map<number, Ent>(); list: Ent[] = []; projs: Proj[] = []; fx: Fx[] = []; zones: Zone[] = [];
+  // snatchers: neutral red-eyed things that lurk at the edge of light and drag careless units into the dark
+  snatches: { id: number; ex: number; ey: number; t: number; phase: 'watch' | 'drag' | 'gone'; sx: number; sy: number; tx: number; ty: number }[] = [];
+  snatchCd = [150, 150];
   players: Player[] = []; human = 0; starts: { x: number; y: number }[];
   buckets: Ent[][] = []; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
   event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 300; eventIdx = 0; eventOrder: string[];
@@ -173,6 +177,63 @@ export class Game {
   }
   domainOf(e: Ent): Domain { return e.kind === 'bldg' ? 'ground' : e.u!.domain; }
   canTarget(atk: AttackDef, t: Ent) { return atk.targets.includes(this.domainOf(t)); }
+
+  // ------------------------------------------------------------ snatchers
+  /** How exposed a unit is to the things waiting at the edge of the light (0 = safe). */
+  snatchExposure(e: Ent): number {
+    const u = e.u!; if (e.owner > 1 || u.domain !== 'ground' || u.supply >= 3 || e.snatchT! > 0) return 0;
+    const i = this.tileOf(e.x, e.y), f = this.players[e.owner].faction;
+    if (f === 'L') { const l = this.eff[i]; return l >= 0.42 ? 0 : l >= 0.12 ? 1 : 0.6; } // twilight band at the edge of the light is worst
+    if (this.eff[i] >= 0.45) return 0; // the snatchers fear light too
+    const d = this.darkG[i]; return d >= 0.42 ? 0 : d >= 0.12 ? 1 : 0.6;
+  }
+  snatchSafe(e: Ent) { return this.snatchExposure(e) === 0; }
+  updateSnatch(dt: number) {
+    for (let p = 0; p < 2; p++) if (this.snatchCd[p] > 0) this.snatchCd[p] -= dt;
+    // roll once a second per player: pick an exposed unit, weighted by exposure
+    if (Math.floor(this.time) !== Math.floor(this.time - dt)) for (let p = 0; p < 2; p++) {
+      if (this.snatchCd[p] > 0) continue;
+      const cands: Ent[] = []; let tot = 0;
+      for (const e of this.list) { if (e.dead || e.kind !== 'unit' || e.owner !== p) continue; const x = this.snatchExposure(e); if (x > 0) { cands.push(e); tot += x; } }
+      if (!cands.length || Math.random() > Math.min(0.35, tot * 0.0045)) continue;
+      const e = cands[(Math.random() * cands.length) | 0];
+      // the eyes open in the darkest tile nearby
+      let bx = e.x, by = e.y, best = 9;
+      for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, x = e.x + Math.cos(ang) * 2.2, y = e.y + Math.sin(ang) * 2.2; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue; const j = this.tileOf(x, y); if (!this.passGround(j)) continue; const v = this.eff[j] + this.darkG[j]; if (v < best) { best = v; bx = x; by = y; } }
+      if (best > 0.5) continue;
+      this.snatches.push({ id: e.id, ex: bx, ey: by, t: 0, phase: 'watch', sx: e.x, sy: e.y, tx: e.x + (bx - e.x) * 2, ty: e.y + (by - e.y) * 2 });
+      this.snatchCd[p] = 40 + Math.random() * 25;
+      this.onEvent('snatchwarn', { owner: p, x: e.x, y: e.y, key: e.key });
+    }
+    for (const s of this.snatches) {
+      s.t += dt; const e = this.get(s.id);
+      if (!e || e.dead) { s.phase = 'gone'; continue; }
+      if (s.phase === 'watch') {
+        if (this.snatchSafe(e) && this.snatchExposure(e) === 0) { s.phase = 'gone'; continue; } // ran back into the light in time
+        if (s.t >= 1.8) {
+          s.phase = 'drag'; s.t = 0; s.sx = e.x; s.sy = e.y; e.snatchT = 1.1; e.path = []; e.order = { type: 'idle' }; e.queue = [];
+          // drag target: past the eyes, deeper into the dark, on passable ground
+          const pass = this.passGround; let tx = s.ex + (s.ex - e.x) * 0.8, ty = s.ey + (s.ey - e.y) * 0.8;
+          if (tx < 1 || ty < 1 || tx >= N - 1 || ty >= N - 1 || !pass(this.tileOf(tx, ty))) { tx = s.ex; ty = s.ey; }
+          s.tx = tx; s.ty = ty;
+          this.onEvent('sfx', { name: 'roar', x: e.x, y: e.y });
+        }
+      } else if (s.phase === 'drag') {
+        const k = Math.min(1, s.t / 1.1); e.x = s.sx + (s.tx - s.sx) * k; e.y = s.sy + (s.ty - s.sy) * k; e.snatchT = 1.1 - s.t;
+        if (k >= 1) {
+          e.snatchT = 0; s.phase = 'gone';
+          if (e.u!.worker) { this.kill(e, -1); this.onEvent('snatched', { owner: e.owner, x: e.x, y: e.y, key: e.key, died: true }); }
+          else {
+            // veterans and higher-tier units fight free with less harm
+            const frac = e.u!.hero ? 0.12 : Math.max(0.12, 0.5 - (e.rank || 0) * 0.1 - (e.u!.tier - 1) * 0.08);
+            this.damage(e, e.maxHp * frac, 'dark', -1, 0, true);
+            this.onEvent('snatched', { owner: e.owner, x: e.x, y: e.y, key: e.key, died: e.dead });
+          }
+        }
+      }
+    }
+    if (this.snatches.length && this.snatches.every(s => s.phase === 'gone')) this.snatches.length = 0;
+  }
 
   // ------------------------------------------------------------ territory
   territoryOk(owner: number, x: number, y: number, key: string) {
@@ -383,7 +444,7 @@ export class Game {
     else if (key.startsWith('upg:')) { const k = key.slice(4); b.upgs = [...(b.upgs || []), k]; if (k === 'greatlamp') { b.maxHp *= 1.5; b.hp *= 1.5; } if (k === 'hearth') this.recalcSupply(); }
     else if (key.startsWith('res:')) { const k = key.slice(4) as 'atk' | 'arm' | 'spd'; p.research[k]++; }
     this.lightTimer = 0;
-    this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.9, r: b.size! + 1, c: p.faction === 'L' ? '#ffe9a0' : '#7af5e3' });
+    this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.9, r: b.size! + 1, c: p.faction === 'L' ? '#ffe9a0' : '#e9eef5' });
     this.onEvent('improved', { owner: b.owner, bkey: b.key, key, x: b.x, y: b.y });
   }
   cancelTrain(bid: number, idx: number) {
@@ -467,6 +528,7 @@ export class Game {
     this.updateProjs(dt);
     this.updateZones(dt);
     this.updateFire(dt);
+    this.updateSnatch(dt);
     this.updateEvents(dt);
     this.updateFx(dt);
     this.separate(dt);
@@ -653,7 +715,7 @@ export class Game {
     if (!e.u || e.u.ability !== 'shield' || (e.shieldCd || 0) > 0) return false;
     e.shieldCd = 40;
     this.zones.push({ kind: 'shield', x: e.x, y: e.y, r: 3.6, t: 0, life: 6, owner: e.owner, src: e.id });
-    this.fx.push({ kind: 'nova', x: e.x, y: e.y, t: 0, life: 0.6, r: 3.6, c: this.players[e.owner].faction === 'L' ? '#fff0b0' : '#7af5e3' });
+    this.fx.push({ kind: 'nova', x: e.x, y: e.y, t: 0, life: 0.6, r: 3.6, c: this.players[e.owner].faction === 'L' ? '#fff0b0' : '#e9eef5' });
     this.onEvent('sfx', { name: 'flare', x: e.x, y: e.y });
     return true;
   }
@@ -707,6 +769,7 @@ export class Game {
 
   // units ------------------------------------------------------------
   updateUnit(e: Ent, dt: number) {
+    if (e.snatchT! > 0) { e.moving = false; return; } // held by a snatcher
     const u = e.u!; const o = e.order!;
     if (e.cd! > 0) e.cd! -= dt * (e.blind! > 0 ? 0.5 : 1);
     if (e.fbCd! > 0) e.fbCd! -= dt;
@@ -868,7 +931,7 @@ export class Game {
     } else {
       if (atk.splash) this.splash(t.x, t.y, atk, e.owner, mult, e.id); else this.damage(t, atk.dmg * mult, atk.type, e.owner, e.id);
       this.onEvent('sfx', { name: atk.type === 'siege' ? 'smash' : 'hit', x: e.x, y: e.y });
-      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#7af5e3' });
+      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#e9eef5' });
     }
   }
   splash(x: number, y: number, atk: AttackDef, owner: number, mult: number, src: number) {
@@ -1129,7 +1192,7 @@ export class Game {
       if (Math.random() < dt * 2) this.onEvent('sfx', { name: 'hammer', x: b.x, y: b.y });
       if (b.progress! >= 1) {
         b.progress = 1; b.built = true; this.recalcSupply(); this.players[b.owner].stats.built++;
-        this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.8, r: b.size!, c: this.players[b.owner].faction === 'L' ? '#ffd27a' : '#3fc8d8' });
+        this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.8, r: b.size!, c: this.players[b.owner].faction === 'L' ? '#ffd27a' : '#c8ccd4' });
         if (b.owner === this.human) this.onEvent('built', { key: b.key, x: b.x, y: b.y });
         if (b.b!.super && b.owner !== this.human) this.onEvent('enemysuper', { key: b.key });
         this.nextOrder(e); if (e.order!.type === 'idle' && this.rule(e, 'idle') !== 'wait') this.autoGather(e);
@@ -1192,7 +1255,7 @@ export class Game {
         else if (item.key.startsWith('tier')) {
           p.tier = item.key === 'tier2' ? 2 : 3; q.shift();
           this.onEvent('tier', { owner: b.owner, tier: p.tier });
-          this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#3fc8d8' });
+          this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#c8ccd4' });
         } else {
           const u = UNITS[item.key];
           const pos = this.spawnPos(b, u.domain);

@@ -102,8 +102,8 @@ addU(U({ key: 'shroudbearer', name: 'Shroudbearer', faction: 'G', armor: 'heavy'
   attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, dark: 6.5, sight: 9, ability: 'shield', desc: 'Hulking horror wrapped in a shroud of night. Weak attack. [D] Carapace: a dome that blocks most damage for everyone near it. Leads formations.' }));
 
 // ---------------- NEUTRAL ----------------
-addU(U({ key: 'hollow', name: 'Hollow Beast', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
-  attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'Feral guardian of a relic cache.' }));
+addU(U({ key: 'hollow', name: 'Shadow Lurker', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
+  attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'A red-eyed thing from the shadows, guarding a relic cache. Its kin wait at the edge of every light.' }));
 addU(U({ key: 'leviathan', name: 'The Leviathan', faction: 'N', domain: 'sea', armor: 'beast', hp: 6000, speed: 1.8, shape: 'leviathan', size: 1.6, sight: 10,
   attack: { type: 'siege', dmg: 70, range: 4.5, cd: 2.4, targets: ALL, splash: 1.6 }, desc: 'Ancient sea-god. Wakes at 15:00.' }));
 
@@ -149,7 +149,7 @@ export const ABILITY_CD = 50;
 
 export const PAL = {
   L: { main: '#e8a33c', dark: '#7a4a1a', light: '#ffd27a', accent: '#c0392b', glow: 'rgba(255,180,80,', team: '#ffb347' },
-  G: { main: '#1d3a55', dark: '#0e1c2c', light: '#7af5e3', accent: '#3ff0d8', glow: 'rgba(63,240,216,', team: '#3fc8d8' },
+  G: { main: '#3a3533', dark: '#1b1817', light: '#e9eef5', accent: '#f4f7ff', glow: 'rgba(233,238,245,', team: '#c8ccd4' },
   N: { main: '#7a8a7a', dark: '#303a30', light: '#b8c8b0', accent: '#d0d060', glow: 'rgba(200,220,180,', team: '#b0b0a0' },
 };
 

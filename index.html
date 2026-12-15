@@ -8,14 +8,14 @@ canvas#game{position:fixed;inset:0;display:block}#vig{position:fixed;inset:0;poi
 button{font-family:inherit}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 40%,rgba(255,160,60,.18),transparent 50%),radial-gradient(ellipse at 70% 60%,rgba(130,70,255,.2),transparent 50%),#05050c;overflow:auto;padding:20px}
 #menu h1{font-size:64px;letter-spacing:8px;margin:0;color:#ffd27a;text-shadow:0 0 30px rgba(255,170,60,.6),0 0 80px rgba(255,120,40,.3)}
-#menu h1 span{color:#7af5e3;text-shadow:0 0 30px rgba(150,80,255,.7)}
+#menu h1 span{color:#e9eef5;text-shadow:0 0 30px rgba(150,80,255,.7)}
 #menu .tag{color:#9a8f80;margin:6px 0 22px;font-style:italic}
 .row{display:flex;gap:18px;margin:8px 0;flex-wrap:wrap;justify-content:center}
 .fcard{width:300px;padding:16px;border:2px solid #333;border-radius:10px;background:rgba(20,18,26,.85);cursor:pointer;transition:.2s;display:flex;gap:12px;align-items:center}
 .fcard img{width:80px;height:80px}
 .fcard h3{margin:0 0 4px}.fcard p{margin:0;font-size:13px;color:#a89c8a}
 .fcard[data-faction=L] h3{color:#ffb347}.fcard[data-faction=G] h3{color:#5fe8d8}
-.fcard.on[data-faction=L]{border-color:#ffb347;box-shadow:0 0 24px rgba(255,170,60,.45)}.fcard.on[data-faction=G]{border-color:#3fc8d8;box-shadow:0 0 24px rgba(63,240,216,.45)}
+.fcard.on[data-faction=L]{border-color:#ffb347;box-shadow:0 0 24px rgba(255,170,60,.45)}.fcard.on[data-faction=G]{border-color:#c8ccd4;box-shadow:0 0 24px rgba(233,238,245,.45)}
 .chip{padding:8px 16px;border:1px solid #444;border-radius:20px;background:#15131c;color:#ccc;cursor:pointer;font-size:14px}
 .chip.on{background:#3a2c18;border-color:#ffb347;color:#ffd27a}
 .chip small{display:block;font-size:10px;color:#888}
@@ -41,7 +41,7 @@ body[data-faction=G] #bottom,body[data-faction=G] #top{border-color:#163042}
 #selinfo .hint{color:#8a8070;margin-top:40px;text-align:center}
 .single{display:flex;gap:12px}.single img{width:72px;height:72px;background:rgba(255,255,255,.04);border-radius:6px}
 .bigico{width:72px;height:72px;font-size:42px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04);border-radius:6px;flex:none}
-.nm{font-size:18px;color:#ffd27a}body[data-faction=G] .nm{color:#7af5e3}
+.nm{font-size:18px;color:#ffd27a}body[data-faction=G] .nm{color:#e9eef5}
 .rank{color:#ffd700;font-size:14px}.hp{color:#8f8;margin:2px 0}.st{color:#bbb}.st.enemy{color:#f77}.ds{color:#8a8070;font-style:italic;margin-top:4px;max-width:480px}
 .queue{display:flex;gap:4px;margin-top:6px}.qi{width:36px;height:36px;border:1px solid #555;position:relative;background:#111;cursor:pointer;display:flex;align-items:center;justify-content:center}.qi img{width:32px}.qp{position:absolute;left:0;bottom:0;height:3px;background:#fc6}
 .multi{display:flex;flex-wrap:wrap;gap:6px}.mi{width:52px;height:60px;border:1px solid #444;background:#111;position:relative;cursor:pointer;text-align:center}.mi img{width:40px}.mi span{position:absolute;right:2px;top:0;font-size:12px;color:#fff}.mi .hb{position:absolute;left:3px;right:3px;bottom:3px;height:3px;background:#300}.mi .hb div{height:100%;background:#5f5}
@@ -79,7 +79,7 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 #behav label{display:block;margin:7px 0}#behav label span{display:block;color:#ddd}#behav select{width:100%;background:#1a1410;color:#eee;border:1px solid #5a4a30;padding:3px}
 #behav small{display:block;color:#776;font-size:11px;line-height:1.3;margin-top:2px}
 #behav .bh-foot{margin-top:10px}#behav .bh-foot button{background:#2a2016;color:#ddd;border:1px solid #5a4a30;padding:4px 10px;cursor:pointer}
-body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#7af5e3}
+body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#e9eef5}
 #help h2{color:#ffd27a;margin-top:0}#help table{border-collapse:collapse}#help td,#help th{border:1px solid #333;padding:3px 8px;text-align:center}
 #end{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.82);z-index:30}
 #end-title{font-size:80px;letter-spacing:10px;text-shadow:0 0 40px currentColor}
