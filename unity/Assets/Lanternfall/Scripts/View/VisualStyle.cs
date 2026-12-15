@@ -43,10 +43,11 @@ namespace Lanternfall.View
                     }
                 case StyleKind.Dread:
                     {
-                        // grim and muddy: drain the colour, pull hues towards sick olive-brown, darken
+                        // the ground keeps its colour so lit areas glow warm and green like the browser version;
+                        // the darkness overlay and fog do the grim work outside the light
                         Color.RGBToHSV(c, out var h, out var s, out var v);
-                        var drained = Color.HSVToRGB(h, s * 0.35f, v * 0.7f);
-                        return Color.Lerp(drained, new Color(0.22f, 0.21f, 0.15f) * (0.6f + v * 0.8f), 0.35f);
+                        var kept = Color.HSVToRGB(h, Mathf.Clamp01(s * 1.15f), v);
+                        return Color.Lerp(kept, new Color(0.22f, 0.21f, 0.15f) * (0.6f + v * 0.8f), 0.1f);
                     }
                 case StyleKind.Diorama:
                     {
@@ -160,7 +161,7 @@ namespace Lanternfall.View
                     break;
                 case StyleKind.Dread:
                     st.active = true; st.shadows.Override(new Color(0.42f, 0.55f, 0.5f)); st.highlights.Override(new Color(0.95f, 0.78f, 0.5f)); st.balance.Override(-35);
-                    ca.saturation.Override(-40); ca.contrast.Override(24); ca.postExposure.Override(0.5f);
+                    ca.saturation.Override(-6); ca.contrast.Override(22); ca.postExposure.Override(0.6f);
                     bloom.threshold.Override(0.95f); bloom.intensity.Override(0.6f); bloom.scatter.Override(0.5f);
                     vig.intensity.Override(0.55f); vig.smoothness.Override(0.5f);
                     if (!prof.TryGet(out FilmGrain fg)) fg = prof.Add<FilmGrain>(true);
@@ -179,8 +180,10 @@ namespace Lanternfall.View
             }
         }
 
+        /// <summary>How dark visible ground outside the light gets (the browser version is near black there).</summary>
+        public static float VisibleDarkCap => Current == StyleKind.Dread ? 0.8f : 0.55f;
         public static float FogScale => Current == StyleKind.Diorama ? 0.8f : Current == StyleKind.Dread ? 1.04f : 1;
-        public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : Current == StyleKind.Dread ? 0.55f : 1;
+        public static float GroundGlow => Current == StyleKind.Diorama ? 0.4f : Current == StyleKind.Dread ? 1.1f : 1;
         public static Color NightColor => Current == StyleKind.Diorama ? new Color(8 / 255f, 10 / 255f, 30 / 255f) : Current == StyleKind.Dread ? new Color(3 / 255f, 4 / 255f, 5 / 255f) : new Color(6 / 255f, 6 / 255f, 20 / 255f);
         public static float FogStart => Current == StyleKind.Dread ? 36 : 70;
         public static float FogEnd => Current == StyleKind.Dread ? 105 : 170;

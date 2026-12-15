@@ -17,7 +17,7 @@ namespace Lanternfall.View
         readonly List<Light> lights = new();
         public Action onBack;
 
-        static RawImage Raw(Transform parent, string name, Texture tex, Color col, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
+        public static RawImage Raw(Transform parent, string name, Texture tex, Color col, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform)); var rt = (RectTransform)go.transform; rt.SetParent(parent, false);
             rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = pos; rt.sizeDelta = size;
@@ -50,11 +50,12 @@ namespace Lanternfall.View
             lights.Add(new Light { glow = glow, core = core, baseA = 0.45f, seed = at.x * 37 });
         }
 
-        void AddMist(Transform root, int seed, float scale, Color c, Vector2 speed, float top, float bottom)
+        public RawImage AddMist(Transform root, int seed, float scale, Color c, Vector2 speed, float top, float bottom)
         {
             var img = Raw(root, "Mist" + seed, MistTex(seed), c, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             img.uvRect = new Rect(seed * 0.13f, 0, scale, scale * 1.5f); // taller uv = flattened, horizontal wisps
             layers.Add(new Layer { img = img, speed = speed, scale = scale });
+            return img;
         }
 
         void Update()
@@ -75,7 +76,7 @@ namespace Lanternfall.View
         }
 
         // ---- procedural textures
-        static Texture2D Radial(int n, Color inner, Color outer, float cx, float cy, float r, bool soft = false, float start = 0)
+        public static Texture2D Radial(int n, Color inner, Color outer, float cx, float cy, float r, bool soft = false, float start = 0)
         {
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             var px = new Color[n * n];
@@ -91,7 +92,7 @@ namespace Lanternfall.View
         }
 
         /// <summary>Tileable fractal noise turned into soft wisps (white with alpha), so a RawImage tint colours it.</summary>
-        static Texture2D MistTex(int seed)
+        public static Texture2D MistTex(int seed)
         {
             const int N = 256;
             var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };

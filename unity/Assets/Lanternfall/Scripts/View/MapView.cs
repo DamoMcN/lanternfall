@@ -29,9 +29,10 @@ namespace Lanternfall.View
             BuildHeights();
             BuildTerrainMesh();
             BuildWater();
+            BuildBridges();
             trunkMesh = Meshes.Prim(PrimitiveType.Cylinder); canopyMesh = Meshes.Cone;
             trunkMat = Mats.Solid(VisualStyle.Ground(Pal.Hex("#4a3424")), 0, 0.1f);
-            canopyMat = Mats.Solid(VisualStyle.Horror ? Pal.Hex("#2a2a22") : Pal.Hex("#2f5a2c"), 0, 0.15f);
+            canopyMat = Mats.Solid(VisualStyle.Horror ? Pal.Hex("#26452a") : Pal.Hex("#2f5a2c"), 0, 0.15f);
             canopyGloamMat = Mats.Solid(Pal.Hex("#3b2f52"), 0, 0.15f);
             fireMat = Mats.Solid(Pal.Hex("#ff7a1e"), 3.2f, 0.1f);
             charMat = Mats.Solid(Pal.Hex("#1c1612"), 0, 0.05f);
@@ -48,6 +49,7 @@ namespace Lanternfall.View
         {
             T_WATER => -0.55f,
             T_SHALLOW => -0.22f,
+            T_BRIDGE => -0.3f,
             T_SAND => -0.02f,
             T_MARSH => -0.04f,
             T_ROCK => 0.55f + deco / 255f * 0.35f,
@@ -132,10 +134,38 @@ namespace Lanternfall.View
                 case T_SAND: r = 128 + d * 12; gg = 114 + d * 10; b = 80; break;
                 case T_MARSH: r = 40 + d * 10; gg = 62 + d * 10; b = 52; break;
                 case T_WATER: r = 12; gg = 34 + hgt * 60; b = 62 + hgt * 90; break;
-                case T_SHALLOW: r = 30; gg = 80; b = 98; break;
+                case T_SHALLOW: case T_BRIDGE: r = 30; gg = 80; b = 98; break;
                 default: r = 70 + d * 10; gg = 70 + d * 10; b = 78 + d * 10; break;
             }
             return new Color(r / 255f * 1.35f, gg / 255f * 1.35f, b / 255f * 1.35f);
+        }
+
+        /// <summary>Timber decks over T_BRIDGE tiles, with rails along the sides that face open water.</summary>
+        void BuildBridges()
+        {
+            var root = new GameObject("Bridges").transform; root.SetParent(transform, false);
+            var deck = Mats.Solid(VisualStyle.Ground(Pal.Hex("#7a5634")), 0, 0.15f);
+            var dark = Mats.Solid(VisualStyle.Ground(Pal.Hex("#3a2716")), 0, 0.1f);
+            bool Wet(int x, int y) { if (x < 0 || y < 0 || x >= N || y >= N) return true; var t = g.terrain[y * N + x]; return t == T_WATER || t == T_SHALLOW; }
+            const float Y = WaterY + 0.14f;
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    if (g.terrain[y * N + x] != T_BRIDGE) continue;
+                    var c = Iso.W(x + 0.5f, y + 0.5f, Y);
+                    Build.Part(root, PrimitiveType.Cube, c, new Vector3(1.02f, 0.1f, 1.02f), deck);
+                    Build.Part(root, PrimitiveType.Cube, c + new Vector3(0, -0.22f, 0), new Vector3(0.18f, 0.4f, 0.18f), dark); // piling
+                    void Rail(float ox, float oy, bool alongX)
+                    {
+                        var p = Iso.W(x + 0.5f + ox, y + 0.5f + oy, Y + 0.17f);
+                        Build.Part(root, PrimitiveType.Cube, p, alongX ? new Vector3(1f, 0.05f, 0.06f) : new Vector3(0.06f, 0.05f, 1f), dark);
+                        Build.Part(root, PrimitiveType.Cube, p + new Vector3(0, -0.08f, 0), new Vector3(0.07f, 0.2f, 0.07f), dark);
+                    }
+                    if (Wet(x, y - 1)) Rail(0, -0.44f, true);
+                    if (Wet(x, y + 1)) Rail(0, 0.44f, true);
+                    if (Wet(x - 1, y)) Rail(-0.44f, 0, false);
+                    if (Wet(x + 1, y)) Rail(0.44f, 0, false);
+                }
+            StaticBatchingUtility.Combine(root.gameObject);
         }
 
         void BuildWater()
@@ -162,12 +192,12 @@ namespace Lanternfall.View
             for (int i = 0; i < N * N; i++)
             {
                 float e = g.eff[i], dk = g.darkG[i]; bool exp = g.explored[i] != 0, v = g.vis[i] != 0;
-                float a = 0.76f * (1 - e) + 0.06f;
+                float a = VisualStyle.Horror ? 0.9f * Mathf.Pow(1 - e, 0.7f) + 0.02f : 0.76f * (1 - e) + 0.06f;
                 Color dc = VisualStyle.NightColor;
                 if (dk > 0.1f) dc = new Color(28 / 255f, 8 / 255f, 52 / 255f);
                 if (ecl) { dc.r += 30 / 255f; a = Mathf.Min(0.94f, a + 0.06f); }
                 if (!exp) a = 1;
-                else if (v) a = Mathf.Min(a, lp ? 0.55f : 0.36f + (1 - dk) * 0.15f);
+                else if (v) a = Mathf.Min(a, lp ? VisualStyle.VisibleDarkCap : 0.36f + (1 - dk) * 0.15f);
                 else a = 1 - (1 - Mathf.Max(a, 0.55f)) * 0.55f;
                 // let the 3D lights do part of the work: keep the overlay a bit lighter than the 2D version
                 a *= 0.88f * VisualStyle.FogScale;

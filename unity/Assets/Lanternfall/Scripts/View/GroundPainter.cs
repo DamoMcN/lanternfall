@@ -56,7 +56,7 @@ namespace Lanternfall.View
             return t < 0.5f ? Color.LerpUnclamped(p[0], p[1], t * 2) : Color.LerpUnclamped(p[1], p[2], t * 2 - 1);
         }
 
-        static bool IsWet(byte t) => t == T_WATER || t == T_SHALLOW;
+        static bool IsWet(byte t) => t == T_WATER || t == T_SHALLOW || t == T_BRIDGE;
 
         public static Texture2D Paint(Game g)
         {
@@ -123,6 +123,7 @@ namespace Lanternfall.View
                                 break;
                             }
                         case T_SHALLOW:
+                        case T_BRIDGE:
                             c = Ramp(shallow, 0.3f + low * 0.5f + (stroke - 0.5f) * 0.2f);
                             break;
                         default: // deep water: darker in the middle

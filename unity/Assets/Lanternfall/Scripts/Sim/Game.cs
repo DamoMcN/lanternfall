@@ -80,12 +80,13 @@ namespace Lanternfall.Sim
         float Rand() => (float)rnd.NextDouble();
         static float Hypot(float a, float b) => MathF.Sqrt(a * a + b * b);
 
-        public Game(int seed, char faction, string difficulty, Mutators mutators)
+        public string layout = "strait";
+        public Game(int seed, char faction, string difficulty, Mutators mutators, string layoutPick = "random")
         {
             rng = new RNG((uint)seed ^ 0x9e3779b9u);
             rnd = new Random(seed);
             mut = mutators ?? new Mutators(); this.difficulty = difficulty;
-            var m = MapGen.Generate(seed);
+            var m = MapGen.Generate(seed, layoutPick); layout = m.layout;
             terrain = m.terrain; trees = m.trees; treeMax = (float[])m.trees.Clone(); deco = m.deco; heightMap = m.height; starts = m.starts;
             burnt = new byte[N * N];
             for (int i = 0; i < 256; i++) buckets[i] = new List<Ent>();
@@ -164,7 +165,7 @@ namespace Lanternfall.Sim
         public bool InMap(float x, float y) => x >= 0 && y >= 0 && x < N && y < N;
 
         public bool PassGround(int i) { var t = terrain[i]; return t != T_WATER && t != T_ROCK && trees[i] <= 0 && occ[i] == 0; }
-        public bool PassSea(int i) { var t = terrain[i]; return (t == T_WATER || t == T_SHALLOW) && occ[i] == 0; }
+        public bool PassSea(int i) { var t = terrain[i]; return (t == T_WATER || t == T_SHALLOW || t == T_BRIDGE) && occ[i] == 0; }
         public bool PassAir(int i) => true;
         public Func<int, bool> PassFor(Domain d) => d == Domain.Ground ? PassGround : d == Domain.Sea ? PassSea : PassAir;
 
@@ -213,7 +214,7 @@ namespace Lanternfall.Sim
             {
                 if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return "Out of bounds";
                 int i = y * N + x; var t = terrain[i];
-                if (t == T_WATER || t == T_SHALLOW || t == T_ROCK) return "Blocked terrain";
+                if (t == T_WATER || t == T_SHALLOW || t == T_ROCK || t == T_BRIDGE) return "Blocked terrain";
                 if (trees[i] > 0 || occ[i] != 0) return "Blocked";
                 if (explored[i] == 0 && owner == human) return "Unexplored";
             }
@@ -1328,7 +1329,7 @@ namespace Lanternfall.Sim
             {
                 leviathanSpawned = true;
                 int best = -1; float bd = 1e9f;
-                for (int i = 0; i < N * N; i++) if (terrain[i] == T_WATER) { int x = i % N, y = i / N; float d = Hypot(x - 92, y - 35); if (d < bd) { bd = d; best = i; } }
+                for (int i = N; i < N * N - N; i++) if (terrain[i] == T_WATER) { int x = i % N, y = i / N; float d = -Math.Min(Hypot(x - starts[0].x, y - starts[0].y), Hypot(x - starts[1].x, y - starts[1].y)) + (terrain[i - 1] == T_WATER && terrain[i + 1] == T_WATER && terrain[i - N] == T_WATER && terrain[i + N] == T_WATER ? 0 : 50); if (d < bd) { bd = d; best = i; } }
                 if (best >= 0)
                 {
                     var lv = SpawnUnit(2, "leviathan", best % N + 0.5f, best / N + 0.5f);
@@ -1377,7 +1378,7 @@ namespace Lanternfall.Sim
                 for (int k = 0; k < 30; k++)
                 {
                     float x = Rand() * N, y = Rand() * N; int i = TileOf(x, y);
-                    if (terrain[i] == T_WATER && Math.Abs(x + y - (N - 1)) < 20) { e.order = new Order("move") { x = x, y = y }; e.path = null; break; }
+                    if (terrain[i] == T_WATER && (!e.hasHome || Hypot(x - e.homeX, y - e.homeY) < 40)) { e.order = new Order("move") { x = x, y = y }; e.path = null; break; }
                 }
             }
         }

@@ -10,7 +10,7 @@ namespace Lanternfall.View
 {
     /// <summary>All screens, built with uGUI from code: main menu, in-game HUD (resources, minimap, selection panel,
     /// command card, messages, banner, tooltips, help) and the end screen. Port of the UI half of main.ts.</summary>
-    public class Hud : MonoBehaviour
+    public partial class Hud : MonoBehaviour
     {
         GameRunner R; Game g => R.game;
         Font font;
@@ -19,16 +19,12 @@ namespace Lanternfall.View
         GameObject mainScr, skirScr, setScr, campScr; Font menuFont;
 
         // menu
-        readonly List<(Image img, char f)> facBtns = new();
-        readonly List<(Image img, string d)> diffBtns = new();
-        readonly List<(Image img, Func<bool> on)> mutBtns = new();
-        readonly List<(Image img, StyleKind k)> styleBtns = new();
-        readonly List<(Image img, UiThemeKind k)> uiBtns = new();
         InputField seedField;
 
         // hud
         Text resT, resO, supply, tier, clock, eventTxt, modeHint, tipText, bannerTitle, bannerSub, heroTxt, idleTxt, speedTxt, pauseTxt, muteTxt;
-        RectTransform msgBox, card, selPanel, tipBox, miniRect, dragBoxRt;
+        RectTransform msgBox, card, selPanel, tipBox, miniRect, dragBoxRt, resTab;
+        readonly List<Image> plates = new(); Image miniDisc, miniRing;
         CanvasGroup bannerGroup; float bannerT = 99;
         Image heroHp; GameObject heroBtn, idleBtn;
         RawImage miniBase, miniOver; Texture2D overTex; Color32[] overPix;
@@ -111,97 +107,7 @@ namespace Lanternfall.View
             MenuEntry(list, "Quit", 18, 120, () => { R.sound.Play("ui"); Application.Quit(); });
             list.Select(list.items[0]);
 
-            // ---- campaign: not built yet
-            campScr = Rt(m, "Campaign", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
-            var cbox = Panel(campScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 300), PanelCol);
-            Label(cbox, "Campaign", 44, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(700, 60), FontStyle.Bold);
-            Label(cbox, "Coming soon. The world lies under the Choir's mist: you will push into it region by region until it is all lit.", 20, new Color(0.85f, 0.82f, 0.78f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(660, 70));
-            Btn(cbox, "Back", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(200, 50), () => MenuScreen(mainScr), 20);
-
-            // ---- skirmish setup
-            skirScr = Rt(m, "Skirmish", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
-            var box = Panel(skirScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 820), PanelCol);
-            Label(box, "Skirmish", 60, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(900, 80), FontStyle.Bold);
-            Label(box, "Light is territory. Hold back the dark, or become it.", 22, new Color(0.8f, 0.78f, 0.9f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(900, 30));
-
-            // factions
-            var fdesc = new Dictionary<char, (string n, string d)>
-            {
-                ['L'] = ("The Lamplighters", "Builders of light. Lamp posts claim land, fire scorches the dark. Hero: the Sun Warden (Solar Flare)."),
-                ['G'] = ("The Gloam", "Creatures of the dark. They smother light, heal in shadow and strike from the night. Hero: Mother Murk (Swallow).")
-            };
-            int fi = 0;
-            foreach (var f in new[] { 'L', 'G' })
-            {
-                var rt = Panel(box, "Faction" + f, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(fi == 0 ? -230 : 230, -175), new Vector2(430, 170), new Color(0.1f, 0.08f, 0.14f, 1));
-                var img = rt.GetComponent<Image>(); var b = rt.gameObject.AddComponent<Button>(); char fc = f;
-                b.onClick.AddListener(() => { R.menuFaction = fc; R.sound.Play("ui_select"); RefreshMenu(); });
-                Label(rt, fdesc[f].n, 30, Pal.Light(f), TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(400, 40), FontStyle.Bold);
-                Label(rt, fdesc[f].d, 17, new Color(0.85f, 0.82f, 0.78f), TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(390, 90));
-                facBtns.Add((img, f)); fi++;
-            }
-            // difficulty
-            Label(box, "Opponent", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -385), new Vector2(200, 30));
-            string[] diffs = { "easy", "normal", "hard" };
-            for (int i = 0; i < 3; i++)
-            {
-                string d = diffs[i];
-                var b = Btn(box, char.ToUpper(d[0]) + d.Substring(1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-120 + i * 180, -385), new Vector2(160, 46), () => { R.menuDifficulty = d; R.sound.Play("ui"); RefreshMenu(); });
-                diffBtns.Add((b.GetComponent<Image>(), d));
-            }
-            // mutators
-            Label(box, "Mutators", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -450), new Vector2(200, 30));
-            var mu = R.menuMut;
-            var muts = new (string n, Func<bool> get, Action flip)[]
-            {
-                ("Gold Rush", () => mu.goldRush, () => mu.goldRush = !mu.goldRush),
-                ("Meteor Shower", () => mu.meteors, () => mu.meteors = !mu.meteors),
-                ("Endless Night", () => mu.endlessNight, () => mu.endlessNight = !mu.endlessNight),
-                ("Glass Cannons", () => mu.glassCannons, () => mu.glassCannons = !mu.glassCannons),
-                ("Wildfire", () => mu.wildfire, () => mu.wildfire = !mu.wildfire),
-                ("Chaos Weather", () => mu.chaosWeather, () => mu.chaosWeather = !mu.chaosWeather),
-                ("Turbo", () => mu.turbo, () => mu.turbo = !mu.turbo),
-            };
-            for (int i = 0; i < muts.Length; i++)
-            {
-                var mm = muts[i]; int row = i / 4, col = i % 4;
-                var b = Btn(box, mm.n, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-330 + col * 220, -500 - row * 58), new Vector2(205, 46), () => { mm.flip(); R.sound.Play("ui"); RefreshMenu(); }, 17);
-                mutBtns.Add((b.GetComponent<Image>(), mm.get));
-            }
-            // seed + start
-            Label(box, "Map seed", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -640), new Vector2(200, 30));
-            var sf = Panel(box, "Seed", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-120, -640), new Vector2(200, 44), new Color(0.06f, 0.06f, 0.1f, 1));
-            var st = Fill(sf, "", 20, Color.white); st.supportRichText = false;
-            seedField = sf.gameObject.AddComponent<InputField>(); seedField.textComponent = st; seedField.contentType = InputField.ContentType.IntegerNumber; seedField.characterLimit = 6;
-            seedField.text = R.menuSeed.ToString();
-            var start = Btn(box, "BEGIN", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(320, 70), () =>
-            {
-                R.menuSeed = int.TryParse(seedField.text, out var s) && s > 0 ? s : 1;
-                R.sound.Play("ui_select"); R.StartGame();
-            }, 32);
-            start.GetComponent<Image>().color = new Color(0.35f, 0.22f, 0.08f, 1);
-            Btn(box, "Back", new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(40, 50), new Vector2(160, 50), () => MenuScreen(mainScr), 20);
-
-            // ---- settings
-            setScr = Rt(m, "Settings", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject;
-            box = Panel(setScr.transform, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980, 460), PanelCol);
-            Label(box, "Settings", 52, Pal.LLight, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(900, 70), FontStyle.Bold);
-            Btn(box, "Back", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(200, 50), () => MenuScreen(mainScr), 20);
-            Label(box, "Art style", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -160), new Vector2(200, 30));
-            for (int i = 0; i < VisualStyle.Names.Length; i++)
-            {
-                var k = (StyleKind)i;
-                var b = Btn(box, VisualStyle.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-205 + i * 150, -160), new Vector2(140, 44), () => { VisualStyle.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
-                styleBtns.Add((b.GetComponent<Image>(), k));
-            }
-            Label(box, "Interface", 22, new Color(0.9f, 0.85f, 0.7f), TextAnchor.MiddleLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-350, -225), new Vector2(200, 30));
-            for (int i = 0; i < UiTheme.Names.Length; i++)
-            {
-                var k = (UiThemeKind)i;
-                var b = Btn(box, UiTheme.Names[i], new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(-180 + i * 180, -225), new Vector2(170, 44), () => { UiTheme.Current = k; R.sound.Play("ui"); RefreshMenu(); }, 16);
-                uiBtns.Add((b.GetComponent<Image>(), k));
-            }
-            Label(box, "Left-click select · Right-click command · Arrows / screen edge / middle-drag to pan · Wheel to zoom · Esc cancels", 16, new Color(0.65f, 0.65f, 0.75f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 110), new Vector2(940, 30));
+            BuildSkirmish(m); BuildSettings(m); BuildCampaign(m, backdrop);
             MenuScreen(mainScr);
             RefreshMenu();
         }
@@ -231,25 +137,19 @@ namespace Lanternfall.View
             list.items.Add(it);
         }
 
-        void RefreshMenu()
-        {
-            foreach (var (img, f) in facBtns) img.color = R.menuFaction == f ? Color.Lerp(Pal.Dark(f), Pal.Main(f), 0.45f) : new Color(0.1f, 0.08f, 0.14f, 1);
-            foreach (var (img, d) in diffBtns) img.color = R.menuDifficulty == d ? new Color(0.45f, 0.3f, 0.1f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
-            foreach (var (img, k) in uiBtns) img.color = UiTheme.Current == k ? new Color(0.45f, 0.3f, 0.1f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
-            foreach (var (img, k) in styleBtns) img.color = VisualStyle.Current == k ? new Color(0.45f, 0.3f, 0.1f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
-            foreach (var (img, on) in mutBtns) img.color = on() ? new Color(0.2f, 0.38f, 0.3f, 1) : new Color(0.12f, 0.1f, 0.16f, 0.95f);
-        }
+        void RefreshMenu() { foreach (var o in opts) o.Refresh(); RefreshMaps(); RefreshSettings(); }
 
         public bool TypingInField => seedField != null && seedField.isFocused;
 
         public void ShowMenu()
         {
             menu.SetActive(true); hud.SetActive(false); end.SetActive(false); help.SetActive(false); MenuScreen(mainScr);
-            R.menuSeed = UnityEngine.Random.Range(1, 99999); seedField.text = R.menuSeed.ToString(); RefreshMenu();
+            R.menuSeed = UnityEngine.Random.Range(1, 99999); seedField.text = R.menuSeed.ToString(); mapsSeed = -1; RefreshMenu();
         }
         public void ShowGame()
         {
             menu.SetActive(false); hud.SetActive(true); end.SetActive(false);
+            SkinPlates(g.players[g.human].faction);
             foreach (var m in msgs) Destroy(m.go); msgs.Clear(); miniPings.Clear(); bannerT = 99; cardSig = "";
             miniBase.texture = R.map.miniTex;
             RefreshCard(true);
@@ -260,7 +160,8 @@ namespace Lanternfall.View
         {
             var h = Rt(root, "HUD", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); hud = h.gameObject;
             // top bar
-            var top = Panel(h, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 44), PanelCol);
+            // A2 "floating plates": no full-width bar; the clock floats top centre, small buttons sit top right
+            var top = Panel(h, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(0, 44), new Color(0, 0, 0, 0), false);
             var tc = new Color(0.95f, 0.88f, 0.72f);
             resT = Label(top, "", 21, tc, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(110, 0), new Vector2(200, 40), FontStyle.Bold);
             resO = Label(top, "", 21, tc, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(300, 0), new Vector2(200, 40), FontStyle.Bold);
@@ -268,8 +169,19 @@ namespace Lanternfall.View
             tier = Label(top, "", 21, tc, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(720, 0), new Vector2(260, 40));
             clock = Label(top, "", 22, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(60, 0), new Vector2(200, 40), FontStyle.Bold);
             eventTxt = Label(top, "", 19, new Color(0.75f, 0.85f, 1f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(300, 0), new Vector2(300, 40));
-            float bx = -10;
-            Button TopBtn(string l, float w, Action a, out Text t) { var b = Btn(top, l, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(bx, 0), new Vector2(w, 34), a, 17); bx -= w + 8; t = b.GetComponentInChildren<Text>(); return b; }
+            // resources live on a tab above the selection plate
+            resTab = Panel(h, "ResTab", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(300, 216), new Vector2(640, 46), Color.white); plates.Add(resTab.GetComponent<Image>());
+            foreach (var (t0, x0) in new[] { (resT, 22f), (resO, 180f), (supply, 330f), (tier, 470f) })
+            {
+                t0.rectTransform.SetParent(resTab, false); t0.rectTransform.anchorMin = t0.rectTransform.anchorMax = new Vector2(0, 0.5f); t0.rectTransform.pivot = new Vector2(0, 0.5f);
+                t0.rectTransform.anchoredPosition = new Vector2(x0, 0); t0.rectTransform.sizeDelta = new Vector2(170, 40); t0.fontSize = 20;
+            }
+            tier.fontStyle = FontStyle.Normal; tier.color = new Color(0.8f, 0.74f, 0.62f);
+            clock.rectTransform.SetParent(h, false); clock.rectTransform.anchorMin = clock.rectTransform.anchorMax = new Vector2(0.5f, 1); clock.rectTransform.anchoredPosition = new Vector2(0, -30); clock.fontSize = 26;
+            eventTxt.rectTransform.SetParent(h, false); eventTxt.rectTransform.anchorMin = eventTxt.rectTransform.anchorMax = new Vector2(0.5f, 1); eventTxt.rectTransform.anchoredPosition = new Vector2(0, -60);
+            eventTxt.rectTransform.sizeDelta = new Vector2(500, 30); eventTxt.alignment = TextAnchor.MiddleCenter; eventTxt.fontSize = 17;
+            float bx = -18;
+            Button TopBtn(string l, float w, Action a, out Text t) { var b = Btn(top, l, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(bx, 0), new Vector2(w, 40), a, 17); bx -= w + 8; t = b.GetComponentInChildren<Text>(); var bi = b.GetComponent<Image>(); bi.color = Color.white; plates.Add(bi); foreach (var o in b.GetComponents<Outline>()) Destroy(o); return b; }
             TopBtn("Surrender", 110, () => R.Surrender(), out _);
             TopBtn("Help", 70, ToggleHelp, out _);
             TopBtn("Sound on", 100, () => { R.sound.SetMuted(!R.sound.muted); muteTxt.text = R.sound.muted ? "Sound off" : "Sound on"; }, out muteTxt);
@@ -287,8 +199,10 @@ namespace Lanternfall.View
             bannerSub = Label(ban, "", 24, new Color(0.9f, 0.9f, 0.95f), TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -98), new Vector2(1200, 40));
 
             // bottom: minimap
-            var mm = Panel(h, "MinimapFrame", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(8, 8), new Vector2(330, 330), PanelCol);
-            var holder = Rt(mm, "Holder", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(226, 226));
+            // round minimap: the diamond map is clipped by a circular mask inside a ring
+            var mm = Panel(h, "MinimapFrame", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(18, 18), new Vector2(262, 262), Color.white);
+            var mmImg = mm.GetComponent<Image>(); mmImg.sprite = CircleSprite(false); mm.gameObject.AddComponent<Mask>().showMaskGraphic = true; miniDisc = mmImg;
+            var holder = Rt(mm, "Holder", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(206, 206));
             holder.localRotation = Quaternion.Euler(0, 0, -45);
             miniRect = holder;
             miniBase = holder.gameObject.AddComponent<RawImage>(); miniBase.color = Color.white;
@@ -296,18 +210,21 @@ namespace Lanternfall.View
             miniOver = ov.gameObject.AddComponent<RawImage>(); miniOver.raycastTarget = false;
             overTex = new Texture2D(MapGen.N, MapGen.N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             overPix = new Color32[MapGen.N * MapGen.N]; miniOver.texture = overTex;
+            var ring = Panel(h, "MinimapRing", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(12, 12), new Vector2(274, 274), Color.white, false);
+            miniRing = ring.GetComponent<Image>(); miniRing.sprite = CircleSprite(true);
 
-            heroBtn = Btn(h, "", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(346, 268), new Vector2(150, 60), () => R.input.SelectHero(), 16).gameObject;
+            heroBtn = Btn(h, "", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(18, 296), new Vector2(196, 46), () => R.input.SelectHero(), 16).gameObject;
             heroTxt = heroBtn.GetComponentInChildren<Text>();
             var hb = Panel(heroBtn.transform, "HP", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 6), new Color(0.35f, 0.95f, 0.35f), false);
             heroHp = hb.GetComponent<Image>();
-            idleBtn = Btn(h, "", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(346, 200), new Vector2(150, 50), () => R.input.SelectIdle(), 17).gameObject;
+            idleBtn = Btn(h, "", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(222, 296), new Vector2(110, 46), () => R.input.SelectIdle(), 17).gameObject;
             idleTxt = idleBtn.GetComponentInChildren<Text>();
 
             // selection panel
-            selPanel = Panel(h, "Selection", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-40, 8), new Vector2(760, 200), PanelCol);
+            selPanel = Panel(h, "Selection", Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(300, 18), new Vector2(1060, 192), Color.white); plates.Add(selPanel.GetComponent<Image>());
             // command card
-            card = Panel(h, "Card", new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-8, 8), new Vector2(420, 260), PanelCol);
+            card = Panel(h, "Card", new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-18, 18), new Vector2(420, 260), Color.white); plates.Add(card.GetComponent<Image>());
+            foreach (var hb0 in new[] { heroBtn, idleBtn }) { var bi = hb0.GetComponent<Image>(); bi.color = Color.white; plates.Add(bi); foreach (var o in hb0.GetComponents<Outline>()) Destroy(o); }
             // mode hint + tooltip
             modeHint = Label(h, "", 22, new Color(1f, 0.9f, 0.6f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 236), new Vector2(1000, 34), FontStyle.Bold);
             tipBox = Panel(h, "Tooltip", new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-8, 276), new Vector2(420, 130), new Color(0.03f, 0.03f, 0.06f, 0.95f), false);

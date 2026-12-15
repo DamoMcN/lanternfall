@@ -26,7 +26,7 @@ namespace Lanternfall
         int tipIdx;
 
         // menu choices
-        public char menuFaction = 'L'; public string menuDifficulty = "normal"; public Mutators menuMut = new(); public int menuSeed;
+        public char menuFaction = 'L'; public string menuLayout = "random"; public string menuDifficulty = "normal"; public Mutators menuMut = new(); public int menuSeed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -105,7 +105,7 @@ namespace Lanternfall
         {
             if (world != null) Destroy(world);
             world = new GameObject("World");
-            game = new Game(menuSeed, menuFaction, menuDifficulty, menuMut);
+            game = new Game(menuSeed, menuFaction, menuDifficulty, menuMut, menuLayout);
             ai = new AI(game, 1);
             map = world.AddComponent<MapView>(); map.Init(game);
             ents = world.AddComponent<EntityView>(); ents.Init(game, map, cam);
