@@ -394,7 +394,13 @@ namespace Lanternfall.View
                 var b = btns[i]; int r = i / cols, c = i % cols;
                 var rt = Panel(card, "Cb " + b.key, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(8 + c * (sz + gap), -8 - r * (sz + gap)), new Vector2(sz, sz),
                     b.dis ? new Color(0.09f, 0.08f, 0.1f, 0.95f) : new Color(0.18f, 0.14f, 0.1f, 0.98f));
-                rt.gameObject.AddComponent<Outline>().effectColor = b.dis ? new Color(0.4f, 0.4f, 0.4f, 0.4f) : Edge;
+                {
+                    // plate-style key: rounded, rimmed and tinted for the player's side; the skin leaves it alone
+                    var ci = rt.GetComponent<Image>(); ci.sprite = PlateSprite(); ci.type = Image.Type.Sliced; ci.pixelsPerUnitMultiplier = 1.6f;
+                    bool watch = g.players[g.human].faction != 'G';
+                    ci.color = b.dis ? new Color(0.24f, 0.23f, 0.23f, 0.85f) : watch ? new Color(0.5f, 0.34f, 0.2f, 0.95f) : new Color(0.42f, 0.44f, 0.48f, 0.95f);
+                    rt.gameObject.name = "noskin Cb " + b.key;
+                }
                 var btn = rt.gameObject.AddComponent<Button>(); var bb = b;
                 btn.onClick.AddListener(() => { R.input.Press(bb); RefreshCard(true); });
                 string lbl = b.icon != null && b.icon.Length <= 2 ? b.icon + "\n" + b.label : b.label;

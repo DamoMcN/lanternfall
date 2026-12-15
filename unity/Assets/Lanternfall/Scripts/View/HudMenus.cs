@@ -342,11 +342,11 @@ namespace Lanternfall.View
             if (ring) ringSprite = sp; else discSprite = sp; return sp;
         }
 
-        /// <summary>Lamplighters get warm brass-edged plates, the dark side cold violet ones.</summary>
+        /// <summary>Lamplighters get warm brass-edged plates, the Taken cold iron-grey ones.</summary>
         void SkinPlates(char f)
         {
             bool L = f != 'G';
-            var tint = L ? new Color(0.6f, 0.4f, 0.24f, 0.93f) : new Color(0.46f, 0.35f, 0.66f, 0.93f);
+            var tint = L ? new Color(0.6f, 0.4f, 0.24f, 0.93f) : new Color(0.5f, 0.52f, 0.56f, 0.93f);
             foreach (var img in plates)
             {
                 if (img == null) continue;
@@ -355,8 +355,8 @@ namespace Lanternfall.View
                 var b = img.GetComponent<Button>();
                 if (b != null) { var cb = b.colors; cb.highlightedColor = new Color(1.4f, 1.3f, 1.2f); b.colors = cb; }
             }
-            miniDisc.color = L ? new Color(0.05f, 0.06f, 0.05f) : new Color(0.05f, 0.04f, 0.07f); if (!miniDisc.name.StartsWith("noskin")) miniDisc.name = "noskin " + miniDisc.name;
-            miniRing.color = L ? new Color(0.78f, 0.52f, 0.3f) : new Color(0.6f, 0.45f, 0.82f); if (!miniRing.name.StartsWith("noskin")) miniRing.name = "noskin " + miniRing.name;
+            miniDisc.color = L ? new Color(0.05f, 0.06f, 0.05f) : new Color(0.045f, 0.045f, 0.05f); if (!miniDisc.name.StartsWith("noskin")) miniDisc.name = "noskin " + miniDisc.name;
+            miniRing.color = L ? new Color(0.78f, 0.52f, 0.3f) : new Color(0.8f, 0.83f, 0.88f); if (!miniRing.name.StartsWith("noskin")) miniRing.name = "noskin " + miniRing.name;
         }
     }
 

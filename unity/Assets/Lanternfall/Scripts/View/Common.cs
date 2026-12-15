@@ -17,13 +17,16 @@ namespace Lanternfall.View
     public static class Pal
     {
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
-        public static readonly Color LMain = Hex("#e8a33c"), LDark = Hex("#7a4a1a"), LLight = Hex("#ffd27a"), LAccent = Hex("#c0392b");
-        public static readonly Color GMain = Hex("#7d4bd1"), GDark = Hex("#2a1640"), GLight = Hex("#c49bff"), GAccent = Hex("#3be8b0");
+        // The Last Watch: oilskins, brass and amber cage lanterns (concept-art/last-watch-roster.html)
+        public static readonly Color LMain = Hex("#6b5a3e"), LDark = Hex("#3a2e22"), LLight = Hex("#ffb347"), LAccent = Hex("#8c2f1e");
+        // The Taken: near-black bodies, bone-pale faces and cold white pinprick eyes (concept-art/gloam-rosters.html, direction B)
+        public static readonly Color GMain = Hex("#3a3533"), GDark = Hex("#1b1817"), GLight = Hex("#cfc6b8"), GAccent = Hex("#f4f7ff");
+        public static readonly Color Bone = Hex("#cfc6b8"), Oilskin = Hex("#4a3d2b");
         public static readonly Color NMain = Hex("#7a8a7a"), NDark = Hex("#303a30"), NLight = Hex("#b8c8b0");
         public static Color Main(char f) => f == 'L' ? LMain : f == 'G' ? GMain : NMain;
         public static Color Dark(char f) => f == 'L' ? LDark : f == 'G' ? GDark : NDark;
         public static Color Light(char f) => f == 'L' ? LLight : f == 'G' ? GLight : NLight;
-        public static Color Team(char f) => f == 'L' ? Hex("#ffb347") : f == 'G' ? Hex("#a070ff") : Hex("#b0b0a0");
+        public static Color Team(char f) => f == 'L' ? Hex("#ffb347") : f == 'G' ? Hex("#e9eef5") : Hex("#b0b0a0");
     }
 
     /// <summary>Shared URP materials, built at runtime from the active pipeline's default material.</summary>

@@ -207,6 +207,60 @@ namespace Lanternfall.View
             v.baseIntensity = intensity;
         }
 
+        // ---- faction pieces for the Last Watch and the Taken
+        /// <summary>A wide-brimmed watchman's hat.</summary>
+        void WideHat(float x, float y, float z, float s, Material m)
+        {
+            var felt = Mats.Solid(Pal.Hex("#5c4b35"), 0, 0.3f);
+            P(PrimitiveType.Cylinder, x, y, z, 0.38f * s, 0.012f, 0.38f * s, felt);
+            P(PrimitiveType.Cylinder, x, y + 0.06f * s, z, 0.2f * s, 0.06f * s, 0.2f * s, felt);
+            P(PrimitiveType.Cylinder, x, y + 0.02f * s, z, 0.205f * s, 0.012f, 0.205f * s, Mats.Solid(Pal.LAccent, 0, 0.3f)); // hat band
+        }
+
+        /// <summary>An iron cage lantern. Lit for the Watch (amber light), dead for the Taken (black core leaking darkness).</summary>
+        void CageLantern(Vis v, float x, float y, float z, float s, bool lit)
+        {
+            var iron = Mats.Solid(Pal.Hex("#2a2622"), 0, 0.4f, 0.8f);
+            float r = 0.06f * s, h = 0.16f * s;
+            P(PrimitiveType.Cylinder, x, y + h * 0.55f, z, r * 2.3f, 0.012f, r * 2.3f, iron);
+            P(PrimitiveType.Cylinder, x, y - h * 0.55f, z, r * 2.3f, 0.012f, r * 2.3f, iron);
+            for (int k = 0; k < 4; k++) { float a = k * Mathf.PI / 2 + 0.785f; P(PrimitiveType.Cube, x + Mathf.Cos(a) * r, y, z + Mathf.Sin(a) * r, 0.012f, h * 1.1f, 0.012f, iron); }
+            P(PrimitiveType.Cylinder, x, y + h * 0.8f, z, 0.008f, 0.04f * s, 0.008f, iron); // hook
+            if (lit) Lamp(v, y, Pal.LLight, 1.8f * s + 0.6f, 0.3f + 0.2f * s, 0.09f * s, x, z);
+            else
+            {
+                P(PrimitiveType.Sphere, x, y, z, r * 1.5f, r * 1.5f, r * 1.5f, Mats.Solid(Pal.Hex("#050404"), 0, 0.9f));
+                var drip = Mats.Solid(Pal.Hex("#070606"), 0, 0.95f);
+                for (int k = 0; k < 3; k++) P(PrimitiveType.Sphere, x + (k - 1) * 0.015f, y - h * (0.7f + k * 0.35f), z, r * (1.1f - k * 0.25f), r * (1.5f - k * 0.3f), r * (1.1f - k * 0.25f), drip);
+            }
+        }
+
+        /// <summary>A Taken face: bone-pale and too long, two cold white pinprick eyes and a black grin.</summary>
+        void TakenHead(float x, float y, float z, float s, float tilt, float jaw = 1)
+        {
+            var bone = Mats.Solid(Pal.Bone, 0, 0.35f);
+            P(PrimitiveType.Sphere, x, y, z, 0.15f * s, 0.22f * s, 0.15f * s, bone, tilt, 0, 0);
+            float fz = z + 0.13f * s * Mathf.Cos(tilt * Mathf.Deg2Rad), fy = y + 0.13f * s * Mathf.Sin(tilt * Mathf.Deg2Rad);
+            var eye = Mats.Solid(Pal.GAccent, 5);
+            P(PrimitiveType.Sphere, x - 0.045f * s, fy + 0.04f * s, fz, 0.028f * s, 0.028f * s, 0.028f * s, eye);
+            P(PrimitiveType.Sphere, x + 0.045f * s, fy + 0.04f * s, fz, 0.028f * s, 0.028f * s, 0.028f * s, eye);
+            P(PrimitiveType.Sphere, x, fy - 0.06f * s, fz - 0.005f, 0.11f * s, 0.035f * s * jaw, 0.04f * s, Mats.Solid(Color.black, 0, 0.1f)); // grin
+        }
+
+        /// <summary>A Taken body: long thin legs and a narrow dark torso, carrying a dead lantern at the hip.</summary>
+        void TakenBody(float s, Material limb, Material body)
+        {
+            P(PrimitiveType.Cylinder, -0.06f, 0.24f * s, 0, 0.045f, 0.24f * s, 0.045f, limb);
+            P(PrimitiveType.Cylinder, 0.06f, 0.24f * s, 0, 0.045f, 0.24f * s, 0.045f, limb);
+            P(PrimitiveType.Capsule, 0, 0.72f * s, 0, 0.2f, 0.26f * s, 0.15f, body);
+        }
+
+        void Fingers(float x, float y, float z)
+        {
+            var bone = Mats.Solid(Pal.Bone, 0, 0.35f);
+            for (int k = 0; k < 3; k++) M(Meshes.Cone, x + (k - 1) * 0.02f, y, z, 0.012f, 0.12f, 0.012f, bone, 180, 0, (k - 1) * 12);
+        }
+
         void BuildUnit(Ent e, Vis v, char f)
         {
             current = v.body;
@@ -223,24 +277,65 @@ namespace Lanternfall.View
             switch (u.shape)
             {
                 case "worker":
-                    P(PrimitiveType.Capsule, 0, 0.28f, 0, 0.26f, 0.28f, 0.26f, main);
-                    P(PrimitiveType.Sphere, 0, 0.62f, 0, 0.2f, 0.2f, 0.2f, skin);
-                    P(PrimitiveType.Cube, 0, 0.28f, -0.15f, 0.2f, 0.22f, 0.1f, dark); // pack
-                    P(PrimitiveType.Cylinder, 0.14f, 0.35f, 0.06f, 0.03f, 0.2f, 0.03f, Mats.Solid(Pal.Hex("#6a4a2a")), 30, 0, 0);
-                    if (f == 'L') Lamp(v, 0.55f, Pal.LLight, 1.4f, 0.22f, 0.06f, 0.14f, 0.18f);
+                    if (f == 'G')
+                    {
+                        // a Taken crawler: low pale body on long spider-thin limbs, face turned up
+                        P(PrimitiveType.Sphere, 0, 0.32f, -0.05f, 0.34f, 0.16f, 0.42f, dark);
+                        for (int k = 0; k < 4; k++) P(PrimitiveType.Cylinder, k < 2 ? -0.2f : 0.2f, 0.18f, k % 2 == 0 ? -0.18f : 0.16f, 0.035f, 0.2f, 0.035f, main, k % 2 == 0 ? -25 : 25, 0, k < 2 ? 35 : -35);
+                        TakenHead(0, 0.42f, 0.2f, 0.8f, 70);
+                    }
+                    else
+                    {
+                        // a Watch hand: oilskin coat, wide hat, pack, and a small cage lantern
+                        P(PrimitiveType.Capsule, 0, 0.27f, 0, 0.24f, 0.27f, 0.22f, main);
+                        P(PrimitiveType.Sphere, 0, 0.6f, 0, 0.17f, 0.18f, 0.17f, skin);
+                        WideHat(0, 0.68f, 0, 0.8f, dark);
+                        P(PrimitiveType.Cube, 0, 0.3f, -0.14f, 0.2f, 0.22f, 0.1f, dark); // pack
+                        CageLantern(v, 0.17f, 0.3f, 0.12f, 0.6f, true);
+                    }
                     break;
                 case "infantry":
-                    P(PrimitiveType.Capsule, 0, 0.34f, 0, 0.3f, 0.34f, 0.3f, main);
-                    P(PrimitiveType.Sphere, 0, 0.74f, 0, 0.22f, 0.22f, 0.22f, f == 'G' ? dark : metal);
-                    P(PrimitiveType.Cube, -0.18f, 0.36f, 0.1f, 0.06f, 0.34f, 0.26f, dark);
-                    P(PrimitiveType.Cube, 0.2f, 0.42f, 0.18f, 0.04f, 0.04f, 0.42f, f == 'G' ? Mats.Solid(Pal.GAccent, 1.5f) : metal);
-                    if (f == 'G') { P(PrimitiveType.Sphere, 0.06f, 0.77f, 0.1f, 0.05f, 0.05f, 0.05f, glow); P(PrimitiveType.Sphere, -0.06f, 0.77f, 0.1f, 0.05f, 0.05f, 0.05f, glow); }
+                    if (f == 'G')
+                    {
+                        // a Shade: tall and thin, arms hanging past its knees, fingers too long
+                        TakenBody(1f, main, dark);
+                        P(PrimitiveType.Cylinder, 0.13f, 0.62f, 0.06f, 0.035f, 0.36f, 0.035f, main, 12, 0, -8);
+                        P(PrimitiveType.Cylinder, -0.13f, 0.62f, 0.06f, 0.035f, 0.36f, 0.035f, main, 12, 0, 8);
+                        Fingers(0.17f, 0.27f, 0.14f); Fingers(-0.17f, 0.27f, 0.14f);
+                        TakenHead(0, 1.12f, 0.02f, 1f, 0);
+                    }
+                    else
+                    {
+                        // a Watchman: long oilskin, wide hat, halberd and cage lantern
+                        P(PrimitiveType.Capsule, 0, 0.36f, 0, 0.27f, 0.36f, 0.25f, main);
+                        P(PrimitiveType.Cylinder, 0, 0.16f, 0, 0.3f, 0.12f, 0.28f, main); // coat skirt
+                        P(PrimitiveType.Sphere, 0, 0.76f, 0, 0.18f, 0.19f, 0.18f, skin);
+                        WideHat(0, 0.85f, 0, 1f, dark);
+                        P(PrimitiveType.Cylinder, 0.2f, 0.55f, 0.12f, 0.025f, 0.5f, 0.025f, Mats.Solid(Pal.Hex("#4a3a28"))); // halberd shaft
+                        P(PrimitiveType.Cube, 0.2f, 1.06f, 0.14f, 0.03f, 0.14f, 0.1f, metal);
+                        CageLantern(v, -0.2f, 0.42f, 0.12f, 0.75f, true);
+                    }
                     break;
                 case "archer":
-                    P(PrimitiveType.Capsule, 0, 0.32f, 0, 0.26f, 0.32f, 0.26f, main);
-                    P(PrimitiveType.Sphere, 0, 0.7f, 0, 0.2f, 0.2f, 0.2f, skin);
-                    P(PrimitiveType.Cylinder, 0.18f, 0.45f, 0.08f, 0.03f, 0.32f, 0.03f, f == 'L' ? Mats.Solid(Pal.Hex("#a0e0ff"), 1.2f, 0.9f) : Mats.Solid(Pal.GAccent, 1.2f));
-                    P(PrimitiveType.Cylinder, -0.12f, 0.45f, -0.12f, 0.06f, 0.16f, 0.06f, dark, 20, 0, 0);
+                    if (f == 'G')
+                    {
+                        // a Spitter: thin body under a long pale head with a split jaw
+                        TakenBody(0.9f, main, dark);
+                        P(PrimitiveType.Cylinder, 0.12f, 0.6f, 0.05f, 0.03f, 0.3f, 0.03f, main, 20, 0, -10);
+                        P(PrimitiveType.Cylinder, -0.12f, 0.6f, 0.05f, 0.03f, 0.3f, 0.03f, main, 20, 0, 10);
+                        TakenHead(0, 1.08f, 0.04f, 1.15f, 0, 1.5f);
+                    }
+                    else
+                    {
+                        // a Glassbow: oilskin, wide hat and a crossbow with a glass lens
+                        P(PrimitiveType.Capsule, 0, 0.34f, 0, 0.24f, 0.34f, 0.22f, main);
+                        P(PrimitiveType.Sphere, 0, 0.72f, 0, 0.17f, 0.18f, 0.17f, skin);
+                        WideHat(0, 0.8f, 0, 0.95f, dark);
+                        P(PrimitiveType.Cube, 0.08f, 0.5f, 0.22f, 0.36f, 0.04f, 0.05f, Mats.Solid(Pal.Hex("#4a3a28")));
+                        P(PrimitiveType.Cube, 0.08f, 0.5f, 0.18f, 0.05f, 0.05f, 0.3f, Mats.Solid(Pal.Hex("#4a3a28")));
+                        P(PrimitiveType.Sphere, 0.08f, 0.52f, 0.34f, 0.07f, 0.07f, 0.04f, Mats.Solid(Pal.Hex("#c8e8ff"), 1.2f, 0.95f));
+                        CageLantern(v, -0.18f, 0.4f, 0.05f, 0.6f, true);
+                    }
                     break;
                 case "knight":
                     P(PrimitiveType.Cube, 0, 0.38f, 0, 0.36f, 0.34f, 0.8f, f == 'G' ? dark : Mats.Solid(Pal.Hex("#5a4030")));
@@ -371,7 +466,7 @@ namespace Lanternfall.View
             }
             // small team-coloured base disc so you can tell sides apart at a glance
             if (u.domain == Domain.Ground && f != 'N')
-                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.28f, u.size * 0.9f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.2f)), default, false);
+                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.28f, u.size * 0.9f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, f == 'G' ? 0.07f : 0.2f)), default, false);
             v.body.localScale = Vector3.one * (u.shape == "colossus" || u.shape == "airship" || u.shape == "bigship" || u.shape == "leviathan" ? s * 0.55f : s);
             if (u.shape == "worker" || u.shape == "infantry" || u.shape == "archer" || u.shape == "hero") v.body.localScale = Vector3.one * 0.95f;
             if (rivet != null)
