@@ -258,6 +258,8 @@ namespace Lanternfall
                 case "heroready": if (d.owner == me) hud.Announce(Data.UNITS[d.key].name + " has arrived!", "good"); else hud.Announce("The enemy hero takes the field.", "warn"); break;
                 case "ability": if (d.owner != me) hud.Announce(d.kind == "flare" ? "Solar Flare!" : "Mother Murk swallows the light!", "warn"); break;
                 case "meteors": hud.Announce("Meteors streak across the sky!", "event"); break;
+                case "snatchwarn": if (d.owner == me) { fxv.Ping(new Vector2(d.x, d.y), new Color(1f, 0.13f, 0.13f)); } break;
+                case "snatched": if (d.owner == me) { hud.Announce(Data.UNITS[d.key].name + (d.worker ? " was taken by the dark." : " was dragged into the dark and clawed free."), "warn"); lastAlert = new Vector2(d.x, d.y); } break;
                 case "wave": if (game.difficulty != "hard") { hud.Announce("An enemy war party is on the move!", "warn"); sound.Play("horn"); } break;
                 case "gameover":
                     {

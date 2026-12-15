@@ -15,6 +15,10 @@ namespace Lanternfall.View
         readonly List<object> drop = new();
         readonly Dictionary<string, Stack<Item>> pool = new();
         public readonly List<(Vector2 p, float t, Color c)> pings = new();
+        // red eyes in the shadows: the neutral things that wait just past the edge of the light (src/render.ts drawEyes)
+        class AmbEye { public float x, y, t, life, ph; }
+        readonly List<AmbEye> ambEyes = new(); float eyeSpawnT; int eyeSeq;
+        static readonly Color EyeRed = new(1f, 0.23f, 0.16f);
         GameObject rainRoot; ParticleSystem rain;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -52,6 +56,7 @@ namespace Lanternfall.View
                 case "sphere": mesh = Meshes.Prim(PrimitiveType.Sphere); mat = Mats.NewGlow(Color.white, true); break;
                 case "pillar": mesh = Meshes.Prim(PrimitiveType.Cylinder); mat = Mats.NewGlow(Color.white, true); break;
                 case "cube": mesh = Meshes.Prim(PrimitiveType.Cube); mat = Mats.NewGlow(Color.white, true); break;
+                case "darkcube": mesh = Meshes.Prim(PrimitiveType.Cube); mat = Mats.NewGlow(Color.white, false); break;
                 default: mesh = Meshes.Prim(PrimitiveType.Sphere); mat = Mats.NewGlow(Color.white, true); break;
             }
             it.go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -269,6 +274,8 @@ namespace Lanternfall.View
                 float r = 0.9f * (1 - pg.t / 0.8f) + 0.2f; it.go.transform.localScale = new Vector3(r, 1, r);
                 Tint(it, pg.c * new Color(1.5f, 1.5f, 1.5f, 1 - pg.t / 0.8f));
             }
+            // ---------------- eyes in the shadows and snatchers
+            UpdateEyes(dt, time);
             // ---------------- squads: a faint ring shows the light each selected squad keeps inside
             var shownSq = new HashSet<int>();
             foreach (var id in GameRunner.I.ents.selection)
@@ -284,6 +291,73 @@ namespace Lanternfall.View
         }
 
         public void Ping(Vector2 p, Color c) { pings.Add((p, 0, c)); }
+
+        /// <summary>A pair of red eyes floating a little above the ground, with a faint halo.</summary>
+        void EyePair(object key, float x, float y, float a, float s, float facing)
+        {
+            // eyes sit side by side as seen from the camera, whatever way the map is turned
+            float gy = GY(x, y) + 0.75f * s; var cam = Camera.main; var cr = cam != null ? cam.transform.right : Vector3.right; cr.y = 0;
+            var right = cr.normalized * 0.11f * s;
+            var c = Iso.W(x, y, gy);
+            for (int k = 0; k < 2; k++)
+            {
+                var eye = Get((key, "eye", k), "sphere"); eye.go.transform.position = c + right * (k == 0 ? -1 : 1);
+                eye.go.transform.localScale = new Vector3(0.06f, 0.035f, 0.06f) * s; Tint(eye, new Color(1f, 0.32f, 0.22f, a) * new Color(4f, 4f, 4f, 1));
+                var halo = Get((key, "halo", k), "sphere"); halo.go.transform.position = eye.go.transform.position;
+                halo.go.transform.localScale = Vector3.one * 0.18f * s; Tint(halo, new Color(1f, 0.1f, 0.06f, 0.12f * a));
+            }
+        }
+
+        void UpdateEyes(float dt, float time)
+        {
+            bool Wild(int i) => g.eff[i] < 0.12f && g.darkG[i] < 0.12f;
+            bool Claimed(int i) => g.eff[i] >= 0.42f || g.darkG[i] >= 0.42f;
+            int N = MapGen.N; var f = GameRunner.I.rig.focus;
+            eyeSpawnT -= dt;
+            if (eyeSpawnT <= 0 && ambEyes.Count < 9)
+            {
+                eyeSpawnT = 0.4f;
+                for (int k = 0; k < 6; k++)
+                {
+                    float x = f.x + Random.Range(-22f, 22f), y = f.y + Random.Range(-22f, 22f);
+                    if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) continue; int i = g.TileOf(x, y);
+                    if (!Wild(i) || g.terrain[i] == MapGen.T_WATER || g.explored[i] == 0) continue;
+                    bool near = false;
+                    for (int a = 0; a < 8 && !near; a++) { float ang = a * Mathf.PI / 4; int j = g.TileOf(Mathf.Clamp(x + Mathf.Cos(ang) * 3, 0, N - 1), Mathf.Clamp(y + Mathf.Sin(ang) * 3, 0, N - 1)); if (Claimed(j)) near = true; }
+                    if (!near) continue;
+                    ambEyes.Add(new AmbEye { x = x, y = y, life = 4 + Random.value * 6, ph = Random.value * 10 + (eyeSeq++) * 100 }); break;
+                }
+            }
+            for (int n = ambEyes.Count - 1; n >= 0; n--)
+            {
+                var e = ambEyes[n]; e.t += dt;
+                if (e.t >= e.life || g.eff[g.TileOf(e.x, e.y)] >= 0.2f) { ambEyes.RemoveAt(n); continue; }
+                float fade = Mathf.Min(1, Mathf.Min(e.t / 1.2f, (e.life - e.t) / 1.2f)), blink = Mathf.Sin(time * 0.9f + e.ph) > 0.97f ? 0.1f : 1;
+                EyePair(("amb", e.ph), e.x, e.y, fade * blink * 0.85f, 0.9f, -0.785f);
+            }
+            // snatchers that have picked a victim: eyes first, then dark arms dragging it away
+            foreach (var s in g.snatches)
+            {
+                if (s.phase == "gone") continue; var v = g.Get(s.id); if (v == null) continue;
+                if (s.phase == "watch") { EyePair(("sn", s.id), s.ex, s.ey, Mathf.Min(1, s.t / 0.7f), 1.3f, Mathf.Atan2(v.y - s.ey, v.x - s.ex) + Mathf.PI / 2); continue; }
+                EyePair(("sn", s.id), s.ex, s.ey, 1, 1.5f, Mathf.Atan2(v.y - s.ey, v.x - s.ex) + Mathf.PI / 2);
+                var a0 = Iso.W(s.ex, s.ey, GY(s.ex, s.ey) + 0.9f); var a1 = Iso.W(v.x, v.y, GY(v.x, v.y) + 0.4f);
+                for (int k = 0; k < 3; k++)
+                {
+                    // each arm is a few dark segments bowing upward between the eyes and the victim
+                    var side = Vector3.Cross(a1 - a0, Vector3.up).normalized * (k - 1) * 0.18f;
+                    Vector3 prev = a0 + side * 0.5f;
+                    for (int q = 1; q <= 5; q++)
+                    {
+                        float u = q / 5f; var pt = Vector3.Lerp(a0, a1, u) + side * (1 - Mathf.Abs(u - 0.5f)) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.5f;
+                        var seg = Get(("arm", s.id, k, q), "darkcube"); var mid = (prev + pt) / 2; var d = pt - prev;
+                        seg.go.transform.position = mid; seg.go.transform.rotation = Quaternion.LookRotation(d.normalized + new Vector3(0, 1e-4f, 0));
+                        seg.go.transform.localScale = new Vector3(0.09f - k * 0.02f, 0.09f - k * 0.02f, d.magnitude + 0.04f);
+                        Tint(seg, new Color(0.016f, 0.008f, 0.008f, 0.95f)); prev = pt;
+                    }
+                }
+            }
+        }
 
         void UpdateRain()
         {

@@ -26,7 +26,7 @@ namespace Lanternfall.Sim
         public float carry; public char carryType; public float gatherT; public LastGather lastGather;
         public float fbCd, xp; public int rank; public float facing; public bool moving; public float stuckT; public bool hasLastPos; public float lastPosX, lastPosY; public float atkAnim, hitFlash;
         public bool hasHome; public float homeX, homeY; public bool leash; public float blind, z, acquireT, slowT; public bool summoned;
-        public int bearer; public float squadSpd; // squad: id of the light (or dark) bearer this unit marches with
+        public int bearer; public float squadSpd; public float snatchT; // snatchT: being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
         public bool squad; public float squadUntil;
         // building
         public BldgDef b; public int tx, ty, size; public bool built; public float progress; public List<ProdItem> prod; public bool hasRally; public float rallyX, rallyY;
@@ -76,6 +76,10 @@ namespace Lanternfall.Sim
         bool warned, levWarn;
         public Mutators mut; public string difficulty;
         public Action<string, Ev> OnEvent = (_, _) => { };
+        // snatchers: neutral red-eyed things that lurk at the edge of the light and drag careless units into the dark (src/game.ts updateSnatch)
+        public class Snatch { public int id; public float ex, ey, t, sx, sy, tx, ty; public string phase = "watch"; }
+        public readonly List<Snatch> snatches = new();
+        readonly float[] snatchCd = { 150, 150 };
         public float shake; int pathBudget; public int visVersion, lightVersion;
 
         float Rand() => (float)rnd.NextDouble();
@@ -297,6 +301,79 @@ namespace Lanternfall.Sim
             return MathF.Min(e.u.speed, e.squadSpd > 0 ? e.squadSpd : e.u.speed);
         }
 
+        /// <summary>How exposed a unit is to the things waiting at the edge of the light (0 = safe). The twilight band is worst.</summary>
+        public float SnatchExposure(Ent e)
+        {
+            var u = e.u; if (e.owner > 1 || e.owner < 0 || u.domain != Domain.Ground || u.supply >= 3 || e.snatchT > 0) return 0;
+            int i = TileOf(e.x, e.y);
+            if (players[e.owner].faction == 'L') { float l = eff[i]; return l >= 0.42f ? 0 : l >= 0.12f ? 1 : 0.6f; }
+            if (eff[i] >= 0.45f) return 0; // the snatchers fear light too
+            float d = darkG[i]; return d >= 0.42f ? 0 : d >= 0.12f ? 1 : 0.6f;
+        }
+
+        void UpdateSnatch(float dt)
+        {
+            for (int p = 0; p < 2; p++) if (snatchCd[p] > 0) snatchCd[p] -= dt;
+            // roll once a second per player: pick an exposed unit
+            if (MathF.Floor(time) != MathF.Floor(time - dt))
+                for (int p = 0; p < 2; p++)
+                {
+                    if (snatchCd[p] > 0) continue;
+                    var cands = new List<Ent>(); float tot = 0;
+                    foreach (var c in list) { if (c.dead || c.kind != "unit" || c.owner != p) continue; float x = SnatchExposure(c); if (x > 0) { cands.Add(c); tot += x; } }
+                    if (cands.Count == 0 || Rand() > MathF.Min(0.35f, tot * 0.0045f)) continue;
+                    var e = cands[(int)(Rand() * cands.Count) % cands.Count];
+                    // the eyes open in the darkest tile nearby
+                    float bx = e.x, by = e.y, best = 9;
+                    for (int a = 0; a < 12; a++)
+                    {
+                        float ang = a / 12f * MathF.PI * 2, x = e.x + MathF.Cos(ang) * 2.2f, y = e.y + MathF.Sin(ang) * 2.2f;
+                        if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+                        int j = TileOf(x, y); if (!PassGround(j)) continue;
+                        float v = eff[j] + darkG[j]; if (v < best) { best = v; bx = x; by = y; }
+                    }
+                    if (best > 0.5f) continue;
+                    snatches.Add(new Snatch { id = e.id, ex = bx, ey = by, sx = e.x, sy = e.y });
+                    snatchCd[p] = 40 + Rand() * 25;
+                    OnEvent("snatchwarn", new Ev { owner = p, x = e.x, y = e.y, key = e.key });
+                }
+            foreach (var s in snatches)
+            {
+                s.t += dt; var e = Get(s.id);
+                if (e == null || e.dead) { s.phase = "gone"; continue; }
+                if (s.phase == "watch")
+                {
+                    if (SnatchExposure(e) == 0) { s.phase = "gone"; continue; } // ran back into the light in time
+                    if (s.t >= 1.8f)
+                    {
+                        s.phase = "drag"; s.t = 0; s.sx = e.x; s.sy = e.y; e.snatchT = 1.1f; e.path = new List<P2>(); e.order = new Order("idle"); e.queue.Clear();
+                        // drag target: past the eyes, deeper into the dark, on passable ground
+                        float tx = s.ex + (s.ex - e.x) * 0.8f, ty = s.ey + (s.ey - e.y) * 0.8f;
+                        if (tx < 1 || ty < 1 || tx >= N - 1 || ty >= N - 1 || !PassGround(TileOf(tx, ty))) { tx = s.ex; ty = s.ey; }
+                        s.tx = tx; s.ty = ty;
+                        OnEvent("sfx", new Ev { name = "roar", x = e.x, y = e.y });
+                    }
+                }
+                else if (s.phase == "drag")
+                {
+                    float k = MathF.Min(1, s.t / 1.1f); e.x = s.sx + (s.tx - s.sx) * k; e.y = s.sy + (s.ty - s.sy) * k; e.snatchT = 1.1f - s.t;
+                    if (k >= 1)
+                    {
+                        e.snatchT = 0; s.phase = "gone";
+                        if (e.u.worker) { Kill(e, -1); OnEvent("snatched", new Ev { owner = e.owner, x = e.x, y = e.y, key = e.key, worker = true }); }
+                        else
+                        {
+                            // veterans and higher-tier units fight free with less harm
+                            float frac = e.u.hero ? 0.12f : MathF.Max(0.12f, 0.5f - e.rank * 0.1f - (e.u.tier - 1) * 0.08f);
+                            Damage(e, e.maxHp * frac, "dark", -1, 0, true);
+                            OnEvent("snatched", new Ev { owner = e.owner, x = e.x, y = e.y, key = e.key, worker = e.dead });
+                        }
+                    }
+                }
+            }
+            if (snatches.Count > 0 && snatches.TrueForAll(s => s.phase == "gone")) snatches.Clear();
+        }
+
         public void CmdMove(IEnumerable<int> ids, float x, float y, bool amove = false, bool queued = false)
         {
             var units = ids.Select(Get).Where(e => e != null && e.kind == "unit").ToList();
@@ -472,6 +549,7 @@ namespace Lanternfall.Sim
             UpdateProjs(dt);
             UpdateZones(dt);
             UpdateFire(dt);
+            UpdateSnatch(dt);
             UpdateEvents(dt);
             UpdateFx(dt);
             Separate(dt);
@@ -677,6 +755,7 @@ namespace Lanternfall.Sim
             if (e.atkAnim > 0) e.atkAnim -= dt;
             if (e.hitFlash > 0) e.hitFlash -= dt;
             e.moving = false;
+            if (e.snatchT > 0) return; // held by a snatcher
             if (e.key == "leviathan") { UpdateLeviathan(e, dt); return; }
             e.acquireT -= dt;
             bool canAuto = u.attack != null && (o.type == "idle" || o.type == "amove" || o.type == "hold" || o.type == "patrol");

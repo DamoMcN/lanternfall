@@ -100,7 +100,7 @@ namespace Lanternfall.Sim
             U(new UnitDef { key = "murk", name = "Mother Murk", faction = 'G', armor = "hero", hp = 1000, speed = 2.6f, cost = new Cost(200, 200), time = 30, shape = "hero", supply = 0, size = 0.45f, hero = true, attack = A("magic", 32, 4.5f, 1.1f, ALL, proj: "voidbolt"), dark = 6, sight = 10, ability = "swallow", desc = "Hero. [F] Swallow the Light: a well of night that drains Lamplighters and births Shades." });
 
             // ---------------- NEUTRAL ----------------
-            U(new UnitDef { key = "hollow", name = "Hollow Beast", faction = 'N', armor = "beast", hp = 260, speed = 2.2f, shape = "beast", size = 0.5f, sight = 6, attack = A("blade", 16, 1.0f, 1.3f, G), desc = "Feral guardian of a relic cache." });
+            U(new UnitDef { key = "hollow", name = "Shadow Lurker", faction = 'N', armor = "beast", hp = 260, speed = 2.2f, shape = "beast", size = 0.5f, sight = 6, attack = A("blade", 16, 1.0f, 1.3f, G), desc = "Feral guardian of a relic cache." });
             U(new UnitDef { key = "leviathan", name = "The Leviathan", faction = 'N', domain = Domain.Sea, armor = "beast", hp = 6000, speed = 1.8f, shape = "leviathan", size = 1.6f, sight = 10, attack = A("siege", 70, 4.5f, 2.4f, ALL, splash: 1.6f), desc = "Ancient sea-god. Wakes at 15:00." });
 
             // ---------------- BUILDINGS ----------------

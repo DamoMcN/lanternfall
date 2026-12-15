@@ -215,6 +215,11 @@ namespace Lanternfall.View
             Material skin = f == 'L' ? Mats.Solid(Pal.Hex("#e8c8a0")) : f == 'G' ? Mats.Solid(Pal.Hex("#6a4a90")) : Mats.Solid(Pal.Hex("#8a9080"));
             Material glow = f == 'L' ? Mats.Solid(Pal.LLight, 3) : f == 'G' ? Mats.Solid(Pal.GAccent, 2.5f) : Mats.Solid(Pal.Hex("#d0d060"), 2);
             Material metal = Mats.Solid(Pal.Hex("#9aa0a8"), 0, 0.6f, 0.7f);
+            // heavies: riveted iron for the Watch; bone bound in rusted Watch iron for the Taken
+            bool heavy = u.armor == "heavy";
+            Material rivet = null;
+            if (heavy && f == 'L') { main = Mats.Solid(Pal.Hex("#4a4e54"), 0, 0.5f, 0.85f); dark = Mats.Solid(Pal.Hex("#2b2d31"), 0, 0.35f, 0.8f); rivet = Mats.Solid(Pal.Hex("#8a8f96"), 0, 0.6f, 0.9f); }
+            else if (heavy && f == 'G') { main = Mats.Solid(Pal.Hex("#d6ccba"), 0, 0.3f); dark = Mats.Solid(Pal.Hex("#6b3a22"), 0, 0.2f, 0.55f); rivet = Mats.Solid(Pal.Hex("#4a2a18"), 0, 0.25f, 0.6f); }
             switch (u.shape)
             {
                 case "worker":
@@ -341,11 +346,17 @@ namespace Lanternfall.View
                     }
                     break;
                 case "beast":
-                    P(PrimitiveType.Sphere, 0, 0.5f, 0, 0.7f, 0.6f, 1.0f, Mats.Solid(Pal.Hex("#4a5040")));
-                    P(PrimitiveType.Sphere, 0, 0.65f, 0.5f, 0.45f, 0.4f, 0.45f, Mats.Solid(Pal.Hex("#5a6050")));
-                    for (int k = 0; k < 4; k++) P(PrimitiveType.Cylinder, k < 2 ? -0.22f : 0.22f, 0.15f, k % 2 == 0 ? -0.25f : 0.25f, 0.12f, 0.17f, 0.12f, Mats.Solid(Pal.Hex("#3a3a30")));
-                    P(PrimitiveType.Sphere, 0.12f, 0.75f, 0.7f, 0.07f, 0.07f, 0.07f, Mats.Solid(Pal.Hex("#d0d060"), 3)); P(PrimitiveType.Sphere, -0.12f, 0.75f, 0.7f, 0.07f, 0.07f, 0.07f, Mats.Solid(Pal.Hex("#d0d060"), 3));
-                    M(Meshes.Cone, 0.2f, 0.82f, 0.45f, 0.1f, 0.3f, 0.1f, Mats.Solid(Pal.Hex("#d8d0c0")), 0, 0, -30); M(Meshes.Cone, -0.2f, 0.82f, 0.45f, 0.1f, 0.3f, 0.1f, Mats.Solid(Pal.Hex("#d8d0c0")), 0, 0, 30);
+                    {
+                        // a thing from the shadows: an almost invisible hunched shape on long legs; only its red eyes show
+                        var shade = Mats.Solid(Pal.Hex("#0a0707"), 0, 0.1f, 0.05f);
+                        P(PrimitiveType.Sphere, 0, 0.7f, -0.05f, 0.6f, 0.55f, 1.05f, shade);
+                        P(PrimitiveType.Sphere, 0, 0.82f, 0.48f, 0.38f, 0.34f, 0.42f, shade);
+                        for (int k = 0; k < 4; k++) P(PrimitiveType.Cylinder, k < 2 ? -0.26f : 0.26f, 0.32f, k % 2 == 0 ? -0.3f : 0.3f, 0.06f, 0.34f, 0.06f, shade, 0, 0, k < 2 ? 12 : -12);
+                        for (int k = 0; k < 3; k++) M(Meshes.Cone, -0.1f + k * 0.1f, 0.7f, 0.72f, 0.03f, 0.3f, 0.03f, shade, 80, 0, 0); // long fingers reaching forward
+                        var red = Mats.Solid(Pal.Hex("#ff3a2a"), 5);
+                        P(PrimitiveType.Sphere, 0.1f, 0.9f, 0.66f, 0.07f, 0.045f, 0.05f, red); P(PrimitiveType.Sphere, -0.1f, 0.9f, 0.66f, 0.07f, 0.045f, 0.05f, red);
+                        v.light = Build.PointLight(v.go.transform, new Vector3(0, 0.95f, 0.8f), Pal.Hex("#ff2a1a"), 1.6f, 0.6f); v.baseIntensity = 0.6f;
+                    }
                     break;
                 case "leviathan":
                     var scale = Mats.Solid(Pal.Hex("#1e5a6a"), 0, 0.7f, 0.2f);
@@ -363,6 +374,17 @@ namespace Lanternfall.View
                 Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.28f, u.size * 0.9f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.2f)), default, false);
             v.body.localScale = Vector3.one * (u.shape == "colossus" || u.shape == "airship" || u.shape == "bigship" || u.shape == "leviathan" ? s * 0.55f : s);
             if (u.shape == "worker" || u.shape == "infantry" || u.shape == "archer" || u.shape == "hero") v.body.localScale = Vector3.one * 0.95f;
+            if (rivet != null)
+            {
+                // a band of rivets round the hull, placed from the built model's bounds so it fits any shape
+                var rs = v.body.GetComponentsInChildren<Renderer>(); if (rs.Length > 0)
+                {
+                    var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                    var c = v.body.InverseTransformPoint(b.center); var ext = v.body.InverseTransformVector(b.extents);
+                    float rx = Mathf.Abs(ext.x) * 0.92f, rz = Mathf.Abs(ext.z) * 0.92f, y = c.y - Mathf.Abs(ext.y) * 0.15f;
+                    for (int k = 0; k < 10; k++) { float a = k / 10f * Mathf.PI * 2; P(PrimitiveType.Sphere, c.x + Mathf.Cos(a) * rx, y, c.z + Mathf.Sin(a) * rz, 0.045f, 0.045f, 0.045f, rivet); }
+                }
+            }
             if (u.shape == "knight" || u.shape == "siege" || u.shape == "beast") v.body.localScale = Vector3.one * 0.85f;
             if (u.shape == "boat" || u.shape == "kite" || u.shape == "flyer") v.body.localScale = Vector3.one;
             if (u.shape == "colossus" || u.shape == "airship") v.body.localScale = Vector3.one * 1.1f;
