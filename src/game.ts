@@ -15,6 +15,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
+  squad?: number; squadSpd?: number; // squad: id of the light (or dark) bearer this unit marches with
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
@@ -211,6 +212,58 @@ export class Game {
   refund(p: Player, c: Cost, f = 1) { p.res.t += c.t * f; p.res.o += c.o * f; }
 
   // ------------------------------------------------------------ commands
+  /** A unit that carries light (Lamplighters) or darkness (Choir) and can lead a squad. Workers never lead. */
+  isBearer(e: Ent) { return e.kind === 'unit' && !e.u!.worker && ((e.u!.light || 0) >= 3 || (e.u!.dark || 0) >= 3); }
+  /** Player move orders: units ordered together with a bearer join its squad and march at the squad's slowest speed,
+   *  staying inside the bearer's light. Several squads can be ordered at once and each keeps its own bearer. */
+  cmdMoveSquads(ids: number[], x: number, y: number, amove = false, queued = false) {
+    const units = ids.map(i => this.get(i)).filter(e => e && e.kind === 'unit' && !e.u!.worker) as Ent[];
+    const bearers = units.filter(u => this.isBearer(u));
+    if (!bearers.length) { for (const u of units) u.squad = undefined; this.cmdMove(ids, x, y, amove, queued); return; }
+    // leaders: bearers already leading someone in this selection, plus fresh ground bearers;
+    // a flying bearer (kitelight, moth) only leads when nothing else can, otherwise it escorts a squad
+    const ids0 = new Set(units.map(u => u.id));
+    const leading = (b: Ent) => units.some(u => u !== b && u.squad === b.id);
+    let leaders = bearers.filter(b => leading(b) || (b.u!.domain !== 'air' && !(b.squad && b.squad !== b.id && ids0.has(b.squad))));
+    if (!leaders.length) leaders = [bearers[0]];
+    const bset = new Set(leaders.map(b => b.id));
+    for (const b of leaders) b.squad = b.id;
+    for (const u of units) {
+      if (bset.has(u.id)) continue;
+      if (u.squad && bset.has(u.squad)) continue; // already marching with a selected bearer
+      let best = leaders[0], bd = Infinity; // otherwise join the nearest selected leader
+      for (const b of leaders) { const d = Math.hypot(b.x - u.x, b.y - u.y); if (d < bd) { bd = d; best = b; } }
+      u.squad = best.id;
+    }
+    // squads keep their own shape around their bearer; squads spread out around the destination
+    const groups = leaders.map(b => ({ b, m: units.filter(u => u.squad === b.id) }));
+    const goffs = formation(groups.length);
+    groups.forEach((gr, gi) => {
+      const spd = Math.min(...gr.m.map(u => u.u!.speed));
+      const gx = x + goffs[gi][0] * 4, gy = y + goffs[gi][1] * 4;
+      const rest = gr.m.filter(u => u !== gr.b), offs = formation(rest.length + 1);
+      gr.b.squadSpd = spd; this.setOrder(gr.b, { type: amove ? 'amove' : 'move', x: gx, y: gy }, queued);
+      rest.forEach((u, k) => { u.squadSpd = spd; this.setOrder(u, { type: amove ? 'amove' : 'move', x: gx + offs[k + 1][0], y: gy + offs[k + 1][1] }, queued); });
+    });
+    // anything else in the selection (the odd worker etc.) moves normally
+    const others = ids.filter(i => { const e = this.get(i); return e && e.kind === 'unit' && e.u!.worker; });
+    if (others.length) this.cmdMove(others, x, y, amove, queued);
+  }
+  /** Speed limit for a unit marching in a squad: the slowest member's pace, slower still if it gets ahead of the light. */
+  squadPace(e: Ent): number {
+    if (e.squad === e.id) return Math.min(e.u!.speed, e.squadSpd || e.u!.speed);
+    if (!e.squad) return e.u!.speed;
+    const b = this.get(e.squad);
+    if (!b || b.dead) { e.squad = undefined; return e.u!.speed; }
+    const bo = b.order?.type, eo = e.order?.type;
+    if ((bo !== 'move' && bo !== 'amove') || (eo !== 'move' && eo !== 'amove')) return e.u!.speed; // squad not marching: free movement
+    const lr = Math.max(2.5, (b.u!.light || b.u!.dark || 3) * 0.7);
+    const d = Math.hypot(e.x - b.x, e.y - b.y);
+    const ahead = Math.hypot(e.order!.x! - e.x, e.order!.y! - e.y) < Math.hypot(b.order!.x! - b.x, b.order!.y! - b.y) - 0.5;
+    if (d > lr && ahead) return 0.15 * (e.squadSpd || e.u!.speed); // wait for the light to catch up
+    if (d > lr) return e.u!.speed; // fallen behind: hurry back in at full speed
+    return Math.min(e.u!.speed, e.squadSpd || e.u!.speed);
+  }
   cmdMove(ids: number[], x: number, y: number, amove = false, queued = false) {
     const units = ids.map(i => this.get(i)).filter(e => e && e.kind === 'unit') as Ent[];
     const offs = formation(units.length);
@@ -953,7 +1006,7 @@ export class Game {
   }
   baseSpeed(e: Ent) { const u = e.u!; let s = u.speed * (e.spdMult || 1); if (u.domain === 'ground' && e.owner >= 0 && e.owner < 2) s *= 1 + 0.1 * this.players[e.owner].research.spd; return s; }
   unitSpeed(e: Ent, dt: number) {
-    const u = e.u!; let sp = this.baseSpeed(e);
+    const u = e.u!; let sp = e.squad ? Math.min(this.baseSpeed(e), this.squadPace(e) * this.baseSpeed(e) / u.speed) : this.baseSpeed(e);
     if ((e.nFollow || 0) > 0 && e.fSpeed) sp = Math.min(sp, e.fSpeed * 0.95); // a formation moves at its slowest member's pace
     sp *= dt;
     if (u.domain === 'ground') { const t = this.terrain[this.tileOf(e.x, e.y)]; if (t === T_MARSH || t === T_SHALLOW) sp *= 0.7; else if (t === T_SAND) sp *= 0.9; }

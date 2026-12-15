@@ -26,7 +26,7 @@ namespace Lanternfall
         int tipIdx;
 
         // menu choices
-        public char menuFaction = 'L'; public string menuDifficulty = "normal"; public Mutators menuMut = new(); public int menuSeed;
+        public char menuFaction = 'L'; public string menuLayout = "random"; public string menuDifficulty = "normal"; public Mutators menuMut = new(); public int menuSeed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -45,6 +45,14 @@ namespace Lanternfall
             hud = gameObject.AddComponent<Hud>(); hud.Init(this);
             input = gameObject.AddComponent<PlayerInput>(); input.Init(this);
             hud.ShowMenu();
+            // "-quickstart" (optionally "-faction G") skips the menu, handy for launching straight into a match
+            var args = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(args, "-quickstart") >= 0)
+            {
+                int fi = System.Array.IndexOf(args, "-faction");
+                if (fi >= 0 && fi + 1 < args.Length && args[fi + 1].Length > 0) menuFaction = char.ToUpper(args[fi + 1][0]) == 'G' ? 'G' : 'L';
+                StartGame();
+            }
         }
 
         void SetupScene()
@@ -97,11 +105,14 @@ namespace Lanternfall
         {
             if (world != null) Destroy(world);
             world = new GameObject("World");
-            game = new Game(menuSeed, menuFaction, menuDifficulty, menuMut);
+            game = new Game(menuSeed, menuFaction, menuDifficulty, menuMut, menuLayout);
             ai = new AI(game, 1);
             map = world.AddComponent<MapView>(); map.Init(game);
             ents = world.AddComponent<EntityView>(); ents.Init(game, map, cam);
             fxv = world.AddComponent<FxView>(); fxv.Init(game, map, ents);
+            VisualStyle.ApplyPost(volume.sharedProfile, sun);
+            world.AddComponent<Atmosphere>().Init(cam, map);
+            if (VisualStyle.Horror) world.AddComponent<HorrorFx>().Init(cam, map, ents);
             rig.Init(cam, map);
             var s = game.starts[0]; rig.CenterOn(s.x + 2, s.y + 2); rig.dist = 34;
             game.OnEvent = OnGameEvent;
@@ -140,6 +151,7 @@ namespace Lanternfall
             ents.Tick(dt);
             fxv.Tick(dt);
             UpdateAtmosphere(dt);
+            if (volume.sharedProfile.TryGet(out DepthOfField dof) && dof.active) dof.focusDistance.value = rig.dist;
             hud.Tick(dt);
             Tips();
         }
@@ -157,14 +169,15 @@ namespace Lanternfall
                 case "storm": target = new Color(0.5f, 0.55f, 0.7f); inten = 0.3f; filter = new Color(0.85f, 0.9f, 1f); amb = new Color(0.1f, 0.11f, 0.15f); break;
                 case "fog": inten = 0.4f; filter = new Color(0.9f, 0.92f, 0.95f); break;
             }
+            inten *= VisualStyle.SunScale; amb *= VisualStyle.AmbientTint;
             float k = 1 - Mathf.Exp(-dt * 1.5f);
             sun.color = Color.Lerp(sun.color, target, k); sun.intensity = Mathf.Lerp(sun.intensity, inten, k);
             colorAdj.colorFilter.value = Color.Lerp(colorAdj.colorFilter.value, filter, k);
             RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, amb, k);
-            float fogEnd = ek == "fog" ? 70 : 170; float fogStart = ek == "fog" ? 20 : 70;
+            float fogEnd = ek == "fog" ? 70 : VisualStyle.FogEnd; float fogStart = ek == "fog" ? 20 : VisualStyle.FogStart;
             RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, fogEnd, k);
             RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, fogStart, k);
-            RenderSettings.fogColor = ek == "fog" ? new Color(0.25f, 0.27f, 0.32f) : Pal.Hex("#06060e");
+            RenderSettings.fogColor = ek == "fog" ? new Color(0.25f, 0.27f, 0.32f) : VisualStyle.FogTint;
         }
 
         static readonly (float t, string text, char f)[] TIPS =

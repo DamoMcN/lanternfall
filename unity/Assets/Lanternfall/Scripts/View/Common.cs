@@ -46,12 +46,21 @@ namespace Lanternfall.View
         }
         static Shader Unlit => unlitShader != null ? unlitShader : (unlitShader = Shader.Find("Universal Render Pipeline/Unlit"));
 
+        // Template materials in Resources/LanternfallMats keep the shaders and keyword variants (emission,
+        // transparency) in player builds; materials made purely from code would have them stripped.
+        static readonly Dictionary<string, Material> templates = new();
+        static Material New(string template, Shader fallback)
+        {
+            if (!templates.TryGetValue(template, out var t)) templates[template] = t = Resources.Load<Material>("LanternfallMats/" + template);
+            return t != null ? new Material(t) : new Material(fallback);
+        }
+
         /// <summary>Opaque lit material. emission > 0 makes it glow in its own colour (picked up by bloom).</summary>
         public static Material Solid(Color c, float emission = 0, float smooth = 0.25f, float metal = 0)
         {
             string k = "s" + ColorUtility.ToHtmlStringRGB(c) + emission.ToString("0.00") + smooth.ToString("0.00") + metal.ToString("0.0");
             if (cache.TryGetValue(k, out var m)) return m;
-            m = new Material(Lit) { name = k, enableInstancing = true };
+            m = New(emission > 0 ? "LitEmissive" : "LitOpaque", Lit); m.name = k; m.enableInstancing = true;
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metal);
@@ -69,7 +78,7 @@ namespace Lanternfall.View
         {
             string k = "g" + ColorUtility.ToHtmlStringRGBA(c) + additive;
             if (cache.TryGetValue(k, out var m)) return m;
-            m = new Material(Unlit) { name = k };
+            m = New(additive ? "UnlitAdditive" : "UnlitTransparent", Unlit); m.name = k;
             MakeTransparent(m, additive);
             m.SetColor("_BaseColor", c);
             cache[k] = m; return m;
@@ -77,7 +86,7 @@ namespace Lanternfall.View
 
         public static Material NewGlow(Color c, bool additive = false)
         {
-            var m = new Material(Unlit); MakeTransparent(m, additive); m.SetColor("_BaseColor", c); return m;
+            var m = New(additive ? "UnlitAdditive" : "UnlitTransparent", Unlit); MakeTransparent(m, additive); m.SetColor("_BaseColor", c); return m;
         }
 
         public static void MakeTransparent(Material m, bool additive)
@@ -97,7 +106,7 @@ namespace Lanternfall.View
         /// <summary>Lit transparent material (used for water).</summary>
         public static Material LitTransparent(Color c, float smooth)
         {
-            var m = new Material(Lit) { name = "water" };
+            var m = New("LitTransparent", Lit); m.name = "water";
             m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", 0);
             MakeTransparent(m, false);
             m.SetFloat("_ReceiveShadows", 1);
@@ -106,7 +115,7 @@ namespace Lanternfall.View
 
         public static Material Textured(Texture2D tex, Texture2D emissionTex)
         {
-            var m = new Material(Lit) { name = "terrain" };
+            var m = New("LitEmissive", Lit); m.name = "terrain";
             m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Smoothness", 0.08f);
             if (emissionTex != null) { m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", emissionTex); m.SetColor("_EmissionColor", Color.white); }

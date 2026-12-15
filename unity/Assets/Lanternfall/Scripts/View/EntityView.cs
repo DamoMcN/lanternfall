@@ -93,7 +93,8 @@ namespace Lanternfall.View
                     float flick = 0.9f + 0.1f * Mathf.Sin(t * 7 + e.id) + (Random.value - 0.5f) * 0.05f;
                     float on = e.kind == "bldg" && !e.built ? 0.35f : 1;
                     float evm = g.ev?.kind == "eclipse" ? 0.75f : g.ev?.kind == "aurora" ? 1.25f : 1;
-                    v.light.intensity = v.baseIntensity * flick * on * evm;
+                    float gl = 0; if (VisualStyle.Horror) { int ti = Mathf.Clamp((int)e.y, 0, MapGen.N - 1) * MapGen.N + Mathf.Clamp((int)e.x, 0, MapGen.N - 1); gl = g.darkG[ti]; }
+                    v.light.intensity = v.baseIntensity * flick * on * evm * VisualStyle.Flicker(t, e.id, gl);
                     if (e.kind == "obj") UpdateObjLight(e, v);
                 }
                 if (v.flame != null) { if (v.flameBase == Vector3.zero) v.flameBase = v.flame.localScale; v.flame.localScale = v.flameBase * (0.9f + 0.15f * Mathf.Sin(t * 11 + e.id)); }
@@ -161,6 +162,19 @@ namespace Lanternfall.View
         // ------------------------------------------------------------------ model building
         char FactionOf(Ent e) => e.owner >= 0 && e.owner < 2 ? g.players[e.owner].faction : 'N';
 
+        /// <summary>World positions of warm lights (lanterns, fires) within r of a point, for ember effects.</summary>
+        public void LightSources(List<Vector3> into, Vector3 near, float r)
+        {
+            float r2 = r * r;
+            foreach (var v in vis.Values)
+            {
+                var l = v.light; if (l == null || !l.enabled || !v.go.activeInHierarchy || l.intensity < 0.5f) continue;
+                if (l.color.r < l.color.b) continue;
+                var p = l.transform.position; if ((p - near).sqrMagnitude > r2) continue;
+                into.Add(p);
+            }
+        }
+
         Vis Create(Ent e)
         {
             var v = new Vis { go = new GameObject(e.kind + ":" + e.key + "#" + e.id) };
@@ -171,6 +185,7 @@ namespace Lanternfall.View
             else if (e.kind == "bldg") BuildBuilding(e, v, f);
             else if (e.kind == "res") BuildRes(e, v);
             else BuildObj(e, v);
+            VisualStyle.AddOutlines(v.go);
             v.rends = v.go.GetComponentsInChildren<Renderer>();
             v.smooth = WorldPos(e);
             v.go.transform.position = v.smooth;
@@ -345,7 +360,7 @@ namespace Lanternfall.View
             }
             // small team-coloured base disc so you can tell sides apart at a glance
             if (u.domain == Domain.Ground && f != 'N')
-                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.3f, u.size * 1.05f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.35f)), default, false);
+                Build.Mesh(v.go.transform, Meshes.Disc, new Vector3(0, 0.03f, 0), Vector3.one * Mathf.Max(0.28f, u.size * 0.9f), Mats.Glow(Pal.Team(f) * new Color(1, 1, 1, 0.2f)), default, false);
             v.body.localScale = Vector3.one * (u.shape == "colossus" || u.shape == "airship" || u.shape == "bigship" || u.shape == "leviathan" ? s * 0.55f : s);
             if (u.shape == "worker" || u.shape == "infantry" || u.shape == "archer" || u.shape == "hero") v.body.localScale = Vector3.one * 0.95f;
             if (u.shape == "knight" || u.shape == "siege" || u.shape == "beast") v.body.localScale = Vector3.one * 0.85f;
@@ -499,7 +514,7 @@ namespace Lanternfall.View
             current = v.body;
             Color c = e.star ? Pal.Hex("#ffd870") : Pal.Hex("#3be8b0");
             M(Meshes.Disc, 0, 0.04f, 0, 0.55f, 1, 0.55f, Mats.Solid(new Color(0.05f, 0.08f, 0.08f), 0, 0.95f));
-            M(Meshes.Disc, 0, 0.06f, 0, 0.38f, 1, 0.38f, Mats.Solid(c, 2.2f, 0.95f));
+            M(Meshes.Disc, 0, 0.06f, 0, 0.38f, 1, 0.38f, Mats.Solid(c, 1.3f, 0.95f));
             for (int k = 0; k < 3; k++) { float a = k * 2.1f; P(PrimitiveType.Cube, Mathf.Cos(a) * 0.45f, 0.12f, Mathf.Sin(a) * 0.45f, 0.18f, 0.22f, 0.18f, Mats.Solid(Pal.Hex("#4a4a50")), 10, k * 30, 5); }
             if (e.star) P(PrimitiveType.Cube, 0, 0.35f, 0, 0.22f, 0.5f, 0.22f, Mats.Solid(c, 3f), 20, 45, 10);
             v.light = Build.PointLight(v.go.transform, new Vector3(0, 0.6f, 0), c, 3.2f, 1.6f); v.baseIntensity = 1.6f;
