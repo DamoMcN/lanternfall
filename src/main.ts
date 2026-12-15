@@ -12,6 +12,9 @@ let game: Game, R: Renderer, ai: AI;
 let speed = 1, paused = false, running = false;
 let lastAlert: { x: number; y: number } | null = null, lastAttackMsg = -99;
 let amoveMode = false, patrolMode = false;
+// double right-click = attack-move; the cursor flashes red to confirm
+let lastRight = { t: 0, x: 0, y: 0 }, redCursorT = 0;
+const RED_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g stroke="#ff3b2f" stroke-width="2.5" fill="none"><circle cx="16" cy="16" r="9"/><path d="M16 2v8M16 22v8M2 16h8M22 16h8"/></g></svg>')}") 16 16, crosshair`;
 const groups: Record<string, number[]> = {};
 const keys = new Set<string>();
 let mouse = { x: 0, y: 0, inside: false };
@@ -261,7 +264,14 @@ function rightClick(sx: number, sy: number, shift: boolean) {
   if (R.placing) { R.placing = null; return; }
   if (R.targeting) { R.targeting = null; return; }
   if (amoveMode || patrolMode) { amoveMode = patrolMode = false; return; }
-  commandAt(wx, wy, pickAt(sx, sy), shift);
+  const now = performance.now(), dbl = now - lastRight.t < 350 && Math.hypot(sx - lastRight.x, sy - lastRight.y) < 24;
+  lastRight = { t: dbl ? 0 : now, x: sx, y: sy };
+  const tgt = pickAt(sx, sy);
+  if (dbl && !(tgt && game.isEnemy(game.human, tgt.owner))) {
+    const ids = selected().filter(u => u.kind === 'unit' && u.owner === game.human && !u.u!.worker).map(u => u.id);
+    if (ids.length) { game.cmdMoveSquads(ids, wx, wy, true, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#f43' }); R.pings.push({ x: wx, y: wy, t: -0.12, c: '#f43' }); redCursorT = 0.5; sound.play('ui_attack'); return; }
+  }
+  commandAt(wx, wy, tgt, shift);
 }
 function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   const sel = selected().filter(e => e.owner === game.human);
@@ -278,7 +288,7 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
     else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }); else game.cmdMove([w.id], wx, wy, false, shift); } }
     else game.cmdMove(workers.map(w => w.id), wx, wy, false, shift);
   }
-  if (others.length) { game.cmdMove(others.map(u => u.id), wx, wy, false, shift); }
+  if (others.length) { game.cmdMoveSquads(others.map(u => u.id), wx, wy, false, shift); }
   if (!tgt || tgt.kind !== 'res') R.pings.push({ x: wx, y: wy, t: 0, c: '#8f8' });
   sound.play('ui_move');
 }
@@ -307,7 +317,7 @@ function setupInput() {
     if (amoveMode || patrolMode) {
       const ids = selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id);
       const tgt = pickAt(e.clientX, e.clientY);
-      if (amoveMode) { if (tgt && game.isEnemy(game.human, tgt.owner) && tgt.kind !== 'res' && tgt.kind !== 'obj') game.cmdAttack(ids, tgt.id, e.shiftKey); else game.cmdMove(ids, wx, wy, true, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); }
+      if (amoveMode) { if (tgt && game.isEnemy(game.human, tgt.owner) && tgt.kind !== 'res' && tgt.kind !== 'obj') game.cmdAttack(ids, tgt.id, e.shiftKey); else game.cmdMoveSquads(ids, wx, wy, true, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); }
       else { game.cmdPatrol(ids, wx, wy); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
       if (!e.shiftKey) amoveMode = patrolMode = false; return;
     }
@@ -435,7 +445,8 @@ function frame(now: number) {
     if (R.targeting === 'firebreak') { const fb = selected().filter(u => u.owner === game.human && game.fbSpec(u)).sort((a, b) => ((a.fbCd || 0) > 0 ? 1 : 0) - ((b.fbCd || 0) > 0 ? 1 : 0) || game.fbSpec(b)!.len - game.fbSpec(a)!.len)[0]; if (!fb) { R.targeting = null; R.fbStart = null; R.fbInfo = null; } else { const sp = game.fbSpec(fb)!; R.fbInfo = { len: sp.len, reach: sp.reach, x: fb.x, y: fb.y }; } }
     if (R.placing) { const b = BLDGS[R.placing.key]; R.placing.tx = Math.floor(wx - b.size / 2 + 0.5); R.placing.ty = Math.floor(wy - b.size / 2 + 0.5); R.placing.ok = game.canPlace(game.human, R.placing.key, R.placing.tx, R.placing.ty).ok && game.afford(game.players[game.human], b.cost); }
     R.hover = pickAt(mouse.x, mouse.y);
-    $('game').style.cursor = R.placing || R.targeting ? 'crosshair' : amoveMode || patrolMode ? 'crosshair' : R.hover && game.isEnemy(game.human, R.hover.owner) && R.hover.kind !== 'obj' && R.hover.kind !== 'res' ? 'pointer' : 'default';
+    if (redCursorT > 0) redCursorT -= 1 / 60;
+    $('game').style.cursor = redCursorT > 0 ? RED_CURSOR : R.placing || R.targeting ? 'crosshair' : amoveMode || patrolMode ? 'crosshair' : R.hover && game.isEnemy(game.human, R.hover.owner) && R.hover.kind !== 'obj' && R.hover.kind !== 'res' ? 'pointer' : 'default';
     for (const id of [...R.selection]) if (!game.get(id)) R.selection.delete(id);
     R.draw(dt);
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); tips(); }

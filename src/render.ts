@@ -195,6 +195,12 @@ export class Renderer {
     }
     // selection circles under units
     for (const id of this.selection) { const e = g.get(id); if (e) this.drawSelCircle(e); }
+    // squads: a dashed ring shows the bearer's light that its squad keeps inside
+    { const shown = new Set<number>();
+      for (const id of this.selection) { const e = g.get(id); if (!e || !e.squad || shown.has(e.squad)) continue; const b = g.get(e.squad); if (!b || b.dead) continue; shown.add(b.id);
+        const z = this.cam.zoom, [bx, by] = this.cam.toScreen(b.x, b.y), lr = Math.max(2.5, (b.u!.light || b.u!.dark || 3) * 0.7) * 32 * z;
+        const c = this.ctx; c.save(); c.setLineDash([6 * z, 6 * z]); c.strokeStyle = b.u!.faction === 'G' ? 'rgba(190,140,255,0.55)' : 'rgba(255,200,110,0.55)'; c.lineWidth = 1.5 * z;
+        c.beginPath(); c.ellipse(bx, by, lr, lr / 2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } }
     draws.sort((a, b) => a.d - b.d);
     for (const d of draws) d.f();
     // projectiles
