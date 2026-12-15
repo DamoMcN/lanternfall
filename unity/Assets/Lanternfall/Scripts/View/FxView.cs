@@ -269,6 +269,16 @@ namespace Lanternfall.View
                 float r = 0.9f * (1 - pg.t / 0.8f) + 0.2f; it.go.transform.localScale = new Vector3(r, 1, r);
                 Tint(it, pg.c * new Color(1.5f, 1.5f, 1.5f, 1 - pg.t / 0.8f));
             }
+            // ---------------- squads: a faint ring shows the light each selected squad keeps inside
+            var shownSq = new HashSet<int>();
+            foreach (var id in GameRunner.I.ents.selection)
+            {
+                var e = g.Get(id); if (e == null || e.bearer == 0 || !shownSq.Add(e.bearer)) continue;
+                var b = g.Get(e.bearer); if (b == null || b.dead) continue;
+                var it = Get(("squad", b.id), "ring"); float r = Game.SquadLight(b);
+                it.go.transform.position = Iso.W(b.x, b.y, GY(b.x, b.y) + 0.06f); it.go.transform.localScale = new Vector3(r, 1, r);
+                Tint(it, b.u.faction == 'G' ? new Color(1.1f, 0.8f, 1.5f, 0.8f) : new Color(1.5f, 1.15f, 0.6f, 0.8f));
+            }
             UpdateRain();
             Release();
         }

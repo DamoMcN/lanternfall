@@ -21,6 +21,27 @@ namespace Lanternfall.View
         GameRunner R;
         Game g => R.game;
         public bool amoveMode, patrolMode;
+        float lastRightT = -1, redCursorT; Vector2 lastRightP; static Texture2D redCursorTex;
+
+        /// <summary>A red crosshair cursor flashes to confirm a double right-click attack-move.</summary>
+        static void SetRedCursor(bool on)
+        {
+            if (!on) { Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto); return; }
+            if (redCursorTex == null)
+            {
+                const int n = 32; redCursorTex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                    {
+                        float dx = x - 15.5f, dy = y - 15.5f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                        bool ring = Mathf.Abs(r - 9) < 1.4f, cross = (Mathf.Abs(dx) < 1.3f && Mathf.Abs(dy) > 5.5f && Mathf.Abs(dy) < 15) || (Mathf.Abs(dy) < 1.3f && Mathf.Abs(dx) > 5.5f && Mathf.Abs(dx) < 15);
+                        bool edge = !ring && !cross && (Mathf.Abs(r - 9) < 2.4f);
+                        px[y * n + x] = ring || cross ? new Color32(255, 60, 47, 255) : edge ? new Color32(20, 0, 0, 160) : new Color32(0, 0, 0, 0);
+                    }
+                redCursorTex.SetPixels32(px); redCursorTex.Apply();
+            }
+            Cursor.SetCursor(redCursorTex, new Vector2(16, 16), CursorMode.Auto);
+        }
         public string placingKey; public int placeTx, placeTy; public bool placeOk;
         public string targeting; public Vector2? fbStart;
         readonly Dictionary<int, List<int>> groups = new();
@@ -145,7 +166,7 @@ namespace Lanternfall.View
                 }
                 else g.CmdMove(wids, wx, wy, false, shift);
             }
-            if (others.Count > 0) g.CmdMove(others.Select(u => u.id), wx, wy, false, shift);
+            if (others.Count > 0) g.CmdMoveSquads(others.Select(u => u.id), wx, wy, false, shift);
             if (tgt == null || tgt.kind != "res") Ping(wx, wy, Pal.Hex("#88ff88"));
             R.sound.Play("ui_move");
         }
@@ -260,8 +281,22 @@ namespace Lanternfall.View
             if (!overUi && mouse.rightButton.wasPressedThisFrame)
             {
                 if (placingKey != null || targeting != null || amoveMode || patrolMode) CancelModes();
-                else CommandAt(wx, wy, hover, shift);
+                else
+                {
+                    // right-clicking the same spot twice quickly turns the move into an attack-move
+                    bool dbl = Time.unscaledTime - lastRightT < 0.35f && (mp - lastRightP).magnitude < 24;
+                    lastRightT = dbl ? -1 : Time.unscaledTime; lastRightP = mp;
+                    var amIds = Selection.Select(g.Get).Where(u => u != null && u.kind == "unit" && u.owner == g.human && !u.u.worker).Select(u => u.id).ToList();
+                    if (dbl && amIds.Count > 0 && !(hover != null && g.IsEnemy(g.human, hover.owner)))
+                    {
+                        g.CmdMoveSquads(amIds, wx, wy, true, shift);
+                        var red = new Color(1f, 0.25f, 0.18f); Ping(wx, wy, red); R.fxv.pings.Add((new Vector2(wx, wy), -0.15f, red));
+                        R.sound.Play("ui_attack"); redCursorT = 0.5f; SetRedCursor(true);
+                    }
+                    else CommandAt(wx, wy, hover, shift);
+                }
             }
+            if (redCursorT > 0 && (redCursorT -= Time.unscaledDeltaTime) <= 0) SetRedCursor(false);
             if (!overUi && mouse.leftButton.wasPressedThisFrame) LeftDown(mp, wx, wy, shift);
             if (dragging)
             {
@@ -345,7 +380,7 @@ namespace Lanternfall.View
                 var tgt = PickAt(mp);
                 if (amoveMode)
                 {
-                    if (tgt != null && g.IsEnemy(g.human, tgt.owner) && tgt.kind != "res" && tgt.kind != "obj") g.CmdAttack(ids, tgt.id, shift); else g.CmdMove(ids, wx, wy, true, shift);
+                    if (tgt != null && g.IsEnemy(g.human, tgt.owner) && tgt.kind != "res" && tgt.kind != "obj") g.CmdAttack(ids, tgt.id, shift); else g.CmdMoveSquads(ids, wx, wy, true, shift);
                     Ping(wx, wy, Pal.Hex("#ff8844")); R.sound.Play("ui_attack");
                 }
                 else { g.CmdPatrol(ids, wx, wy); Ping(wx, wy, Pal.Hex("#88ccff")); }

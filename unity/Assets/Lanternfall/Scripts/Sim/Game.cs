@@ -26,6 +26,7 @@ namespace Lanternfall.Sim
         public float carry; public char carryType; public float gatherT; public LastGather lastGather;
         public float fbCd, xp; public int rank; public float facing; public bool moving; public float stuckT; public bool hasLastPos; public float lastPosX, lastPosY; public float atkAnim, hitFlash;
         public bool hasHome; public float homeX, homeY; public bool leash; public float blind, z, acquireT, slowT; public bool summoned;
+        public int bearer; public float squadSpd; // squad: id of the light (or dark) bearer this unit marches with
         public bool squad; public float squadUntil;
         // building
         public BldgDef b; public int tx, ty, size; public bool built; public float progress; public List<ProdItem> prod; public bool hasRally; public float rallyX, rallyY;
@@ -240,6 +241,62 @@ namespace Lanternfall.Sim
         void Err(int owner, string msg) { if (owner == human) Emit("error", new Ev { msg = msg }); }
 
         // ------------------------------------------------------------ commands
+        /// <summary>A unit that carries light (Lamplighters) or darkness (Choir) and can lead a squad. Workers never lead.</summary>
+        public bool IsBearer(Ent e) => e.kind == "unit" && !e.u.worker && (e.u.light >= 3 || e.u.dark >= 3);
+
+        /// <summary>Player move orders: units ordered together with a bearer join its squad and march at the squad's slowest
+        /// speed, staying inside the bearer's light. Several squads can be ordered at once and each keeps its own bearer.
+        /// A flying bearer escorts a ground squad instead of leading it.</summary>
+        public void CmdMoveSquads(IEnumerable<int> idsIn, float x, float y, bool amove = false, bool queued = false)
+        {
+            var ids = idsIn.ToList();
+            var units = ids.Select(Get).Where(e => e != null && e.kind == "unit" && !e.u.worker).ToList();
+            var bearers = units.Where(IsBearer).ToList();
+            if (bearers.Count == 0) { foreach (var u in units) u.bearer = 0; CmdMove(ids, x, y, amove, queued); return; }
+            var inSel = new HashSet<int>(units.Select(u => u.id));
+            bool Leading(Ent b) => units.Any(u => u != b && u.bearer == b.id);
+            var leaders = bearers.Where(b => Leading(b) || (b.u.domain != Domain.Air && !(b.bearer != 0 && b.bearer != b.id && inSel.Contains(b.bearer)))).ToList();
+            if (leaders.Count == 0) leaders.Add(bearers[0]);
+            var lset = new HashSet<int>(leaders.Select(b => b.id));
+            foreach (var b in leaders) b.bearer = b.id;
+            foreach (var u in units)
+            {
+                if (lset.Contains(u.id) || (u.bearer != 0 && lset.Contains(u.bearer))) continue;
+                Ent best = leaders[0]; float bd = float.MaxValue;
+                foreach (var b in leaders) { float d = MathF.Sqrt((b.x - u.x) * (b.x - u.x) + (b.y - u.y) * (b.y - u.y)); if (d < bd) { bd = d; best = b; } }
+                u.bearer = best.id;
+            }
+            var goffs = Formation(leaders.Count);
+            for (int gi = 0; gi < leaders.Count; gi++)
+            {
+                var b = leaders[gi]; var m = units.Where(u => u.bearer == b.id).ToList();
+                float spd = m.Min(u => u.u.speed), gx = x + goffs[gi].x * 4, gy = y + goffs[gi].y * 4;
+                var rest = m.Where(u => u != b).ToList(); var offs = Formation(rest.Count + 1);
+                b.squadSpd = spd; SetOrder(b, new Order(amove ? "amove" : "move") { x = gx, y = gy }, queued);
+                for (int k = 0; k < rest.Count; k++) { rest[k].squadSpd = spd; SetOrder(rest[k], new Order(amove ? "amove" : "move") { x = gx + offs[k + 1].x, y = gy + offs[k + 1].y }, queued); }
+            }
+            var others = ids.Where(i => { var e = Get(i); return e != null && e.kind == "unit" && e.u.worker; }).ToList();
+            if (others.Count > 0) CmdMove(others, x, y, amove, queued);
+        }
+
+        public static float SquadLight(Ent b) => MathF.Max(2.5f, (b.u.light > 0 ? b.u.light : b.u.dark > 0 ? b.u.dark : 3) * 0.7f);
+
+        /// <summary>Speed for a unit marching in a squad: the slowest member's pace, slower still if it gets ahead of the light.</summary>
+        float SquadPace(Ent e)
+        {
+            if (e.bearer == e.id) return MathF.Min(e.u.speed, e.squadSpd > 0 ? e.squadSpd : e.u.speed);
+            var b = Get(e.bearer);
+            if (b == null || b.dead) { e.bearer = 0; return e.u.speed; }
+            string bo = b.order?.type, eo = e.order?.type;
+            if ((bo != "move" && bo != "amove") || (eo != "move" && eo != "amove")) return e.u.speed;
+            float d = MathF.Sqrt((e.x - b.x) * (e.x - b.x) + (e.y - b.y) * (e.y - b.y));
+            float myLeft = MathF.Sqrt((e.order.x - e.x) * (e.order.x - e.x) + (e.order.y - e.y) * (e.order.y - e.y));
+            float bLeft = MathF.Sqrt((b.order.x - b.x) * (b.order.x - b.x) + (b.order.y - b.y) * (b.order.y - b.y));
+            if (d > SquadLight(b) && myLeft < bLeft - 0.5f) return 0.15f * (e.squadSpd > 0 ? e.squadSpd : e.u.speed); // wait for the light
+            if (d > SquadLight(b)) return e.u.speed; // fallen behind: hurry back in
+            return MathF.Min(e.u.speed, e.squadSpd > 0 ? e.squadSpd : e.u.speed);
+        }
+
         public void CmdMove(IEnumerable<int> ids, float x, float y, bool amove = false, bool queued = false)
         {
             var units = ids.Select(Get).Where(e => e != null && e.kind == "unit").ToList();
@@ -856,7 +913,7 @@ namespace Lanternfall.Sim
             }
             var wp = e.path[0];
             float dx = wp.x - e.x, dy = wp.y - e.y, d = Hypot(dx, dy);
-            float sp = u.speed * dt;
+            float sp = (e.bearer != 0 ? SquadPace(e) : u.speed) * dt;
             if (u.domain == Domain.Ground) { var t = terrain[TileOf(e.x, e.y)]; if (t == T_MARSH || t == T_SHALLOW) sp *= 0.7f; else if (t == T_SAND) sp *= 0.9f; }
             if (e.slowT > 0) { sp *= 0.5f; e.slowT -= dt; }
             if (d <= sp)
