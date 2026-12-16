@@ -59,3 +59,7 @@ Template:
 - **Asked:** Damon's ideas list should live in the Claude project, not on GitHub.
 - **Decided:** removed the Ideas column, its briefs and the idea log entries (an exception to the append-only rule, at Damon's request). The ideas list now lives in the project's files, outside the repo. Ideas only come onto the roadmap when Damon picks one to build.
 - **Shipped:** this commit.
+## 2026-12-16: Title mist, GPU sprites, weather
+- **Asked:** better menu mist (picked mockup C, ground mist); then move units, trees and buildings onto the GPU, then weather. Damon said no day-night cycle.
+- **Decided:** upright world objects became Pixi sprites in depth order (cached art as textures; animated one-offs like beasts and objectives get a small per-frame canvas). Flat things stay on the world canvas; building markers (banner, level pips, scaffolding) moved to the top canvas. Weather upgraded on the existing events rather than adding new ones: storm = GPU rain, splashes, wet grade, wind, lightning flash; fog = world-space fog-bank shader lit by lamps.
+- **Shipped:** ebff71e (mist), 20394db (sprites; draw time about 25% lower with 250 units), 1ce5fab (weather) on `claude/pixi-renderer`; exe and preview rebuilt.
