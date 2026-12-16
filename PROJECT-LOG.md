@@ -34,3 +34,8 @@ Template:
 - **Asked:** apply the "agents forget why you built something" tip (two markdown files) to this project and to every future project.
 - **Decided:** add BRAIN.md as the single front door, linked from CLAUDE.md and AGENTS.md; PROJECT-LOG.md append-only with asked/decided/shipped; ROADMAP.md as a markdown board with `[[briefs]]`. Backfilled this log from earlier sessions. Skipped the paid "Granular" app the video promotes; plain files in the repo do the same job for any agent. A reusable skill was proposed so new projects get the same setup.
 - **Shipped:** this PR.
+
+## 2026-12-16: Unity paused, graphics move to PixiJS
+- **Asked:** scrap the 3D version for now because it uses too many tokens; focus on the 2D version and find a nicer way to draw it.
+- **Decided:** keep the game in the browser and swap only the drawing to PixiJS (WebGL). It reuses all the game code, so it's cheap, and it gives soft light, fog and room for effects. Godot and Unity 2D were rejected because they need a full rewrite. Step one moves the ground, darkness and lamp glows to the graphics card; units, trees and buildings still use the canvas code, drawn offscreen and uploaded each frame. The unfinished Unity port (bearers, formations, Behaviour panel, building upgrades) was saved to branch `claude/unity-bearers-port`. Damon allowed Claude to merge PRs on this repo; PR 1 (these brain files) was merged.
+- **Shipped:** e8deeb8 on `claude/pixi-renderer` (built on PR 4's branch); 9c4ab3e on `claude/unity-bearers-port`.

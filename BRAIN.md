@@ -17,4 +17,14 @@ Read this first, then follow the links you need.
 ## Project at a glance
 - Skirmish RTS where light is territory. Lamplighters (amber, burn oil for light) vs the Gloam (violet, strong in shadow). Both playable, asymmetric.
 - Browser build: TypeScript + Canvas, all art drawn in code, audio synthesised with Web Audio, bundled into one `dist/index.html`.
-- A Unity 6.4 port is in progress in `unity/` (built on Damon's computer, "Pavilion").
+- A Unity 6.4 port lives in `unity/` but is **paused** (2026-12-16): it cost too many tokens. Don't work on it unless Damon asks. Unfinished work is on branch `claude/unity-bearers-port`.
+- Graphics are moving to **PixiJS (WebGL)** step by step, on branch `claude/pixi-renderer`.
+- Claude may merge PRs on this repo (Damon, 2026-12-16).
+
+## Code map (browser build)
+- `src/game.ts`: the simulation (units, buildings, light and dark fields, orders, combat). No drawing.
+- `src/ai.ts`: the computer opponent. `src/behaviour.ts`: per-category unit rules (the Behaviour tab).
+- `src/data.ts`: unit and building stats. `src/map.ts`, `src/path.ts`: map generation and pathfinding.
+- `src/render.ts`: all drawing. `Renderer.draw()` runs ground, world objects (depth-sorted), darkness, glows, then HP bars and the minimap. `drawShape()` draws units; `gloam.ts` draws the Gloam/Taken side.
+- `src/gpu.ts`: the PixiJS layer (ground, darkness shader, additive glows). The canvas world is drawn offscreen and handed to it each frame; `?canvas` in the URL turns it off.
+- `src/main.ts`: menus, HUD, input, game loop. `build.mjs` bundles everything into `dist/index.html`.

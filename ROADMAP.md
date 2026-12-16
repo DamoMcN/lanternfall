@@ -4,7 +4,10 @@ Headings are columns, bullets are cards. `[[name]]` opens `briefs/name.md`.
 Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
-- Port the game to Unity 6.4 in `unity/` [[unity-port]]
+- Draw the game with PixiJS (WebGL): ground, darkness and glows done; next units, trees and buildings
+
+## Paused
+- Port the game to Unity 6.4 in `unity/` [[unity-port]] (too many tokens; unfinished work on `claude/unity-bearers-port`)
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
@@ -20,3 +23,5 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Firebreaks (key G)
 - Renamed to Lanternfall
 - Project log, roadmap and brain files
+- Light bearers, formations, Behaviour tab, building upgrades (PR 3)
+- The Last Watch vs the Taken redesign, snatchers (PR 4)
