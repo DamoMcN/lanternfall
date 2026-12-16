@@ -65,7 +65,7 @@ addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor
 addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
   attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
 addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
-  attack: { type: 'magic', dmg: 34, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area. Leads formations: right-click her with units selected and they follow inside her light.' }));
+  attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area. Leads formations: right-click her with units selected and they follow inside her light.' }));
 
 addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
@@ -96,7 +96,7 @@ addU(U({ key: 'wraith', name: 'Wraithwing', faction: 'G', domain: 'air', armor: 
 addU(U({ key: 'umbral', name: 'Umbral Ray', faction: 'G', domain: 'air', armor: 'air', hp: 1000, speed: 1.7, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
   attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb' }, dark: 8, sight: 10, desc: 'Vast sky-ray. Drops void-eggs and swallows the light.' }));
 addU(U({ key: 'murk', name: 'Mother Murk', faction: 'G', armor: 'hero', hp: 1000, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.45, hero: true,
-  attack: { type: 'magic', dmg: 32, range: 4.5, cd: 1.1, targets: ALL, proj: 'voidbolt' }, dark: 6, sight: 10, ability: 'swallow', desc: 'Hero. [F] Swallow the Light: a well of night that drains Lamplighters and births Shades.' }));
+  attack: { type: 'magic', dmg: 19, range: 4.5, cd: 1.1, targets: ALL, proj: 'voidbolt' }, dark: 6, sight: 10, ability: 'swallow', desc: 'Hero. [F] Swallow the Light: a well of night that drains Lamplighters and births Shades.' }));
 
 addU(U({ key: 'gloomcarrier', name: 'Gloom Carrier', faction: 'G', hp: 90, speed: 2.3, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, dark: 4.5, sight: 8, desc: 'Hauls a sac of living night. Barely fights. Leads a formation: right-click it with units selected and they follow inside its darkness.' }));
