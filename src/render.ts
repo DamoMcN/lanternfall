@@ -35,6 +35,7 @@ export class Renderer {
   dark: HTMLCanvasElement; darkCtx: CanvasRenderingContext2D; darkImg: ImageData;
   glow: HTMLCanvasElement; glowCtx: CanvasRenderingContext2D; glowImg: ImageData;
   mini: HTMLCanvasElement; miniCtx: CanvasRenderingContext2D; miniBase: HTMLCanvasElement;
+  flash = 0; rainAmt = 0; seenBolts = new WeakSet<object>();
   t = 0; rain: { x: number; y: number; s: number }[] = []; fogBlobs: { x: number; y: number; r: number; v: number }[] = [];
   motes: { x: number; y: number; z: number; t: number; c: string }[] = [];
   glowSprites: Record<string, HTMLCanvasElement> = {};
@@ -283,9 +284,18 @@ export class Renderer {
     this.drawWeather(dt);
     if (this.dragBox) { const [x0, y0, x1, y1] = this.dragBox; ctx.strokeStyle = '#9fffa0'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(120,255,140,0.08)'; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
     this.drawMinimap();
-    if (gpu) gpu.render(tileM, groundDirty, overlaysDirty, this.t);
+    if (gpu) { this.atmos(gpu, dt); gpu.render(tileM, groundDirty, overlaysDirty, this.t); }
   }
 
+  /** Weather on the graphics card: rolling fog banks, rain, lightning flashes. */
+  atmos(gpu: Gpu, dt: number) {
+    const g = this.g, ev = g.event, fade = ev ? Math.min(1, ev.t / 4, (ev.life - ev.t) / 4) : 0;
+    for (const f of g.fx) if (f.kind === 'bolt' && !this.seenBolts.has(f)) { this.seenBolts.add(f); this.flash = 1; }
+    this.flash = Math.max(0, this.flash - dt * 3.2);
+    this.rainAmt = ev?.kind === 'storm' ? fade : 0;
+    gpu.atmos(dt, this.cam.W, this.cam.H, { amb: [0, 0, 0], lift: 0, deep: 0, tint: [1, 1, 1],
+      fog: ev?.kind === 'fog' ? fade : 0, rain: this.rainAmt, flash: this.flash * (Math.random() < 0.85 ? 1 : 0.4) });
+  }
   // ---------------------------------------------------------------- world objects
   /** Draw something animated into its own small canvas and show it as a GPU sprite, so it sorts with the trees and units. */
   dynDraw(key: string, wx: number, wy: number, hw: number, up: number, down: number, fn: () => void) {
@@ -317,7 +327,7 @@ export class Renderer {
       else for (let k = 0; k < 3; k++) { const w = 14 - k * 3.5, top = -(18 + k * 10) - 12, bot = -(8 + k * 10); c.fillStyle = k % 2 ? hi : base; c.beginPath(); c.moveTo(0, top); c.lineTo(w, bot); c.lineTo(-w, bot); c.closePath(); c.fill(); }
     });
     // wind: shear the tree about its base so the crown sways
-    const k = 0.07 * Math.sin(this.t * 1.1 + x * 0.35 + y * 0.22) + 0.025 * Math.sin(this.t * 2.9 + d);
+    const wind = 1 + this.rainAmt * 1.6; const k = (0.07 * Math.sin(this.t * (1.1 + this.rainAmt) + x * 0.35 + y * 0.22) + 0.025 * Math.sin(this.t * 2.9 + d)) * wind - this.rainAmt * 0.05;
     if (this.gpu) { this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, sc / 2, sc / 2, 0, Math.asin(Math.max(-0.5, Math.min(0.5, -k)))); return; }
     const c = this.ctx; c.save(); c.transform(1, 0, -k, 1, px, py); c.drawImage(sp.c, -sp.ax * sc, -sp.ay * sc, sp.w * sc, sp.h * sc); c.restore();
   }
@@ -963,6 +973,7 @@ export class Renderer {
     const g = this.g, c = this.ctx, W = this.cam.W, H = this.cam.H;
     const ev = g.event?.kind;
     const fade = g.event ? Math.min(1, g.event.t / 4, (g.event.life - g.event.t) / 4) : 0;
+    if (this.gpu && (ev === 'storm' || ev === 'fog')) return; // drawn on the graphics card
     if (ev === 'storm') {
       c.strokeStyle = `rgba(160,180,220,${0.35 * fade})`; c.lineWidth = 1;
       c.beginPath(); for (const r of this.rain) { r.y += dt * 1.6 * r.s; r.x -= dt * 0.25 * r.s; if (r.y > 1) { r.y = 0; r.x = Math.random() * 1.2; } if (r.x < 0) r.x += 1.2; const x = r.x * W, y = r.y * H; c.moveTo(x, y); c.lineTo(x - 6, y + 18 * r.s); } c.stroke();

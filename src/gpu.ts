@@ -13,7 +13,7 @@ void main() { mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformM
 const FRAG = `
 precision highp float;
 in vec2 vUV; out vec4 finalColor;
-uniform sampler2D uDark; uniform sampler2D uGlow; uniform float uTime; uniform float uN;
+uniform sampler2D uDark; uniform sampler2D uGlow; uniform float uTime; uniform float uN; uniform vec3 uAmb; uniform float uLift; uniform float uDeep;
 vec4 cubic(float v) { vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v; vec4 s = n * n * n; float x = s.x; float y = s.y - 4.0 * s.x; float z = s.z - 4.0 * s.y + 6.0 * s.x; return vec4(x, y, z, 6.0 - x - y - z) * (1.0 / 6.0); }
 // smooth B-spline sampling: the light field is stored per tile; this turns it into round, soft pools
 vec4 bicubic(sampler2D t, vec2 uv) {
@@ -71,6 +71,24 @@ void main() {
   finalColor = vec4(col * m, 0.0);
 }`;
 
+// rolling fog banks in world space; lamplight glows inside them
+const FOG = `
+precision highp float;
+in vec2 vUV; out vec4 finalColor;
+uniform sampler2D uGlow; uniform sampler2D uDark; uniform float uTime; uniform float uN; uniform float uFog;
+${NOISE}
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 17.0; a *= 0.5; } return v; }
+void main() {
+  vec2 p = vUV * uN;
+  vec2 q = vec2(fbm(p * 0.07 + vec2(uTime * 0.03, uTime * 0.012)), fbm(p * 0.07 + vec2(4.1, 2.3) - uTime * 0.02));
+  float n = fbm(p * 0.11 + q * 2.2 + vec2(uTime * 0.05, 0.0)), n2 = fbm(p * 0.35 - vec2(uTime * 0.09, uTime * 0.03));
+  float d = smoothstep(0.38, 0.75, n * 0.75 + n2 * 0.35);
+  vec3 lit = texture(uGlow, vUV).rgb; float dark = texture(uDark, vUV).a;
+  vec3 col = vec3(0.3, 0.32, 0.4) * (0.45 + 0.55 * (1.0 - dark)) + lit * 1.1;
+  float a = d * uFog * 0.8;
+  finalColor = vec4(col * a, a);
+}`;
+
 const FILTER_VERT = `
 in vec2 aPosition; out vec2 vTextureCoord;
 uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform vec4 uOutputTexture;
@@ -85,9 +103,10 @@ void main() {
 const GRADE = `
 precision highp float;
 in vec2 vTextureCoord; out vec4 finalColor;
-uniform sampler2D uTexture; uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform float uTime;
+uniform sampler2D uTexture; uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform float uTime; uniform vec3 uTint; uniform float uWet;
 void main() {
   vec4 c = texture(uTexture, vTextureCoord);
+  c.rgb *= uTint; c.rgb = mix(c.rgb, c.rgb * vec3(0.8, 0.88, 1.02), uWet);
   vec2 suv = vTextureCoord * uInputSize.xy / uOutputFrame.zw;
   float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
   vec3 warm = mix(vec3(l), c.rgb, 1.18) * vec3(1.07, 1.0, 0.86);
@@ -111,7 +130,11 @@ export class Gpu {
   // world objects (trees, rocks, buildings, units) as sprites, in depth order
   objs = new Container(); opool: Sprite[] = []; oused = 0; texs = new WeakMap<HTMLCanvasElement, Texture>(); clips = new Map<string, Texture>();
   dyns = new Map<string, { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: Texture; hit: boolean }>();
-  uni = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uN: { value: N, type: 'f32' } });
+  uni = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uN: { value: N, type: 'f32' }, uAmb: { value: new Float32Array([0, 0, 0]), type: 'vec3<f32>' },
+    uLift: { value: 0, type: 'f32' }, uDeep: { value: 0, type: 'f32' }, uFog: { value: 0, type: 'f32' } });
+  gradeU = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uTint: { value: new Float32Array([1, 1, 1]), type: 'vec3<f32>' }, uWet: { value: 0, type: 'f32' } });
+  fog!: Mesh<MeshGeometry, Shader>; weather = new Container(); flashSp!: Sprite; dropTex!: Texture; ringTex!: Texture;
+  drops: { sp: Sprite; x: number; y: number; s: number }[] = []; rings: { sp: Sprite; t: number }[] = []; ringAcc = 0;
 
   async init(host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
@@ -135,11 +158,16 @@ export class Gpu {
     this.shadowTex = Texture.from(sc);
     // screen effects: bloom on lamps and fire, then the colour grade
     this.fx = !/[?&]nofx\b/.test(location.search) && SETTINGS.gfx === 'full';
-    this.grade = Filter.from({ gl: { vertex: FILTER_VERT, fragment: GRADE }, resources: { g: new UniformGroup({ uTime: { value: 0, type: 'f32' } }) } });
+    this.grade = Filter.from({ gl: { vertex: FILTER_VERT, fragment: GRADE }, resources: { g: this.gradeU } });
     if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.65, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
     for (const k in glowSprites) this.glowKinds[k] = Texture.from(glowSprites[k]);
+    const fshader = Shader.from({ gl: { vertex: VERT, fragment: FOG }, resources: { uGlow: this.glowTex.source, uDark: this.darkTex.source, u: this.uni } });
+    this.fog = new Mesh({ geometry: geom, shader: fshader }); this.fog.visible = false;
+    { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d')!; const gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(170,190,230,0)'); gr.addColorStop(1, 'rgba(200,215,245,0.9)'); x.fillStyle = gr; x.fillRect(1, 0, 2, 64); this.dropTex = Texture.from(c); }
+    { const c = document.createElement('canvas'); c.width = 32; c.height = 16; const x = c.getContext('2d')!; x.strokeStyle = 'rgba(190,210,240,0.9)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(16, 8, 14, 6, 0, 0, Math.PI * 2); x.stroke(); this.ringTex = Texture.from(c); }
+    this.flashSp = new Sprite(Texture.WHITE); this.flashSp.tint = 0xc8d4ff; this.flashSp.blendMode = 'add'; this.flashSp.alpha = 0; this.weather.addChild(this.flashSp);
     this.makeWorld(window.innerWidth, window.innerHeight);
-    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.glows);
+    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
     this.ready = true;
   }
   makeWorld(w: number, h: number) {
@@ -195,6 +223,23 @@ export class Gpu {
     this.used++; sp.visible = true; sp.texture = this.glowKinds[kind] || this.glowKinds.amber;
     sp.position.set(x, y); sp.width = sp.height = s * 2; sp.alpha = a;
   }
+  /** Time of night, fog, rain and lightning for this frame. */
+  atmos(dt: number, w: number, h: number, o: { amb: number[]; lift: number; deep: number; fog: number; rain: number; flash: number; tint: number[] }) {
+    const u = this.uni.uniforms; (u.uAmb as Float32Array).set(o.amb); u.uLift = o.lift; u.uDeep = o.deep; u.uFog = o.fog; this.fog.visible = o.fog > 0.01;
+    const gu = this.gradeU.uniforms; (gu.uTint as Float32Array).set(o.tint); gu.uWet = o.rain * 0.6;
+    this.flashSp.width = w; this.flashSp.height = h; this.flashSp.alpha = o.flash * 0.14;
+    // rain: slanted streaks falling across the screen, and little rings where they land
+    const n = Math.round(o.rain * 650);
+    while (this.drops.length < n) { const sp = new Sprite(this.dropTex); sp.anchor.set(0.5, 0); sp.rotation = 0.22; sp.blendMode = 'add'; this.weather.addChild(sp); this.drops.push({ sp, x: Math.random() * (w + 300), y: Math.random() * h, s: 0.55 + Math.random() * 0.75 }); }
+    for (let i = 0; i < this.drops.length; i++) {
+      const d = this.drops[i]; if (i >= n) { d.sp.visible = false; continue; }
+      d.y += dt * 1150 * d.s; d.x -= dt * 260 * d.s; if (d.y > h) { d.y = -70; d.x = Math.random() * (w + 300); }
+      d.sp.visible = true; d.sp.position.set(d.x, d.y); d.sp.scale.set(1, 0.5 + d.s * 0.7); d.sp.alpha = 0.32 * d.s;
+    }
+    this.ringAcc += dt * o.rain * 90;
+    while (this.ringAcc >= 1) { this.ringAcc--; let r = this.rings.find(r => r.t >= 0.4); if (!r) { r = { sp: new Sprite(this.ringTex), t: 1 }; r.sp.anchor.set(0.5); r.sp.blendMode = 'add'; this.weather.addChild(r.sp); this.rings.push(r); } r.t = 0; r.sp.position.set(Math.random() * w, h * 0.1 + Math.random() * h * 0.9); }
+    for (const r of this.rings) { r.t += dt; r.sp.visible = r.t < 0.4; if (r.sp.visible) { r.sp.scale.set(0.25 + r.t * 2.2); r.sp.alpha = (1 - r.t / 0.4) * 0.35; } }
+  }
   /** Draw the frame. tile = the iso transform for one map tile (canvas setTransform order). */
   render(tile: number[], groundDirty: boolean, overlaysDirty: boolean, time: number) {
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
@@ -206,8 +251,8 @@ export class Gpu {
     this.worldTex.source.update();
     const [a, b, c, d, e, f] = tile, k = this.groundTex.width / N;
     this.ground.setFromMatrix(new Matrix(a / k, b / k, c / k, d / k, e, f));
-    this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f));
-    (this.grade.resources.g as UniformGroup).uniforms.uTime = time;
+    this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.fog.setFromMatrix(new Matrix(a, b, c, d, e, f));
+    this.gradeU.uniforms.uTime = time;
     this.uni.uniforms.uTime = time;
     this.app.render();
   }
