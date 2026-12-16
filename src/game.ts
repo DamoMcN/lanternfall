@@ -2,7 +2,7 @@
 import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, UNIT_HP_MULT, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost } from './data';
 import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
-import { findPath } from './path';
+import { findPath, lastCut as pathCut } from './path';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number }
 export interface Ent {
@@ -11,7 +11,7 @@ export interface Ent {
   // unit
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep'; id: number; tile: number };
-  fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
+  fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
@@ -172,6 +172,48 @@ export class Game {
   passGround = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.trees[i] <= 0 && this.occ[i] === 0; };
   passSea = (i: number) => { const t = this.terrain[i]; return (t === T_WATER || t === T_SHALLOW || t === T_BRIDGE) && this.occ[i] === 0; };
   passAir = (_i: number) => true;
+  /** Connected areas of ground or water (tiles a unit can walk between), rebuilt at most once a second as trees fall and buildings rise. */
+  regionCache: Record<string, { t: number; lab: Int32Array }> = {};
+  regions(d: Domain): Int32Array {
+    const c = this.regionCache[d]; if (c && this.time - c.t < 1) return c.lab;
+    const pass = this.passFor(d), lab = new Int32Array(N * N).fill(-1), q = new Int32Array(N * N);
+    let id = 0;
+    for (let s = 0; s < N * N; s++) {
+      if (lab[s] >= 0 || !pass(s)) continue;
+      let h = 0, t = 0; q[t++] = s; lab[s] = id;
+      while (h < t) {
+        const i = q[h++], x = i % N, y = (i / N) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+          const j = ny * N + nx; if (lab[j] >= 0 || !pass(j)) continue;
+          if (dx && dy && (!pass(y * N + nx) || !pass(ny * N + x))) continue; // same corner rule as the pathfinder
+          lab[j] = id; q[t++] = j;
+        }
+      }
+      id++;
+    }
+    this.regionCache[d] = { t: this.time, lab };
+    return lab;
+  }
+  /** The nearest point to (x, y) that a unit can actually walk or sail to; the point itself when it is reachable. */
+  reachablePoint(e: Ent, x: number, y: number): { x: number; y: number; moved: boolean } {
+    const d = e.u?.domain; if (!d || d === 'air') return { x, y, moved: false };
+    const lab = this.regions(d), r = this.inMap(e.x, e.y) ? lab[this.tileOf(e.x, e.y)] : -1;
+    if (r < 0) return { x, y, moved: false }; // standing somewhere odd (on a fresh foundation): let the pathfinder sort it out
+    if (this.inMap(x, y) && lab[this.tileOf(x, y)] === r) return { x, y, moved: false };
+    const gx = Math.floor(x), gy = Math.floor(y);
+    for (let rad = 1; rad <= 40; rad++) {
+      let best = -1, bd = 1e9;
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+        const tx = gx + dx, ty = gy + dy; if (tx < 0 || ty < 0 || tx >= N || ty >= N) continue;
+        const j = ty * N + tx; if (lab[j] !== r) continue;
+        const dd = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2; if (dd < bd) { bd = dd; best = j; }
+      }
+      if (best >= 0) return { x: best % N + 0.5, y: ((best / N) | 0) + 0.5, moved: true };
+    }
+    return { x: e.x, y: e.y, moved: true };
+  }
   passFor(d: Domain) { return d === 'ground' ? this.passGround : d === 'sea' ? this.passSea : this.passAir; }
 
   // ------------------------------------------------------------ queries
@@ -349,12 +391,23 @@ export class Game {
   cmdAttack(ids: number[], target: number, queued = false) {
     for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit' || !u.u!.attack) { if (u && u.kind === 'unit') { const t = this.get(target); if (t) this.setOrder(u, { type: 'move', x: t.x, y: t.y }, queued); } continue; } this.setOrder(u, { type: 'attack', target }, queued); }
   }
-  cmdGather(ids: number[], target: number, tile: number) {
-    for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }); }
+  cmdGather(ids: number[], target: number, tile: number, queued = false) {
+    for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }, queued); }
   }
   cmdStop(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'idle' }; u.queue = []; u.path = undefined; u.tgt = undefined; } } }
   cmdHold(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'hold' }; u.queue = []; u.path = undefined; } } }
-  cmdPatrol(ids: number[], x: number, y: number) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') this.setOrder(u, { type: 'patrol', x, y, x2: u.x, y2: u.y }); } }
+  cmdPatrol(ids: number[], x: number, y: number, queued = false) {
+    for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit') continue; const from = (queued && this.queueEnd(u)) || { x: u.x, y: u.y }; this.setOrder(u, { type: 'patrol', x, y, x2: from.x, y2: from.y }, queued); }
+  }
+  /** Where an order sends its unit, for drawing the Shift-queue line (null for orders with no place). */
+  orderPoint(o: Order): { x: number; y: number } | null {
+    if (o.type === 'move' || o.type === 'amove' || o.type === 'patrol') return { x: o.x!, y: o.y! };
+    if (o.type === 'gather' && !o.target && o.tile) return { x: o.tile % N + 0.5, y: ((o.tile / N) | 0) + 0.5 };
+    if (o.type === 'attack' || o.type === 'build' || o.type === 'gather' || o.type === 'follow') { const t = this.get(o.target); return t && !t.dead ? { x: t.x, y: t.y } : null; }
+    return null;
+  }
+  /** The last place a unit's current orders take it: a new Shift-queued order starts from here. */
+  queueEnd(u: Ent) { for (const o of [...u.queue!].reverse()) { const p = this.orderPoint(o); if (p) return p; } return u.order ? this.orderPoint(u.order) : null; }
   /** Scout on its own inside a border box [x0, y0, x1, y1] (world tiles): heads for the nearest unexplored ground, then wanders. */
   cmdExplore(ids: number[], box: number[]) {
     const b = [Math.max(0, Math.min(box[0], box[2])), Math.max(0, Math.min(box[1], box[3])), Math.min(N, Math.max(box[0], box[2])), Math.min(N, Math.max(box[1], box[3]))];
@@ -372,7 +425,7 @@ export class Game {
     }
     return best || any;
   }
-  cmdFollow(ids: number[], leaderId: number): number {
+  cmdFollow(ids: number[], leaderId: number, queued = false): number {
     const L = this.get(leaderId); if (!L || L.kind !== 'unit' || !L.u!.bearer) return 0;
     if (L.order!.type === 'follow') this.setOrder(L, { type: 'idle' }); // a leader never follows
     if (!L.fmode) L.fmode = (this.bearerRule(L.owner, 'fmode') as any) || 'hold';
@@ -381,7 +434,7 @@ export class Game {
       const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner || u.u!.solo) continue;
       if (u.u!.bearer && (u.nFollow || 0) > 0) continue; // leaders stay leaders
       if ((u.u!.domain === 'sea') !== (L.u!.domain === 'sea')) continue;
-      this.setOrder(u, { type: 'follow', target: L.id }); n++;
+      this.setOrder(u, { type: 'follow', target: L.id }, queued); n++;
     }
     this.formationTick();
     return n;
@@ -404,9 +457,12 @@ export class Game {
     if (owner === this.human) this.onEvent('sfx', { name: 'place', x: e.x, y: e.y });
     return true;
   }
-  cmdRepair(ids: number[], target: number) { for (const id of ids) { const u = this.get(id); if (u && u.u?.worker) this.setOrder(u, { type: 'build', target }); } }
+  cmdRepair(ids: number[], target: number, queued = false) { for (const id of ids) { const u = this.get(id); if (u && u.u?.worker) this.setOrder(u, { type: 'build', target }, queued); } }
   setOrder(u: Ent, o: Order, queued = false) {
-    if (queued && u.order!.type !== 'idle' && u.order!.type !== 'hold') { u.queue!.push(o); return; }
+    // a place the unit can't get to (across water, inside a forest or cliff ring): go to the closest spot it can reach instead
+    if ((o.type === 'move' || o.type === 'amove' || o.type === 'patrol') && u.kind === 'unit') { const p = this.reachablePoint(u, o.x!, o.y!); if (p.moved) { o.x = p.x; o.y = p.y; } }
+    // Shift-queue: add after the current orders. Following a bearer never ends, so a queued order replaces it.
+    if (queued && u.order!.type !== 'idle' && u.order!.type !== 'hold' && u.order!.type !== 'follow') { u.queue!.push(o); return; }
     u.order = o; u.queue = []; u.path = undefined; u.tgt = undefined; u.stuckT = 0; u.anchor = undefined; u.fGoal = undefined;
     if (o.type === 'patrol' && o.x2 === undefined) { o.x2 = u.x; o.y2 = u.y; }
   }
@@ -480,6 +536,12 @@ export class Game {
     const b = this.get(bid); if (!b || !b.prod![idx]) return;
     const q = b.prod!.splice(idx, 1)[0]; const p = this.players[b.owner];
     this.refund(p, this.itemCost(q));
+  }
+  /** Reorder a production queue: the item at `from` moves to `to`. Partial progress stays with the item. */
+  moveTrain(bid: number, from: number, to: number) {
+    const b = this.get(bid); if (!b || !b.prod![from]) return;
+    to = Math.max(0, Math.min(b.prod!.length - 1, to)); if (to === from) return;
+    const [it] = b.prod!.splice(from, 1); b.prod!.splice(to, 0, it);
   }
   cancelBuilding(bid: number) {
     const b = this.get(bid); if (!b || b.built) return;
@@ -1086,14 +1148,14 @@ export class Game {
           if (p && p.length && goalOk) p[p.length - 1] = { x, y };
         }
         e.path = p || [];
-        if (e.path.length) { const lp = e.path[e.path.length - 1]; const gd = bldg ? this.distPoint(bldg, lp.x, lp.y) : Math.hypot(lp.x - x, lp.y - y); if (gd > 2.5) e.pathT = this.time + 1.2; }
+        e.partial = false; if (e.path.length) { const lp = e.path[e.path.length - 1]; const gd = bldg ? this.distPoint(bldg, lp.x, lp.y) : Math.hypot(lp.x - x, lp.y - y); if (gd > 2.5) { e.pathT = this.time + 1.2; e.partial = !bldg && !pathCut; } }
         if (!e.path.length) { if (!bldg && Math.hypot(e.x - x, e.y - y) < 1.5) return true; e.stuckT = (e.stuckT || 0) + 1; if (e.stuckT! > 3) { e.stuckT = 0; return true; } return false; }
       }
     }
     const wp = e.path[0];
     const dx = wp.x - e.x, dy = wp.y - e.y, d = Math.hypot(dx, dy);
     const sp = this.unitSpeed(e, dt);
-    if (d <= sp) { e.x = wp.x; e.y = wp.y; e.path.shift(); if (!e.path.length) { if (bldg) return this.distTo(e, bldg) < 1.2; return Math.hypot(e.x - x, e.y - y) < 0.6; } }
+    if (d <= sp) { e.x = wp.x; e.y = wp.y; e.path.shift(); if (!e.path.length) { if (bldg) return this.distTo(e, bldg) < 1.2; if (e.partial) { e.partial = false; return true; } return Math.hypot(e.x - x, e.y - y) < 0.6; } }
     else {
       const nx = e.x + dx / d * sp, ny = e.y + dy / d * sp;
       if (u.domain === 'air' || pass(this.tileOf(nx, ny))) { e.x = nx; e.y = ny; }

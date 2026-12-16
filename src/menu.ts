@@ -14,7 +14,7 @@ const MAP_DESC: Record<string, string> = {
   highlands: 'Dry ground and rock ridges. Little water, long marches, fire spreads fast.',
 };
 const SIDE_DESC: Record<string, string> = {
-  L: 'Keepers of the last lamps. Burn oil to push back the night and build only in your light. Your folk wither in the dark. Hero: Lady Wick.',
+  L: 'Keepers of the last lamps. Burn oil to push back the night and build only in your light. Your folk wither in the dark. Hero: Sister Cinder.',
   G: 'What the dark has claimed. Build only in your darkness, heal in shadow and burn in strong light. Hero: Mother Murk.',
 };
 

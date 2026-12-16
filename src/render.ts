@@ -1,7 +1,7 @@
 // Isometric canvas renderer
-import { Game, Ent } from './game';
+import { Game, Ent, Order } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
-import { PAL, BLDGS } from './data';
+import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
 import { Gpu } from './gpu';
@@ -43,6 +43,7 @@ export class Renderer {
   placing: { key: string; tx: number; ty: number; ok: boolean } | null = null;
   targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
   pings: { x: number; y: number; t: number; c: string }[] = [];
+  shiftHeld = false; // Shift shows every selected unit's order line
   dirtyTex = new Set<number>(); lastLightT = -1;
   embers: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number }[] = [];
   mainCtx: CanvasRenderingContext2D; gpu: Gpu | null = null; // the graphics-card layer, once it has started
@@ -277,6 +278,7 @@ export class Renderer {
       if (e.kind === 'unit' && e.rank) this.drawRank(e);
     }
     this.drawRally();
+    this.drawQueues();
     if (this.placing) this.drawGhost();
     for (let i = this.pings.length - 1; i >= 0; i--) { const p = this.pings[i]; p.t += dt; if (p.t > 0.6) { this.pings.splice(i, 1); continue; } const [px, py] = cam.toScreen(p.x, p.y); ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, (1 - p.t / 0.6) * 18 * z, (1 - p.t / 0.6) * 9 * z, 0, 0, Math.PI * 2); ctx.stroke(); }
     this.drawExploreBorders();
@@ -707,6 +709,43 @@ export class Renderer {
     const top = gy - ((e.u!.domain === 'air' ? 48 : 0) + e.u!.size * 60 + 28) * z;
     c.fillStyle = '#ffd700';
     for (let k = 0; k < e.rank!; k++) { const x = gx - (e.rank! - 1) * 4 + k * 8; c.beginPath(); c.moveTo(x - 3, top); c.lineTo(x, top - 3); c.lineTo(x + 3, top); c.lineTo(x, top - 1.5); c.fill(); }
+  }
+  /** Shift-queued orders: a line from each selected unit through every order it still has, with a dot at each stop. */
+  drawQueues() {
+    const c = this.ctx, g = this.g, cam = this.cam, G = g.players[g.human]?.faction === 'G';
+    // muted, lamp-lit tones so the path reads as a faint trail on the ground rather than a UI overlay
+    const col: Record<string, string> = G
+      ? { move: '196,208,228', amove: '210,140,130', attack: '220,110,100', patrol: '160,184,214', gather: '140,200,190', build: '200,200,170', return: '140,200,190', follow: '220,226,240' }
+      : { move: '255,208,140', amove: '235,130,80', attack: '225,95,70', patrol: '180,190,215', gather: '170,210,160', build: '245,205,120', return: '170,210,160', follow: '255,224,150' };
+    // one trail per group: units heading through the same places (a squad, or units ordered together) share a line
+    const groups = new Map<string, { n: number; x: number; y: number; orders: Order[]; pts: ({ x: number; y: number; n: number } | null)[] }>();
+    let count = 0;
+    for (const id of this.selection) {
+      if (++count > 120) break;
+      const e = g.get(id); if (!e || e.kind !== 'unit' || e.owner !== g.human || !e.order) continue;
+      const orders = [e.order, ...(e.queue || [])]; if (orders.length < 2 && !this.shiftHeld) continue; // one order: only while Shift is down
+      const pts = orders.map(o => g.orderPoint(o)); if (!pts.some(Boolean)) continue;
+      const key = (e.squad && this.selection.has(e.squad) ? 'sq' + e.squad + ':' + orders.length : '') || orders.map((o, k) => o.type + (pts[k] ? Math.round(pts[k]!.x / 6) + ',' + Math.round(pts[k]!.y / 6) : '')).join('|');
+      let gr = groups.get(key);
+      if (!gr) groups.set(key, gr = { n: 0, x: 0, y: 0, orders, pts: pts.map(p => p && { x: 0, y: 0, n: 0 }) });
+      gr.n++; gr.x += e.x; gr.y += e.y; pts.forEach((p, k) => { const q = gr!.pts[k]; if (p && q) { q.x += p.x; q.y += p.y; q.n++; } });
+    }
+    c.save(); c.lineWidth = 1.6; c.lineCap = 'round'; c.setLineDash([1, 7]);
+    for (const gr of groups.values()) {
+      let [px, py] = cam.toScreen(gr.x / gr.n, gr.y / gr.n);
+      gr.orders.forEach((o, k) => {
+        const pt = gr.pts[k]; if (!pt || !pt.n) return; const rgb = col[o.type] || '210,200,180';
+        const [x, y] = cam.toScreen(pt.x / pt.n, pt.y / pt.n);
+        c.strokeStyle = `rgba(${rgb},0.38)`; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
+        if (o.type === 'patrol' && o.x2 !== undefined) { const [bx, by] = cam.toScreen(o.x2, o.y2!); c.strokeStyle = `rgba(${rgb},0.2)`; c.beginPath(); c.moveTo(x, y); c.lineTo(bx, by); c.stroke(); }
+        // waypoint: a small flattened ring lying on the ground, with a faint glow
+        c.setLineDash([]); c.strokeStyle = `rgba(${rgb},0.55)`; c.shadowColor = `rgba(${rgb},0.6)`; c.shadowBlur = 6;
+        c.beginPath(); c.ellipse(x, y, 5 * cam.zoom, 2.5 * cam.zoom, 0, 0, Math.PI * 2); c.stroke();
+        c.shadowBlur = 0; c.setLineDash([1, 7]);
+        px = x; py = y;
+      });
+    }
+    c.restore();
   }
   drawRally() {
     const c = this.ctx; for (const id of this.selection) { const b = this.g.get(id); if (!b || b.kind !== 'bldg' || !b.rally || b.owner !== this.g.human) continue; const [x0, y0] = this.cam.toScreen(b.x, b.y); const [x1, y1] = this.cam.toScreen(b.rally.x, b.rally.y); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(160,255,160,0.6)'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]); c.fillStyle = '#8f8'; c.fillRect(x1, y1 - 14, 2, 14); c.fillRect(x1 + 2, y1 - 14, 8, 5); }
@@ -1326,6 +1365,49 @@ function wheel(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: 
 function waterRing(c: CanvasRenderingContext2D, r: number, t: number) { c.strokeStyle = `rgba(180,220,255,${0.3 + 0.2 * Math.sin(t * 3)})`; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 2, r, r * 0.3, 0, 0, Math.PI * 2); c.stroke(); }
 
 const iconCache: Record<string, string> = {};
+/** Number of concept-art portraits made so far (the HUD redraws when it grows, replacing early fallback icons). */
+export let portraitCount = 0;
+// units whose lantern pole or brazier stands well above their head: frame lower down
+const PORTRAIT_BAND: Record<string, number[]> = { porter: [0.3, 0.38, 0.6], brazier: [0.3, 0.36, 0.6] };
+/** A building's picture from its concept art, fitted into a square. Empty string while the art loads. */
+export function bldgPic(key: string, faction: string, size = 56, lvl = 1): string {
+  const k = 'b:' + key + faction + size + ':' + lvl; if (iconCache[k]) return iconCache[k];
+  const f = faction === 'L' || faction === 'G' ? faction : BLDGS[key]?.faction || 'L';
+  const spr = hasArt(f, key) ? sprite(f, key, lvl, 256) : null; if (!spr) return '';
+  let d: Uint8ClampedArray; try { d = spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data; } catch { return ''; }
+  let x0 = spr.width, y0 = spr.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < spr.height; y++) for (let x = 0; x < spr.width; x++) if (d[(y * spr.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return '';
+  const side = Math.max(x1 - x0, y1 - y0) * 1.06, sx = (x0 + x1) / 2 - side / 2, sy = (y0 + y1) / 2 - side / 2;
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;
+  c.imageSmoothingQuality = 'high'; c.filter = 'brightness(1.2)'; c.drawImage(spr, sx, sy, side, side, 0, 0, size, size);
+  portraitCount++;
+  return iconCache[k] = cv.toDataURL();
+}
+/** A unit's portrait from its concept art: head to knees, framed square. Falls back to the drawn icon while the art loads. */
+export function unitPic(key: string, faction: string, size = 56): string {
+  const k = 'p:' + key + faction + size; if (iconCache[k]) return iconCache[k];
+  const def = UNITS[key]; const f = faction === 'L' || faction === 'G' ? faction : def?.faction || 'L';
+  const spr = hasArt(f, key) ? sprite(f, key, 1, 256) : null;
+  if (!spr) return def ? unitIcon(def.shape, faction, size) : '';
+  let d: Uint8ClampedArray; try { d = spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data; } catch { return def ? unitIcon(def.shape, faction, size) : ''; }
+  let x0 = spr.width, y0 = spr.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < spr.height; y++) for (let x = 0; x < spr.width; x++) if (d[(y * spr.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return def ? unitIcon(def.shape, faction, size) : '';
+  const bw = x1 - x0, bh = y1 - y0, W = spr.width;
+  let side: number, sx: number, sy: number;
+  if (bw > bh * 1.1 || ['boat', 'bigship', 'siege', 'airship', 'colossus'].includes(def?.shape || '')) { side = Math.max(bw, bh) * 1.04; sx = (x0 + x1) / 2 - side / 2; sy = (y0 + y1) / 2 - side / 2; }
+  else { // a figure: head and shoulders down to the waist, centred on the head rather than on a spear or lantern pole
+    const band = PORTRAIT_BAND[key] || [0, 0.08, 0.4]; // [top of crop, head rows from, to] as fractions of the figure's height
+    side = Math.max(bh * (band[0] ? 0.55 : 0.62), 24); let m = 0, n = 0;
+    for (let y = y0 + Math.floor(bh * band[1]); y < y0 + bh * band[2]; y++) for (let x = x0; x <= x1; x++) { const a = d[(y * W + x) * 4 + 3]; if (a > 40) { m += x * a; n += a; } }
+    const hx = n ? m / n : (x0 + x1) / 2; sx = hx - side / 2; sy = y0 + bh * band[0] - side * 0.04;
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;
+  c.imageSmoothingQuality = 'high'; c.filter = 'brightness(1.25) contrast(1.05)'; c.drawImage(spr, sx, sy, side, side, 0, 0, size, size);
+  portraitCount++;
+  return iconCache[k] = cv.toDataURL();
+}
 export function unitIcon(shape: string, faction: string, size = 56): string {
   const k = shape + faction + size; if (iconCache[k]) return iconCache[k];
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;

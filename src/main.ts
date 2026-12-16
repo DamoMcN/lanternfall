@@ -2,7 +2,7 @@
 import { LAYOUTS } from './map';
 import { setupScreens, SETTINGS, startMist } from './menu';
 import { Game, Ent, Mutators } from './game';
-import { Renderer, unitIcon } from './render';
+import { Renderer, unitPic, bldgPic, portraitCount } from './render';
 import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
@@ -53,14 +53,15 @@ function setupMenu() {
   ($('seed') as HTMLInputElement).value = String(menuState.seed);
   $('start').onclick = () => { sound.init(); menuState.seed = parseInt(($('seed') as HTMLInputElement).value) || 1; menuState.layout = ($('layout') as HTMLSelectElement).value; startGame(); };
   ($('reseed') as HTMLElement).onclick = () => { ($('seed') as HTMLInputElement).value = String(Math.floor(Math.random() * 99999)); };
-  $('lp-icon').innerHTML = `<img src="${unitIcon('hero', 'L', 96)}">`;
-  $('gl-icon').innerHTML = `<img src="${unitIcon('hero', 'G', 96)}">`;
+  const heroIcons = () => { $('lp-icon').innerHTML = `<img src="${unitPic('wick', 'L', 96)}">`; $('gl-icon').innerHTML = `<img src="${unitPic('murk', 'G', 96)}">`; };
+  heroIcons(); setTimeout(heroIcons, 500); setTimeout(heroIcons, 1500); // the concept art loads a moment after the menu
 }
 
 // ---- Sandbox (test mode): spawn any unit for either side, reveal the map, pause the enemy
 let sbSpawn = '', sbSide = 0, setupSandboxDraw = () => {};
 function setupSandbox() {
   const el = $('sandbox'); sbSpawn = ''; sbSide = 0;
+  document.body.classList.toggle('sandbox', !!game.mut.sandbox);
   if (!game.mut.sandbox) { el.hidden = true; return; }
   el.hidden = false;
   const side = (o: number) => o === 2 ? 'N' : game.players[o].faction;
@@ -173,9 +174,103 @@ function updateHud() {
   const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
   $('event').className = ev ? 'ev-' + ev.kind : '';
   const hero = game.get(p.heroId);
-  $('herobtn').innerHTML = hero ? `<img src="${unitIcon('hero', f, 40)}"><div class="hb"><div style="width:${hero.hp / hero.maxHp * 100}%"></div></div>${p.heroCd > 0 ? `<span class="cd">${Math.ceil(p.heroCd)}</span>` : '<span class="rdy">F</span>'}` : p.heroDeadT > 0 ? `<span class="dead">${Math.ceil(p.heroDeadT)}s</span>` : '';
+  updateSquads();
   const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;
   $('idlebtn').textContent = idle ? idle + ' idle' : ''; $('idlebtn').style.display = idle ? 'block' : 'none';
+}
+// ------------------------------------------------------------ squad panel
+// One square per squad (a bearer and the units with it) in a column at the top left, the hero's square first.
+// Army units with no bearer share one "Loose units" square at the bottom. Clicking a square selects that squad and opens
+// it to the right; the arrows on each unit move it to the squad above or below.
+interface SquadRow { leader: Ent | null; units: Ent[]; hero?: boolean }
+let squadOpen = -2; // leader id of the open row (-1 = the loose row, -2 = none)
+let squadSig = '', squadRows: SquadRow[] = [], squadLastClick = { id: -3, t: 0 };
+function squadRowsNow(): SquadRow[] {
+  const p = game.players[game.human];
+  const mine = game.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === game.human && !e.u!.worker);
+  const leaderOf = new Map<number, number>();
+  for (const e of mine) {
+    if (e.order!.type === 'follow') leaderOf.set(e.id, e.order!.target!);
+    else if (e.squad && e.squad !== e.id) leaderOf.set(e.id, e.squad);
+  }
+  const byLeader = new Map<number, Ent[]>();
+  for (const e of mine) { const l = leaderOf.get(e.id); if (l === undefined) continue; const L = game.get(l); if (!L || L.dead || L.owner !== game.human || leaderOf.has(L.id)) continue; let a = byLeader.get(l); if (!a) byLeader.set(l, a = []); a.push(e); }
+  const rows: SquadRow[] = [];
+  const hero = game.get(p.heroId);
+  const inSquad = new Set<number>();
+  if ((hero && !hero.dead) || p.heroDeadT > 0) { // the hero's square sits at the bottom, also while it waits to return
+    rows.push({ leader: hero && !hero.dead ? hero : null, units: hero ? byLeader.get(hero.id) || [] : [], hero: true });
+    if (hero) inSquad.add(hero.id); for (const a of rows[0].units) inSquad.add(a.id);
+  }
+  for (const [l, a] of [...byLeader].sort((x, y) => x[0] - y[0])) { if (hero && l === hero.id) continue; const L = game.get(l)!; rows.push({ leader: L, units: a }); inSquad.add(l); for (const u of a) inSquad.add(u.id); }
+  const loose = mine.filter(e => !inSquad.has(e.id));
+  if (mine.length) rows.push({ leader: null, units: loose }); // always there, so a unit can be sent out of its squad
+  return rows;
+}
+const rowKey = (r: SquadRow) => r.hero ? (r.leader ? r.leader.id : -4) : r.leader ? r.leader.id : -1;
+function updateSquads() {
+  const p = game.players[game.human], f = p.faction;
+  const rows = squadRowsNow();
+  if (!rows.some(r => rowKey(r) === squadOpen)) squadOpen = -2;
+  const pct = (e: Ent) => Math.round(e.hp / e.maxHp * 10);
+  const sig = rows.map(r => rowKey(r) + ':' + (r.leader ? r.leader.id + '.' + pct(r.leader) + (r.leader.fmode || '') + (R.selection.has(r.leader.id) ? 's' : '') : '') + '/' + r.units.map(u => u.id + '.' + pct(u) + (R.selection.has(u.id) ? 's' : '')).join(',')).join('|') + '#' + squadOpen + '#' + portraitCount + '#' + Math.ceil(p.heroCd) + '#' + Math.ceil(p.heroDeadT) + f;
+  if (sig === squadSig) return; squadSig = sig; squadRows = rows;
+  const hb = (e: Ent) => `<div class="hb"><div style="width:${e.hp / e.maxHp * 100}%"></div></div>`;
+  const html: string[] = [];
+  rows.forEach((r, i) => {
+    const key = rowKey(r), all = (r.leader ? [r.leader] : []).concat(r.units), open = key === squadOpen && all.length > 0;
+    const sel = all.length > 0 && all.every(u => R.selection.has(u.id));
+    let sq: string;
+    if (!r.hero && !r.leader && !r.units.length) sq = `<div class="sq empty" title="Loose units: army units with no bearer">–</div>`;
+    else if (r.hero && !r.leader) sq = `<div class="sq dead" title="Your hero returns soon">${p.heroDeadT > 0 ? Math.ceil(p.heroDeadT) + 's' : ''}</div>`;
+    else {
+      const icon = r.leader ? r.leader.key! : r.units[0].key!;
+      const avg = all.reduce((a, u) => a + u.hp / u.maxHp, 0) / all.length;
+      const mode = r.leader && r.units.length ? `<span class="md ${r.leader.fmode === 'engage' ? 'eng' : 'hold'}">${r.leader.fmode === 'engage' ? '⚔' : f === 'L' ? '☀' : '☾'}</span>` : '';
+      const hk = r.hero ? (p.heroCd > 0 ? `<span class="cd">${Math.ceil(p.heroCd)}</span>` : '<span class="hk">F</span>') : '';
+      const name = r.leader ? (r.hero ? r.leader.u!.name.split(',')[0] : r.leader.u!.name + "'s squad") : 'Loose units';
+      sq = `<div class="sq${sel ? ' act' : ''}${open ? ' open' : ''}" data-row="${i}" title="${name}: click to select and open, double-click to jump"><img src="${unitPic(icon, f, 46)}">${hk}${mode}<span class="n">${all.length}</span><div class="hb"><div style="width:${avg * 100}%"></div></div></div>`;
+    }
+    let tray = '';
+    if (open) {
+      const shown = all.slice(0, 14);
+      tray = '<div class="tray">' + shown.map(u => {
+        const lead = u === r.leader;
+        const into = (j: number) => !lead && j >= 0 && j < rows.length && (u.u!.solo ? !rows[j].leader : !rows[j].hero || !!rows[j].leader?.u!.bearer); // solo units (scouts) never join; a hero that can't lead takes no units
+        const up = into(i - 1), dn = into(i + 1);
+        return `<div class="ch${lead ? ' lead' : ''}${R.selection.has(u.id) ? ' act' : ''}" data-u="${u.id}" title="${u.u!.name}${lead ? ' (leads this squad)' : ''}"><img src="${unitPic(u.key!, f, 38)}">${hb(u)}${up ? `<span class="ar up" data-mv="${u.id}" data-to="${i - 1}">▲</span>` : ''}${dn ? `<span class="ar dn" data-mv="${u.id}" data-to="${i + 1}">▼</span>` : ''}</div>`;
+      }).join('') + (all.length > shown.length ? `<div class="more">+${all.length - shown.length}</div>` : '') + '</div>';
+    }
+    html.push(`<div class="srow">${sq}${tray}</div>`);
+  });
+  $('squads').innerHTML = html.join('');
+}
+function squadClick(ev: MouseEvent) {
+  ev.stopPropagation(); if (ev.button !== 0) return;
+  const t = ev.target as HTMLElement;
+  const mv = t.closest('[data-mv]') as HTMLElement | null;
+  if (mv) { moveToSquad(+mv.dataset.mv!, squadRows[+mv.dataset.to!]); return; }
+  const ch = t.closest('[data-u]') as HTMLElement | null;
+  if (ch) { const u = game.get(+ch.dataset.u!); if (u) selectEnts([u], ev.shiftKey); squadSig = ''; updateSquads(); return; }
+  const sq = t.closest('[data-row]') as HTMLElement | null; if (!sq) return;
+  const r = squadRows[+sq.dataset.row!]; if (!r) return;
+  const all = (r.leader ? [r.leader] : []).concat(r.units); if (!all.length) return;
+  const key = rowKey(r), now = performance.now();
+  if (squadLastClick.id === key && now - squadLastClick.t < 350) { const c = r.leader || all[0]; R.cam.centerOn(c.x, c.y); squadLastClick.t = 0; return; }
+  squadLastClick = { id: key, t: now };
+  selectEnts(all, ev.shiftKey);
+  squadOpen = squadOpen === key ? -2 : key;
+  squadSig = ''; updateSquads();
+}
+function moveToSquad(id: number, to: SquadRow | undefined) {
+  const u = game.get(id); if (!u || !to) return;
+  u.squad = undefined;
+  if (!to.leader) { // into the loose units: leave the bearer and stand still
+    game.setOrder(u, { type: 'idle' });
+    announce(u.u!.name + ' leaves the squad'); sound.play('ui_move');
+  } else if (game.cmdFollow([id], to.leader.id) === 0) { announce(u.u!.name + " can't join that squad" + ((u.u!.domain === 'sea') !== (to.leader.u!.domain === 'sea') ? ' (ships and land units stay apart)' : ''), false, 'err'); sound.play('error'); return; }
+  else { R.pings.push({ x: to.leader.x, y: to.leader.y, t: 0, c: '#ffe08a' }); sound.play('ui_move'); }
+  game.formationTick(); squadSig = ''; updateSquads();
 }
 let cardSig = '';
 function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
@@ -233,7 +328,7 @@ function cardButtons(): Btn[] {
       }
       const u = UNITS[k]; const locked = u.tier > p.tier;
       const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
-      out.push({ key: keysList[i], label: u.name, tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
+      out.push({ key: keysList[i], label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
     });
     // level, specific upgrades, army research
     const imp = (key: string, hk: string, icon: string, desc: string) => {
@@ -252,15 +347,15 @@ function cardButtons(): Btn[] {
 function refreshCard(force = false) {
   if (!R) return;
   const btns = cardButtons(); const p = game.players[game.human];
-  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier;
+  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
   if (sig === cardSig && !force) return; cardSig = sig;
   const card = $('card'); card.innerHTML = '';
   const f = p.faction;
   for (const b of btns) {
     const el = document.createElement('button'); el.className = 'cb' + (b.dis ? ' dis' : '');
     let icon = '';
-    if (b.icon?.startsWith('u:')) icon = `<img src="${unitIcon(UNITS[b.icon.slice(2)].shape, f, 44)}">`;
-    else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgGlyph(b.icon.slice(2))}</div>`;
+    if (b.icon?.startsWith('u:')) icon = `<img src="${unitPic(b.icon.slice(2), f, 44)}">`;
+    else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgImg(b.icon.slice(2), f, 40)}</div>`;
     else icon = `<div class="bico">${({ Attack: '⚔', Stop: '■', Hold: '⛨', Patrol: '⇄', Explore: '⌖', Flare: '☀', Swallow: '☾', FIRE: '☄', Cancel: '✕', Follow: '⚑', Aegis: '◎', Carapace: '◎', Engage: '⚔', 'Hold Light': '☼', 'Hold Dark': '☾', Release: '⤧' } as any)[b.label] || ({ tier: '⬆', lvl: '★', upg: '⚒', res: '⚗' } as any)[b.icon || ''] || '•'}</div>`;
     el.innerHTML = `${icon}<span class="hk">${b.key}</span><span class="lb">${b.label}</span>${b.prog !== undefined ? `<div class="pg" style="height:${(1 - Math.min(1, b.prog)) * 100}%"></div>` : ''}`;
     el.onclick = (ev) => { ev.stopPropagation(); if (!b.dis || b.label === 'FIRE') { b.act(); sound.play('ui'); } else sound.play('error'); };
@@ -270,31 +365,60 @@ function refreshCard(force = false) {
     card.appendChild(el);
   }
 }
+/** Building picture: concept art when it has loaded, a glyph otherwise. */
+function bldgImg(k: string, f: string, size: number, lvl = 1) { const src = bldgPic(k, f, size, lvl); return src ? `<img src="${src}" style="width:${size}px;height:${size}px">` : bldgGlyph(k); }
 function bldgGlyph(k: string) { const m: any = { hq: '🏰', light: '🏮', supply: '⌂', dropoff: '⛁', prod: '⚔', dock: '⚓', air: '🪁', siege: '⚙', tower: '♜', super: '☄' }; const r = BLDGS[k].role; return m[r] || '▣'; }
+// production queue: click an item to cancel it (refund), drag it onto another slot to reorder
+let qDrag: { b: number; i: number; x: number; y: number; moved: boolean; el: HTMLElement } | null = null;
+function setupQueueDrag() {
+  $('selinfo').addEventListener('mousedown', ev => {
+    const qi = (ev.target as HTMLElement).closest('.qi') as HTMLElement | null; if (!qi || ev.button !== 0) return;
+    ev.preventDefault(); qDrag = { b: +qi.dataset.b!, i: +qi.dataset.i!, x: ev.clientX, y: ev.clientY, moved: false, el: qi };
+  });
+  window.addEventListener('mousemove', ev => {
+    if (!qDrag) return;
+    if (!qDrag.moved && Math.hypot(ev.clientX - qDrag.x, ev.clientY - qDrag.y) > 6) { qDrag.moved = true; qDrag.el.classList.add('drag'); }
+    if (qDrag.moved) {
+      qDrag.el.style.transform = `translate(${ev.clientX - qDrag.x}px, 0)`;
+      document.querySelectorAll('#selinfo .qi').forEach(q => q.classList.remove('drop'));
+      const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest('#selinfo .qi') as HTMLElement | null;
+      if (over && over !== qDrag.el) over.classList.add('drop');
+    }
+  });
+  window.addEventListener('mouseup', ev => {
+    if (!qDrag) return; const d = qDrag; qDrag = null;
+    if (!d.moved) { game.cancelTrain(d.b, d.i); sound.play('ui'); }
+    else {
+      d.el.style.visibility = 'hidden'; const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest('#selinfo .qi') as HTMLElement | null;
+      if (over) { game.moveTrain(d.b, d.i, +over.dataset.i!); sound.play('ui'); }
+    }
+    updateSelPanel();
+  });
+}
 function updateSelPanel() {
+  if (qDrag) return; // don't rebuild under a drag
   const sel = selected(); const el = $('selinfo');
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
     const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
-      el.innerHTML = `<div class="single"><img src="${unitIcon(u.shape, f, 72)}"><div><div class="nm">${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>
+      el.innerHTML = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
       <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
     } else if (e.kind === 'bldg') {
       const b = e.b!;
       let q = '';
-      if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitIcon(UNITS[it.key].shape, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
-      el.innerHTML = `<div class="single"><div class="bigico">${bldgGlyph(e.key)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
-      el.querySelectorAll<HTMLElement>('.qi').forEach(qi => qi.onclick = () => { game.cancelTrain(e.id, +qi.dataset.i!); sound.play('ui'); });
+      if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
+      el.innerHTML = `<div class="single"><div class="bigico">${bldgImg(e.key!, game.players[e.owner]?.faction || f, 72, e.level || 1)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
     } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
     else if (e.kind === 'obj') { const nm: any = { lighthouse: ['Ancient Lighthouse', 'Capture with soldiers (not workers or flyers). Floods a huge area with your light or darkness, grants vision and +1.5 oil/s.'], shrine: ['Ember Shrine', 'Capture with soldiers: +15% damage for all your units while held.'], cache: ['Relic Cache', 'Slay its Hollow guardians, then touch it with any ground unit for a random treasure.'], wreck: ['Sunken Wreck', 'Sail a ship over it to salvage treasure.'] }; const n = nm[e.objKind!]; el.innerHTML = `<div class="single"><div class="bigico">${({ lighthouse: '🗼', shrine: '🔥', cache: '🎁', wreck: '⚓' } as any)[e.objKind!]}</div><div><div class="nm">${n[0]}</div><div class="st">${e.capOwner! >= 0 ? (e.capOwner === game.human ? 'Held by you' : 'Held by the enemy') : ''}</div><div class="ds">${n[1]}</div></div></div>`; }
     return;
   }
   // multi
   const counts: Record<string, Ent[]> = {}; for (const e of sel) (counts[e.key] ||= []).push(e);
-  el.innerHTML = '<div class="multi">' + Object.entries(counts).map(([k, es]) => { const f = game.players[es[0].owner]?.faction || 'L'; const hp = es.reduce((s, e) => s + e.hp / e.maxHp, 0) / es.length; return `<div class="mi" data-k="${k}">${UNITS[k] ? `<img src="${unitIcon(UNITS[k].shape, f, 40)}">` : bldgGlyph(k)}<span>${es.length}</span><div class="hb"><div style="width:${hp * 100}%"></div></div></div>`; }).join('') + '</div>';
+  el.innerHTML = '<div class="multi">' + Object.entries(counts).map(([k, es]) => { const f = game.players[es[0].owner]?.faction || 'L'; const hp = es.reduce((s, e) => s + e.hp / e.maxHp, 0) / es.length; return `<div class="mi" data-k="${k}">${UNITS[k] ? `<img src="${unitPic(k, f, 40)}">` : bldgImg(k, f, 40)}<span>${es.length}</span><div class="hb"><div style="width:${hp * 100}%"></div></div></div>`; }).join('') + '</div>';
   el.querySelectorAll<HTMLElement>('.mi').forEach(m => m.onclick = () => { R.selection = new Set(counts[m.dataset.k!].map(e => e.id)); refreshCard(true); });
 }
 
@@ -357,21 +481,30 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   const workers = units.filter(u => u.u!.worker), others = units.filter(u => !u.u!.worker);
   const ti = game.tileOf(wx, wy);
   if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
-  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt); return; }
+  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
   if (workers.length) {
-    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
-    else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
-    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id);
-    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }); else game.cmdMove([w.id], wx, wy, false, shift); } }
+    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
+    else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id, shift);
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }, shift); else game.cmdMove([w.id], wx, wy, false, shift); } }
     else game.cmdMove(workers.map(w => w.id), wx, wy, false, shift);
   }
   if (others.length) { game.cmdMoveSquads(others.map(u => u.id), wx, wy, false, shift); }
   if (!tgt || tgt.kind !== 'res') R.pings.push({ x: wx, y: wy, t: 0, c: '#8f8' });
+  if (!tgt) unreachableHint(units, wx, wy);
   sound.play('ui_move');
 }
+let unreachT = 0;
+/** Tell the player when the spot they clicked can't be reached, and show where the units will stop instead. */
+function unreachableHint(units: Ent[], wx: number, wy: number) {
+  const u = units.find(e => e.u!.domain !== 'air'); if (!u) return;
+  const p = game.reachablePoint(u, wx, wy); if (!p.moved) return;
+  R.pings.push({ x: p.x, y: p.y, t: -0.1, c: '#c9b48a' });
+  if (performance.now() - unreachT > 4000) { unreachT = performance.now(); announce("Can't reach there, going as close as they can", false, 'warn'); }
+}
 function modeName(m: string | undefined) { return m === 'engage' ? 'Engage' : game.players[game.human].faction === 'L' ? 'Hold the Light' : 'Hold the Dark'; }
-function joinFormation(ids: number[], leader: Ent) {
-  const n = game.cmdFollow(ids, leader.id);
+function joinFormation(ids: number[], leader: Ent, queued = false) {
+  const n = game.cmdFollow(ids, leader.id, queued);
   if (n) { R.pings.push({ x: leader.x, y: leader.y, t: 0, c: '#ffe08a' }); sound.play('ui_move'); announce(n + (n === 1 ? ' unit follows ' : ' units follow ') + leader.u!.name + ' (' + modeName(leader.fmode) + ')'); }
   else { announce('No units could join that formation', false, 'err'); sound.play('error'); }
 }
@@ -395,8 +528,8 @@ function setupInput() {
     if (R.targeting === 'firebreak' || R.targeting === 'explore') { R.fbStart = [wx, wy]; return; }
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
-      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t);
-      else { announce('Click one of your bearers (Lady Wick, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
+      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
+      else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
     if (R.targeting) {
@@ -409,7 +542,7 @@ function setupInput() {
       const ids = selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id);
       const tgt = pickAt(e.clientX, e.clientY);
       if (amoveMode) { if (tgt && game.isEnemy(game.human, tgt.owner) && tgt.kind !== 'res' && tgt.kind !== 'obj') game.cmdAttack(ids, tgt.id, e.shiftKey); else game.cmdMoveSquads(ids, wx, wy, true, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); }
-      else { game.cmdPatrol(ids, wx, wy); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
+      else { game.cmdPatrol(ids, wx, wy, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
       if (!e.shiftKey) amoveMode = patrolMode = false; return;
     }
     drag = { x: e.clientX, y: e.clientY, on: false };
@@ -465,7 +598,10 @@ function setupInput() {
   mini.addEventListener('mousedown', e => { if (!running) return; const [x, y] = miniGo(e); if (e.button === 2) { commandAt(x, y, null, e.shiftKey); return; } miniDrag = true; R.cam.centerOn(x, y); });
   window.addEventListener('mousemove', e => { if (miniDrag) { const [x, y] = miniGo(e); R.cam.centerOn(x, y); } });
   window.addEventListener('mouseup', () => miniDrag = false);
+  window.addEventListener('keyup', e => { if (e.key === 'Shift' && R) R.shiftHeld = false; });
+  window.addEventListener('blur', () => { if (R) R.shiftHeld = false; });
   window.addEventListener('keydown', e => {
+    if (e.key === 'Shift' && R) R.shiftHeld = true;
     if (!running) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);
@@ -499,7 +635,9 @@ function setupInput() {
   $('btn-help').onclick = () => { $('help').style.display = $('help').style.display === 'block' ? 'none' : 'block'; };
   $('help').onclick = () => $('help').style.display = 'none';
   $('btn-quit').onclick = () => { if (running && game.winner < 0) { game.players[game.human].alive = false; game.winner = 1; endGame(false); } };
-  $('herobtn').onclick = () => { const h = game.get(game.players[game.human].heroId); if (h) { selectEnts([h], false); R.cam.centerOn(h.x, h.y); } };
+  $('squads').addEventListener('mousedown', squadClick);
+  setupQueueDrag();
+  $('squads').addEventListener('contextmenu', e => e.preventDefault());
   $('idlebtn').onclick = () => { const idle = game.list.filter(u => !u.dead && u.owner === game.human && u.u?.worker && u.order!.type === 'idle'); if (idle.length) { selectEnts([idle[0]], false); R.cam.centerOn(idle[0].x, idle[0].y); } };
   $('again').onclick = () => { $('end').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; running = false; };
 }
@@ -578,5 +716,5 @@ function frame(now: number) {
 }
 
 setupMenu(); setupInput(); resize(); requestAnimationFrame(frame);
-(window as any).__lw = { get game() { return game; }, get R() { return R; }, get ai() { return ai; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
+(window as any).__lw = { unitPic, get game() { return game; }, get R() { return R; }, get ai() { return ai; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
 void N;

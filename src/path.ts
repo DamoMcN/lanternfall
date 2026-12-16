@@ -8,6 +8,8 @@ const fromArr = new Int32Array(N * N);
 const stamp = new Uint32Array(N * N);
 const closed = new Uint32Array(N * N);
 let curStamp = 1;
+/** True when the last search gave up on its node budget (the goal may still be reachable further on). */
+export let lastCut = false;
 
 class Heap {
   a: number[] = []; f: number[] = [];
@@ -44,7 +46,7 @@ export function findPath(sx: number, sy: number, gx0: number, gy0: number, gx1: 
   const heap = new Heap();
   stamp[start] = curStamp; gScore[start] = 0; fromArr[start] = -1;
   heap.push(start, h(sx, sy));
-  let best = start, bestH = h(sx, sy), exp = 0;
+  let best = start, bestH = h(sx, sy), exp = 0; lastCut = false;
   while (heap.size) {
     const cur = heap.pop();
     if (closed[cur] === curStamp) continue;
@@ -53,7 +55,7 @@ export function findPath(sx: number, sy: number, gx0: number, gy0: number, gx1: 
     if (distRect(cx, cy) <= reach) { best = cur; bestH = 0; break; }
     const hh = h(cx, cy);
     if (hh < bestH) { bestH = hh; best = cur; }
-    if (++exp > maxExp) break;
+    if (++exp > maxExp) { lastCut = true; break; }
     for (let d = 0; d < 8; d++) {
       const nx = cx + DX[d], ny = cy + DY[d];
       if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
