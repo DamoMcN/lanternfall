@@ -210,12 +210,13 @@ export class Renderer {
       if (e.kind === 'unit') {
         if (e.owner !== g.human && !g.vis[ti]) continue;
         const air = e.u!.domain === 'air';
-        draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: () => this.drawUnit(e) });
+        const own = (e.owner === 0 || e.owner === 1) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
+        draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
         draws.push({ d: e.tx! + e.ty! + e.size! * 2 - 1, f: () => this.drawBuilding(e) });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: e.x + e.y, f: () => this.drawSeep(e) }); }
-      else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: e.x + e.y + 0.5, f: () => this.drawObjective(e) }); }
+      else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: e.x + e.y + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
     // formation rings: the safe area each of your bearers holds
     for (const e of g.list) {
@@ -286,6 +287,14 @@ export class Renderer {
   }
 
   // ---------------------------------------------------------------- world objects
+  /** Draw something animated into its own small canvas and show it as a GPU sprite, so it sorts with the trees and units. */
+  dynDraw(key: string, wx: number, wy: number, hw: number, up: number, down: number, fn: () => void) {
+    const gpu = this.gpu!, z = this.cam.zoom, [px, py] = this.cam.toScreen(wx, wy);
+    const d = gpu.dyn(key, hw * 2 * z, (up + down) * z), ax = hw * z, ay = up * z;
+    d.ctx.setTransform(1, 0, 0, 1, ax - px, ay - py);
+    const prev = this.ctx; this.ctx = d.ctx; try { fn(); } finally { this.ctx = prev; }
+    gpu.obj(d.tex, Math.round(px - ax), Math.round(py - ay), 0, 0, 1, 1);
+  }
   diamond(x: number, y: number, w: number, h: number) { const c = this.ctx; c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + w, y); c.lineTo(x, y + h); c.lineTo(x - w, y); c.closePath(); }
   sprites: Record<string, { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }> = {};
   sprite(key: string, w: number, h: number, ax: number, ay: number, fn: (c: CanvasRenderingContext2D) => void) {
@@ -309,6 +318,7 @@ export class Renderer {
     });
     // wind: shear the tree about its base so the crown sways
     const k = 0.07 * Math.sin(this.t * 1.1 + x * 0.35 + y * 0.22) + 0.025 * Math.sin(this.t * 2.9 + d);
+    if (this.gpu) { this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, sc / 2, sc / 2, 0, Math.asin(Math.max(-0.5, Math.min(0.5, -k)))); return; }
     const c = this.ctx; c.save(); c.transform(1, 0, -k, 1, px, py); c.drawImage(sp.c, -sp.ax * sc, -sp.ay * sc, sp.w * sc, sp.h * sc); c.restore();
   }
   /** Long soft shadows on the ground, cast by trees, buildings and units away from the nearest lamp. */
@@ -378,6 +388,7 @@ export class Renderer {
         if ((d + k) % 4 === 0) { c.fillStyle = '#3a5a3a'; c.fillRect(qx - w * 0.4, qy - h * 0.85, w * 0.5, 2); }
       }
     });
+    if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
     this.blit(sp, px, py, this.cam.zoom);
   }
   drawSeep(e: Ent) {
@@ -429,8 +440,9 @@ export class Renderer {
   }
 
   // buildings --------------------------------------------------------
-  drawBuilding(e: Ent) {
-    const c = this.ctx, z = this.cam.zoom, b = e.b!; const f = this.g.players[e.owner].faction; const pal = PAL[f];
+  drawBuilding(e: Ent) { const prev = this.ctx; try { this.drawBuilding0(e); } finally { this.ctx = prev; } }
+  drawBuilding0(e: Ent) {
+    let c = this.ctx; const z = this.cam.zoom, b = e.b!; const f = this.g.players[e.owner].faction; const pal = PAL[f];
     const s = e.size!;
     const p = (x: number, y: number, h = 0) => { const [sx, sy] = this.cam.toScreen(x, y); return [sx, sy - h * z]; };
     const tx = e.tx!, ty = e.ty!;
@@ -445,7 +457,7 @@ export class Renderer {
     // shadow
     c.fillStyle = 'rgba(0,0,0,0.35)'; const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
     c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill();
-    if (this.drawBldgArt(e, f, prog, flash)) { if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
+    if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)
     const face = (pts: number[][], col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.fill(); };
@@ -502,6 +514,8 @@ export class Renderer {
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e)); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
     const one = s === 1, sc = (one ? 0.36 : s * 0.33) * z;
+    if (this.gpu) { const k = 280 * sc / spr.width; const t = prog >= 1 ? this.gpu.tex(spr) : this.gpu.clipTex(spr, Math.min(1, Math.max(0.05, prog) * 250 / 280 + 30 / 280));
+      this.gpu.obj(t, cx, cy + (one ? 0 : s * 3 * z) + 30 * sc, 0.5, 1, k, k, 0, 0, e.built ? 1 : 0.8, flash); return true; }
     c.save(); c.translate(cx, cy + (one ? 0 : s * 3 * z)); if (flash) c.filter = 'brightness(2.5)'; if (!e.built) c.globalAlpha = 0.8;
     blit(c, spr, sc, prog); c.restore(); return true;
   }
@@ -638,6 +652,11 @@ export class Renderer {
     // team ring
     if (e.owner < 2) { c.strokeStyle = hex(pal.team, 0.55); c.lineWidth = 1.5 * z; c.beginPath(); c.ellipse(gx, gy, u.size * 26 * z, u.size * 13 * z, 0, 0, Math.PI * 2); c.stroke(); }
     const sdx = Math.cos(e.facing || 0) - Math.sin(e.facing || 0); const flip = sdx < 0 ? -1 : 1;
+    const art = this.gpu && (f === 'L' || f === 'G') && e.key && hasArt(f, e.key) ? sprite(f, e.key, 1, 200) : null;
+    if (art) {
+      const sc = (ART_SCALE[u.shape] || 0.22) * z, k = 280 * sc / art.width, walk = e.moving ? Math.sin((this.t + e.id) * 10) : 0, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
+      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * flip * z, py, 0.5, 250 / 280, flip * k, k, flip * walk * 0.06, 0, 1, e.hitFlash! > 0); return;
+    }
     c.save(); c.translate(px, py); c.scale(flip * z, z);
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
     const atk = (e.atkAnim || 0) > 0 ? 1 : 0;

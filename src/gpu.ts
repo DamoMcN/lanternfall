@@ -1,6 +1,6 @@
 // Graphics-card layer (PixiJS / WebGL). Draws the ground, the canvas-drawn world on top of it,
 // the soft darkness and lamplight, and additive glows. The 2D canvas above it keeps the HUD-in-world.
-import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix, Filter } from 'pixi.js';
+import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix, Filter, Rectangle } from 'pixi.js';
 import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
 import { SETTINGS } from './menu';
@@ -108,6 +108,9 @@ export class Gpu {
   glowKinds: Record<string, Texture> = {}; pool: Sprite[] = []; used = 0;
   shadows = new Container(); shadowTex!: Texture; spool: Sprite[] = []; sused = 0;
   water!: Mesh<MeshGeometry, Shader>; maskTex!: Texture; grade!: Filter; fx = true;
+  // world objects (trees, rocks, buildings, units) as sprites, in depth order
+  objs = new Container(); opool: Sprite[] = []; oused = 0; texs = new WeakMap<HTMLCanvasElement, Texture>(); clips = new Map<string, Texture>();
+  dyns = new Map<string, { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: Texture; hit: boolean }>();
   uni = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uN: { value: N, type: 'f32' } });
 
   async init(host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
@@ -136,7 +139,7 @@ export class Gpu {
     if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.65, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
     for (const k in glowSprites) this.glowKinds[k] = Texture.from(glowSprites[k]);
     this.makeWorld(window.innerWidth, window.innerHeight);
-    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.dark, this.glows);
+    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.glows);
     this.ready = true;
   }
   makeWorld(w: number, h: number) {
@@ -149,7 +152,36 @@ export class Gpu {
   begin(w: number, h: number) {
     if (this.world.width !== w || this.world.height !== h) this.makeWorld(w, h);
     this.worldCtx.setTransform(1, 0, 0, 1, 0, 0); this.worldCtx.clearRect(0, 0, w, h);
-    this.used = 0; this.sused = 0;
+    this.used = 0; this.sused = 0; this.oused = 0;
+    for (const d of this.dyns.values()) d.hit = false;
+  }
+  /** The GPU copy of a cached canvas (made once). */
+  tex(cv: HTMLCanvasElement) { let t = this.texs.get(cv); if (!t) { t = Texture.from(cv, true); this.texs.set(cv, t); } return t; }
+  /** The lower part of a texture, for buildings rising out of the ground while they're built. */
+  clipTex(cv: HTMLCanvasElement, frac: number) {
+    const q = Math.max(1, Math.round(frac * 40)), key = cv.width + 'x' + cv.height + ':' + q; const base = this.tex(cv);
+    let t = this.clips.get(key);
+    if (!t || t.source !== base.source) { const h = Math.max(1, Math.round(cv.height * q / 40)); t = new Texture({ source: base.source, frame: new Rectangle(0, cv.height - h, cv.width, h) }); this.clips.set(key, t); }
+    return t;
+  }
+  /** One world object. (x, y) is the screen point the anchor (ax, ay, 0..1 of the texture) sits on. */
+  obj(t: Texture, x: number, y: number, ax: number, ay: number, sx: number, sy: number, rot = 0, skew = 0, a = 1, flash = false) {
+    for (let pass = 0; pass < (flash ? 2 : 1); pass++) {
+      let sp = this.opool[this.oused];
+      if (!sp) { sp = new Sprite(); this.opool.push(sp); this.objs.addChild(sp); }
+      this.oused++; sp.visible = true; sp.texture = t; sp.anchor.set(ax, ay); sp.position.set(x, y); sp.scale.set(sx, sy);
+      sp.rotation = rot; sp.skew.x = skew; sp.alpha = a; sp.blendMode = pass ? 'add' : 'normal';
+    }
+  }
+  /** A small canvas redrawn every frame, for things too animated to cache (beasts, shrines, the lighthouse). */
+  dyn(key: string, w: number, h: number) {
+    w = Math.ceil(w / 32) * 32; h = Math.ceil(h / 32) * 32;
+    let d = this.dyns.get(key);
+    if (!d || d.cv.width !== w || d.cv.height !== h) {
+      d?.tex.destroy(true); const cv = d?.cv || document.createElement('canvas'); cv.width = w; cv.height = h;
+      d = { cv, ctx: cv.getContext('2d')!, tex: Texture.from(cv, true), hit: true }; this.dyns.set(key, d);
+    }
+    d.hit = true; d.ctx.setTransform(1, 0, 0, 1, 0, 0); d.ctx.clearRect(0, 0, w, h); return d;
   }
   /** A ground shadow from (x, y) pointing at angle rot, len px long and wid px wide. */
   shadow(x: number, y: number, rot: number, len: number, wid: number, a: number) {
@@ -167,6 +199,8 @@ export class Gpu {
   render(tile: number[], groundDirty: boolean, overlaysDirty: boolean, time: number) {
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
     for (let i = this.sused; i < this.spool.length; i++) this.spool[i].visible = false;
+    for (let i = this.oused; i < this.opool.length; i++) this.opool[i].visible = false;
+    for (const [k, d] of this.dyns) { if (d.hit) d.tex.source.update(); else { d.tex.destroy(true); this.dyns.delete(k); } }
     if (groundDirty) this.groundTex.source.update();
     if (overlaysDirty) { this.darkTex.source.update(); this.glowTex.source.update(); }
     this.worldTex.source.update();
