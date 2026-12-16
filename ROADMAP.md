@@ -15,12 +15,15 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Next
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
-- Balance pass: Lamplighters vs Gloam win rates across all three difficulties
+- Balance pass: Watch vs Candle Saints win rates and swarm pressure across all three difficulties
+- Candle Saints: their own roster art and units (now a recoloured Watch)
+- Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Dark threats: swarm caves and holes (Angler placeholder), 3-minute Blood Moon, Taken as a small AI faction in pits, snatchers that follow light, Kitelight decoys, Candle Saints stand-in rival, flare spares light factions
 - Explore command with a drag-a-box border
 - Lantern Scout: fast HQ unit with a big light, works alone (from Damon's sketch)
 - Sandbox test mode (Skirmish mutator), smooth unit movement, doubled unit health, softer heroes, shared crowd glow

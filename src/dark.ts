@@ -1,0 +1,248 @@
+// Dark threats (test build): the swarm and the Taken, both AI-only, both owner 2.
+// The swarm lives in holes scattered through the dark: a few packs always roam, a raid now and then,
+// and under the Blood Moon (3 min) every hole floods out. The Taken hold three deep pits and snatch.
+import type { Game, Ent } from './game';
+import { N, T_WATER, T_ROCK, T_SHALLOW } from './map';
+
+export interface Hole { mouth?: boolean; x: number; y: number; kind: 'swarm' | 'cave' | 'pit'; deep?: boolean; sealed: boolean; open: number; guards: number[]; tallDone?: boolean; tallId?: number; dead?: boolean }
+
+const SWARM_CAP = 360;
+const BLOOD_PACK_EVERY = 40; // seconds between Blood Moon surges
+
+export interface Stalker { id: number; x: number; y: number; tx: number; ty: number; life: number; tgt: number; busy: number; pit: Hole }
+
+export class Dark {
+  stalkers: Stalker[] = []; stalkT = 0; sid = 1;
+  holes: Hole[] = [];
+  roamers: number[][] = []; // packs of ids
+  raidT = 8 * 60 + Math.random() * 120; // first raid around minute 8-10
+  surgeT = 0; wasMoon = false; pitT = 0; roamT = 0;
+  constructor(public g: Game) { this.place(); }
+
+  free(x: number, y: number) {
+    const g = this.g; if (x < 4 || y < 4 || x >= N - 4 || y >= N - 4) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const i = (y + dy) * N + (x + dx), t = g.terrain[i];
+      if (t === T_WATER || t === T_ROCK || t === T_SHALLOW || g.trees[i] > 0 || g.occ[i]) return false;
+    }
+    return true;
+  }
+  // a cave mouth: rock behind it (up-left on screen), open ground in front for the swarm to pour out
+  mouthOk(x: number, y: number) {
+    const g = this.g; if (x < 5 || y < 5 || x >= N - 5 || y >= N - 5) return false;
+    const R = (dx: number, dy: number) => g.terrain[(y + dy) * N + x + dx] === T_ROCK;
+    const back = +R(-1, -1) + +R(-1, 0) + +R(0, -1);
+    if (back < 2) return false;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = (y + dy) * N + x + dx, t = g.terrain[i]; if (t === T_WATER || t === T_ROCK || t === T_SHALLOW || g.trees[i] > 0 || g.occ[i]) return false; }
+    return true;
+  }
+  place() {
+    const g = this.g, r = g.rng, s = g.starts;
+    const dStart = (x: number, y: number) => Math.min(Math.hypot(x - s[0].x, y - s[0].y), Math.hypot(x - s[1].x, y - s[1].y));
+    const spaced = (x: number, y: number, d: number) => this.holes.every(h => Math.hypot(h.x - x, h.y - y) >= d);
+    const tryPlace = (kind: Hole['kind'], minStart: number, gap: number, score?: (x: number, y: number) => number, mouth = false) => {
+      let best: [number, number] | null = null, bs = -1e9;
+      for (let k = 0; k < (mouth ? 4000 : score ? 600 : 200); k++) {
+        const x = r.int(5, N - 6), y = r.int(5, N - 6);
+        if (!(mouth ? this.mouthOk(x, y) : this.free(x, y)) || dStart(x, y) < minStart || !spaced(x, y, gap)) continue;
+        const sc = score ? score(x, y) : 0; if (!score) { best = [x, y]; break; }
+        if (sc > bs) { bs = sc; best = [x, y]; }
+      }
+      if (best) this.holes.push({ x: best[0] + 0.5, y: best[1] + 0.5, kind, sealed: false, open: 0, guards: [], mouth });
+      return !!best;
+    };
+    // the great cave: as central as possible, between the two bases
+    const mx = (s[0].x + s[1].x) / 2, my = (s[0].y + s[1].y) / 2;
+    if (!tryPlace('cave', 24, 0, (x, y) => -Math.hypot(x - mx, y - my), true)) tryPlace('cave', 24, 0, (x, y) => -Math.hypot(x - mx, y - my));
+    // Taken pits: deepest dark, far from both bases and from each other
+    for (let k = 0; k < 3; k++) tryPlace('pit', 30, 26, (x, y) => dStart(x, y) + Math.min(...this.holes.map(h => Math.hypot(h.x - x, h.y - y))) * 0.5 + r.next() * 6);
+    const pits = this.holes.filter(h => h.kind === 'pit');
+    if (pits.length) pits.reduce((a, b) => dStart(a.x, a.y) > dStart(b.x, b.y) ? a : b).deep = true;
+    // swarm holes: ~10 scattered through the dark
+    // swarm: most come out of caves in the rock faces, a few out of holes in open ground
+    for (let k = 0; k < 7; k++) tryPlace('swarm', 20, 13, undefined, true);
+    while (this.holes.filter(h => h.kind === 'swarm').length < 10) if (!tryPlace('swarm', 20, 13)) break;
+  }
+
+  spawn(key: string, x: number, y: number): Ent {
+    const e = this.g.spawnUnit(2, key, x + (Math.random() - 0.5) * 2.6, y + (Math.random() - 0.5) * 2.6);
+    return e;
+  }
+  swarmCount() { let n = 0; for (const e of this.g.list) if (!e.dead && e.owner === 2 && e.key === 'angler') n++; return n; }
+  // a point in the dark to wander to
+  darkPoint(nx: number, ny: number, R: number) {
+    const g = this.g;
+    for (let k = 0; k < 20; k++) {
+      const x = Math.floor(nx + (Math.random() - 0.5) * 2 * R), y = Math.floor(ny + (Math.random() - 0.5) * 2 * R);
+      if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) continue; const i = y * N + x;
+      if (g.terrain[i] === T_WATER || g.terrain[i] === T_ROCK || g.trees[i] > 0 || g.eff[i] > 0.15) continue;
+      return { x: x + 0.5, y: y + 0.5 };
+    }
+    return null;
+  }
+  // the most tempting weak light near a hole: lamp posts and outlying player buildings/workers
+  raidTarget(h: Hole): { x: number; y: number } | null {
+    const g = this.g; let best: Ent | null = null, bd = 1e9;
+    for (const e of g.list) {
+      if (e.dead || e.owner < 0 || e.owner > 1) continue;
+      let d = Math.hypot(e.x - h.x, e.y - h.y);
+      if (e.kind === 'bldg') { if (e.b!.role === 'light') d -= 8; else if (e.b!.role === 'hq') d += 25; }
+      else if (e.kind === 'unit') { if (!e.u!.worker) continue; d += 4; } else continue;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  }
+  sendPack(h: Hole, n: number, raid: boolean) {
+    const tgt = raid ? this.raidTarget(h) : null; const ids: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const e = this.spawn('angler', h.x, h.y); (e as any).swarm = true; (e as any).raider = raid; ids.push(e.id);
+      if (tgt) e.order = { type: 'amove', x: tgt.x + (Math.random() - 0.5) * 3, y: tgt.y + (Math.random() - 0.5) * 3 };
+    }
+    h.open = 2.5;
+    return ids;
+  }
+
+  update(dt: number) {
+    const g = this.g, moon = g.event?.kind === 'eclipse';
+    for (const h of this.holes) {
+      if (h.open > 0) h.open -= dt;
+      const lit = g.eff[Math.floor(h.y) * N + Math.floor(h.x)] > 0.45;
+      if (h.kind !== 'pit' && !moon) h.sealed = lit; // lighting a hole seals it (until the next Blood Moon)
+    }
+    const open = this.holes.filter(h => h.kind !== 'pit' && !h.sealed);
+    // Blood Moon: every hole floods out
+    if (moon && !this.wasMoon) { this.surgeT = 4; for (const h of this.holes) if (h.kind !== 'pit' && h.sealed && Math.random() < 0.5) h.sealed = false; g.onEvent('swarmrise', {}); }
+    if (!moon && this.wasMoon) this.recall();
+    this.wasMoon = moon;
+    if (moon) {
+      this.surgeT -= dt;
+      if (this.surgeT <= 0 && this.swarmCount() < SWARM_CAP) {
+        this.surgeT = BLOOD_PACK_EVERY;
+        const holes = open.filter(h => h.kind === 'cave').concat(open.filter(h => h.kind === 'swarm').sort(() => Math.random() - 0.5).slice(0, 4));
+        const total = 55 + Math.floor(Math.random() * 30); let left = total;
+        holes.forEach((h, i) => { const n = i === holes.length - 1 ? left : Math.min(left, Math.ceil(total / holes.length)); left -= n; if (n > 0) this.sendPack(h, n, true); });
+      }
+    } else {
+      // now and then: a raid
+      this.raidT -= dt;
+      if (this.raidT <= 0 && open.length) {
+        this.raidT = 8 * 60 + Math.random() * 4 * 60;
+        const h = open[Math.floor(Math.random() * open.length)];
+        this.sendPack(h, 25 + Math.floor(Math.random() * 15), true);
+        g.onEvent('swarmraid', { x: h.x, y: h.y });
+      }
+    }
+    // roaming packs: always a few wandering the dark
+    this.roamT -= dt;
+    if (this.roamT <= 0) {
+      this.roamT = 2;
+      this.roamers = this.roamers.map(p => p.filter(id => g.get(id))).filter(p => p.length);
+      const want = g.time < 6 * 60 ? 2 : g.time < 20 * 60 ? 3 : 4;
+      if (this.roamers.length < want && open.length && Math.random() < 0.25) {
+        const h = open[Math.floor(Math.random() * open.length)];
+        this.roamers.push(this.sendPack(h, 8 + Math.floor(Math.random() * 8), false));
+      }
+      for (const p of this.roamers) {
+        const lead = g.get(p[0])!; if (lead.tgt || (lead.order?.type !== 'idle' && lead.path && lead.path.length)) continue;
+        const dst = this.darkPoint(lead.x, lead.y, 18) || this.darkPoint(open[0]?.x || lead.x, open[0]?.y || lead.y, 6); if (!dst) continue;
+        for (const id of p) { const e = g.get(id); if (e && !e.tgt) e.order = { type: 'amove', x: dst.x + (Math.random() - 0.5) * 2, y: dst.y + (Math.random() - 0.5) * 2 }; e && (e.path = undefined); }
+      }
+      // raiders that finished their job wander back into the dark and join the roamers' habits
+      for (const e of g.list) if (!e.dead && (e as any).raider && !moon && e.order?.type === 'idle' && !e.tgt) { (e as any).raider = false; const dst = this.darkPoint(e.x, e.y, 14); if (dst) e.order = { type: 'amove', x: dst.x, y: dst.y }; }
+      // the dead swarm units hold on to their raid flag; a crawler back at its hole slips underground
+      for (const e of g.list) if (!e.dead && (e as any).homing) { const h = (e as any).homing as Hole; if (Math.hypot(e.x - h.x, e.y - h.y) < 1.5) g.kill(e, -1, true); else if (e.order?.type === 'idle') e.order = { type: 'move', x: h.x, y: h.y }; }
+    }
+    this.updatePits(dt);
+    this.updateStalkers(dt);
+  }
+  // the moon sets: survivors crawl back underground
+  recall() {
+    const g = this.g; const holes = this.holes.filter(h => h.kind !== 'pit');
+    if (!holes.length) return;
+    for (const e of g.list) {
+      if (e.dead || e.owner !== 2 || e.key !== 'angler') continue;
+      if (this.roamers.some(p => p.includes(e.id)) && Math.random() < 0.4) continue; // a few stay out
+      const h = holes.reduce((a, b) => Math.hypot(a.x - e.x, a.y - e.y) < Math.hypot(b.x - e.x, b.y - e.y) ? a : b);
+      (e as any).homing = h; (e as any).raider = false; e.tgt = undefined; e.order = { type: 'move', x: h.x, y: h.y }; e.path = undefined;
+    }
+    g.onEvent('swarmrecall', {});
+  }
+  // snatchers: unseen Taken that drift through the shadows after light. Stronger light pulls harder; Kitelights pull hardest.
+  lure(e: Ent): number {
+    const L = e.kind === 'unit' ? (e.u!.light || 0) : e.built ? (e.b!.light || 0) * 0.5 : 0;
+    const base = e.kind === 'unit' ? 1 : 0;
+    return (base + L * L * 0.5) * (e.kind === 'unit' && e.u!.domain === 'air' ? 2.5 : 1);
+  }
+  updateStalkers(dt: number) {
+    const g = this.g;
+    this.stalkT -= dt;
+    if (this.stalkT <= 0) {
+      this.stalkT = 1;
+      const pits = this.holes.filter(h => h.kind === 'pit' && !h.dead);
+      const want = Math.min(6, 3 + Math.floor(g.time / 600));
+      // they come and go: sometimes one is out there, sometimes not
+      if (pits.length && this.stalkers.length < want && Math.random() < 0.05) {
+        const h = pits[Math.floor(Math.random() * pits.length)];
+        this.stalkers.push({ id: this.sid++, x: h.x, y: h.y, tx: h.x, ty: h.y, life: 90 + Math.random() * 120, tgt: 0, busy: 0, pit: h });
+      }
+      for (const s of this.stalkers) {
+        // pick the most alluring light within reach (with a little randomness so they don't all pile on one)
+        let best: Ent | null = null, bs = 0;
+        for (const e of g.list) {
+          if (e.dead || e.owner < 0 || e.owner > 1 || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
+          const d = Math.hypot(e.x - s.x, e.y - s.y); if (d > 70) continue;
+          const sc = this.lure(e) / (d + 6) * (e.id === s.tgt ? 1.4 : 1) * (0.8 + Math.random() * 0.4);
+          if (sc > bs) { bs = sc; best = e; }
+        }
+        if (!best || s.life <= 0) { s.tgt = 0; s.tx = s.pit.x; s.ty = s.pit.y; continue; }
+        s.tgt = best.id;
+        // wait just outside the light around it, on the side nearest the stalker
+        const a = Math.atan2(s.y - best.y, s.x - best.x); let r = 1.5;
+        while (r < 14) { const x = best.x + Math.cos(a) * r, y = best.y + Math.sin(a) * r; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) break; if (g.eff[Math.floor(y) * N + Math.floor(x)] < 0.12) break; r += 0.5; }
+        s.tx = best.x + Math.cos(a) * r + (Math.random() - 0.5) * 1.5; s.ty = best.y + Math.sin(a) * r + (Math.random() - 0.5) * 1.5;
+      }
+    }
+    for (const s of this.stalkers) {
+      s.life -= dt; if (s.busy > 0) s.busy -= dt;
+      const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy); if (d < 0.1) continue;
+      const step = Math.min(d, 3.4 * dt), nx = s.x + dx / d * step, ny = s.y + dy / d * step;
+      if (g.eff[Math.floor(ny) * N + Math.floor(nx)] > 0.3 && g.eff[Math.floor(s.y) * N + Math.floor(s.x)] <= 0.3) continue; // never step into real light
+      s.x = nx; s.y = ny;
+    }
+    // out of time and back home: gone underground
+    this.stalkers = this.stalkers.filter(s => !(s.life <= 0 && Math.hypot(s.x - s.pit.x, s.y - s.pit.y) < 1.5) && !s.pit.dead);
+  }
+  /** A snatcher close enough to grab this unit, if any. */
+  stalkerNear(e: Ent, r = 4): Stalker | null {
+    let best: Stalker | null = null, bd = r;
+    for (const s of this.stalkers) { if (s.busy > 0) continue; const d = Math.hypot(s.x - e.x, s.y - e.y); if (d < bd) { bd = d; best = s; } }
+    return best;
+  }
+  updatePits(dt: number) {
+    const g = this.g; this.pitT -= dt;
+    if (this.pitT > 0) return; this.pitT = 3;
+    for (const h of this.holes) {
+      if (h.kind !== 'pit' || h.dead) continue;
+      h.guards = h.guards.filter(id => g.get(id));
+      // a strong flying light nearby lures the pit's Taken away from home
+      let kite: Ent | null = null, kd = 16;
+      for (const e of g.list) if (!e.dead && e.owner < 2 && e.owner >= 0 && e.kind === 'unit' && e.u!.domain === 'air' && (e.u!.light || 0) >= 8) { const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < kd) { kd = d; kite = e; } }
+      for (const id of h.guards) { const e = g.get(id)!; if (!e.home) continue;
+        if (kite) { const k = Math.min(1, 8 / Math.max(1, kd)), j = (id % 5) - 2; const nx = h.x + (kite.x - h.x) * k + j * 0.6, ny = h.y + (kite.y - h.y) * k - j * 0.6; if (Math.hypot(nx - e.home.x, ny - e.home.y) > 1.5) { e.home = { x: nx, y: ny }; if (!e.tgt) { e.order = { type: 'move', x: nx, y: ny }; e.path = undefined; } } }
+        else if (Math.hypot(e.home.x - h.x, e.home.y - h.y) > 3) { e.home = { x: h.x + (Math.random() - 0.5) * 2, y: h.y + (Math.random() - 0.5) * 2 }; if (!e.tgt) e.order = { type: 'move', x: e.home.x, y: e.home.y }; } }
+      if (h.tallId && !g.get(h.tallId) && h.tallDone) { h.dead = true; g.onEvent('pitsealed', { x: h.x, y: h.y }); continue; }
+      const cap = 4;
+      if (g.time < 1 || (h.guards.length < cap && Math.random() < (h.guards.length < 2 ? 0.15 : 0.035))) {
+        const n = g.time < 1 ? 3 : 1;
+        for (let k = 0; k < n; k++) {
+          const key = h.guards.length % 3 === 2 ? 'tkhusk' : 'tkgrinner';
+          const e = this.spawn(key, h.x, h.y); e.home = { x: e.x, y: e.y }; e.leash = true; (e as any).taken = true; h.guards.push(e.id);
+        }
+      }
+      if (h.deep && !h.tallDone && g.time > 25 * 60) {
+        h.tallDone = true; const e = this.spawn('tktall', h.x, h.y); e.home = { x: h.x, y: h.y }; e.leash = true; (e as any).taken = true; h.tallId = e.id;
+        g.onEvent('tallone', { x: h.x, y: h.y });
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domai
 import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath, lastCut as pathCut } from './path';
+import { Dark } from './dark';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number }
 export interface Ent {
@@ -36,7 +37,7 @@ export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightn
 export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
 
 export class Game {
-  rng: RNG; time = 0; nextId = 1;
+  rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
   terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array;
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
@@ -62,7 +63,8 @@ export class Game {
     this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts;
     this.burnt = new Uint8Array(N * N);
     for (let i = 0; i < 256; i++) this.buckets.push([]);
-    const pf = opts.faction, af: Faction = pf === 'L' ? 'G' : 'L';
+    // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
+    const pf: Faction = 'L', af: Faction = 'L';
     const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
       gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(2, 'L', false)];
@@ -96,7 +98,8 @@ export class Game {
         if (o.kind === 'lighthouse' || o.kind === 'shrine') this.occ[Math.floor(o.y) * N + Math.floor(o.x)] = e.id;
       }
     }
-    this.eventOrder = ['eclipse', 'storm', 'aurora', 'starfall', 'fog', 'eclipse', 'storm', 'aurora', 'starfall'];
+    this.eventOrder = ['fog', 'storm', 'eclipse', 'aurora', 'starfall', 'storm', 'eclipse', 'fog', 'aurora', 'starfall'];
+    this.dark = new Dark(this);
     if (this.mut.chaosWeather) this.nextEventT = 90;
     this.recalcSupply();
     this.computeLight();
@@ -253,8 +256,11 @@ export class Game {
       if (this.snatchCd[p] > 0) continue;
       const cands: Ent[] = []; let tot = 0;
       for (const e of this.list) { if (e.dead || e.kind !== 'unit' || e.owner !== p) continue; const x = this.snatchExposure(e); if (x > 0) { cands.push(e); tot += x; } }
-      if (!cands.length || Math.random() > Math.min(0.35, tot * 0.0045)) continue;
-      const e = cands[(Math.random() * cands.length) | 0];
+      if (!cands.length || Math.random() > (this.dark ? 0.35 : Math.min(0.35, tot * 0.0045))) continue;
+      // only units with a snatcher lurking close by can be taken
+      const near = this.dark ? cands.filter(c => this.dark.stalkerNear(c)) : cands; if (!near.length) continue;
+      const e = near[(Math.random() * near.length) | 0];
+      const st = this.dark ? this.dark.stalkerNear(e) : null; if (st) st.busy = 20;
       // the eyes open in the darkest tile nearby
       let bx = e.x, by = e.y, best = 9;
       for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, x = e.x + Math.cos(ang) * 2.2, y = e.y + Math.sin(ang) * 2.2; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue; const j = this.tileOf(x, y); if (!this.passGround(j)) continue; const v = this.eff[j] + this.darkG[j]; if (v < best) { best = v; bx = x; by = y; } }
@@ -559,7 +565,8 @@ export class Game {
     p.heroCd = ABILITY_CD;
     if (h.u!.ability === 'flare') {
       this.zones.push({ kind: 'flare', x, y, r: 7, t: 0, life: 25, owner: h.owner });
-      this.near(x, y, 7, e => { if (this.isEnemy(e.owner, h.owner) && Math.hypot(e.x - x, e.y - y) < 7) { this.damage(e, 140, 'magic', h.owner, h.id); if (e.kind === 'unit') e.blind = 6; } });
+      // the flare burns only things of the dark (the swarm, the Taken, dark sides); other light factions are just lit up
+      this.near(x, y, 7, e => { const dark = e.owner === 2 || (e.owner >= 0 && e.owner < 2 && this.players[e.owner].faction === 'G'); if (dark && this.isEnemy(e.owner, h.owner) && Math.hypot(e.x - x, e.y - y) < 7) { this.damage(e, 140, 'magic', h.owner, h.id); if (e.kind === 'unit') e.blind = 6; } });
       this.fx.push({ kind: 'nova', x, y, t: 0, life: 1.2, r: 7, c: '#ffe9a8' });
       this.shake = Math.max(this.shake, 6);
       this.onEvent('sfx', { name: 'flare', x, y });
@@ -624,6 +631,7 @@ export class Game {
     this.updateZones(dt);
     this.updateFire(dt);
     this.updateSnatch(dt);
+    this.dark.update(dt);
     this.updateEvents(dt);
     this.updateFx(dt);
     if (this.mut.sandbox) this.sandboxTick();
@@ -991,8 +999,8 @@ export class Game {
     let best: Ent | undefined, bd = 1e9; const atk = e.u?.attack || e.b?.attack; if (!atk) return;
     this.near(e.x, e.y, range + 2, t => {
       if (!this.isEnemy(e.owner, t.owner) || t.dead) return;
-      if (t.owner === 2 && e.owner < 2 && !(e.order?.type === 'amove' || e.tgt)) { if (t.order?.type === 'idle') return; }
-      if (e.owner === 2 && t.kind === 'bldg') return;
+      if (t.owner === 2 && e.owner < 2 && !(t as any).swarm && !(e.order?.type === 'amove' || e.tgt)) { if (t.order?.type === 'idle') return; }
+      if (e.owner === 2 && t.kind === 'bldg' && !(e as any).raider) return;
       if (!this.canTarget(atk, t)) return;
       if (atk.range < 2 && e.u && t.kind === 'unit' && t.u!.domain !== e.u.domain && e.u.domain !== 'air') return;
       if (e.owner === this.human && !this.visibleToOwner(e.owner, t)) return;
@@ -1532,8 +1540,8 @@ export class Game {
     } else if (this.time >= this.nextEventT) {
       (this as any)._warned = false;
       const kind = this.eventOrder[this.eventIdx++ % this.eventOrder.length];
-      const names: Record<string, string> = { eclipse: 'Blood Eclipse', storm: 'Thunderstorm', aurora: 'Aurora of Dawn', fog: 'Creeping Fog', starfall: 'Starfall' };
-      this.event = { name: names[kind], kind, t: 0, life: kind === 'storm' ? 70 : 60 };
+      const names: Record<string, string> = { eclipse: 'Blood Moon', storm: 'Thunderstorm', aurora: 'Aurora of Dawn', fog: 'Creeping Fog', starfall: 'Starfall' };
+      this.event = { name: names[kind], kind, t: 0, life: kind === 'storm' ? 70 : kind === 'eclipse' ? 180 : 60 };
       this.lightningT = 3;
       this.onEvent('eventstart', this.event);
       this.lightTimer = 0;
