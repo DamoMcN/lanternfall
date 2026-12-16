@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean; artAs?: string;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -59,13 +59,13 @@ addU(U({ key: 'skiff', name: 'Lantern Skiff', faction: 'L', domain: 'sea', armor
 addU(U({ key: 'ironclad', name: 'Ironclad Barge', faction: 'L', domain: 'sea', armor: 'naval', hp: 520, speed: 2.0, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
   attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'shell', ignite: 0.3 }, desc: 'Siege ship. Bombards coasts and fleets.' }));
 addU(U({ key: 'kitelight', name: 'Kitelight', faction: 'L', domain: 'air', armor: 'air', hp: 70, speed: 4.2, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,
-  light: 7, sight: 11, desc: 'Flying lantern. No weapon. Projects light where it hovers.' }));
+  light: 10, sight: 11, desc: 'Flying lantern. No weapon. Its strong light draws the Taken away from your folk.' }));
 addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor: 'air', hp: 170, speed: 3.8, cost: { t: 100, o: 100 }, time: 22, tier: 2, shape: 'flyer', supply: 2, size: 0.45,
   attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Gyro-fighter. Air superiority.' }));
 addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
   attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
 addU(U({ key: 'wick', name: 'Sister Cinder, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
-  attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area. Leads formations: right-click her with units selected and they follow inside her light.' }));
+  attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the swarm, the Taken and other dark things, and lights the area. Other light factions are only lit up. Leads formations: right-click her with units selected and they follow inside her light.' }));
 
 addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
@@ -110,6 +110,17 @@ addU(U({ key: 'hollow', name: 'Shadow Lurker', faction: 'N', armor: 'beast', hp:
   attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'A red-eyed thing from the shadows, guarding a relic cache. Its kin wait at the edge of every light.' }));
 addU(U({ key: 'leviathan', name: 'The Leviathan', faction: 'N', domain: 'sea', armor: 'beast', hp: 6000, speed: 1.8, shape: 'leviathan', size: 1.6, sight: 10,
   attack: { type: 'siege', dmg: 70, range: 4.5, cd: 2.4, targets: ALL, splash: 1.6 }, desc: 'Ancient sea-god. Wakes at 15:00.' }));
+
+// ---------------- DARK THREATS (test build) ----------------
+// The swarm (placeholder look: the Drowned Choir angler) and the Taken as a small AI faction. Owner 2, never playable.
+addU(U({ key: 'angler', name: 'Angler', faction: 'N', armor: 'beast', hp: 11, speed: 2.9, shape: 'archer', size: 0.2, sight: 6,
+  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 0.9, targets: G }, desc: 'The swarm. Crawls out of holes in the dark; floods out under the Blood Moon.' }));
+addU(U({ key: 'tkgrinner', name: 'Grinner', faction: 'N', armor: 'beast', hp: 160, speed: 1.9, shape: 'infantry', size: 0.32, sight: 7, artAs: 'shade',
+  attack: { type: 'blade', dmg: 18, range: 1.0, cd: 1.2, targets: G }, desc: 'The Taken. Too tall, too thin, grin too wide.' } as any));
+addU(U({ key: 'tkhusk', name: 'Husk', faction: 'N', armor: 'heavy', hp: 230, speed: 1.6, shape: 'knight', size: 0.4, sight: 7, artAs: 'brute',
+  attack: { type: 'blade', dmg: 24, range: 1.0, cd: 1.6, targets: G }, desc: 'The Taken. Carries a dead Watch lantern that leaks darkness.' } as any));
+addU(U({ key: 'tktall', name: 'The Tall One', faction: 'N', armor: 'beast', hp: 1200, speed: 1.5, shape: 'colossus', size: 0.7, sight: 9, artAs: 'mawlord',
+  attack: { type: 'blade', dmg: 60, range: 1.6, cd: 2.0, targets: G, splash: 1.0 }, desc: 'The Taken. Lives in the deepest pit. Killing it seals the pit for good.' } as any));
 
 export const BLDGS: Record<string, BldgDef> = {};
 function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }

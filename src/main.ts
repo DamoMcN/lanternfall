@@ -92,6 +92,7 @@ function setupSandbox() {
 }
 function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
+  menuState.faction = 'L';
   game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout });
   R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
   ai = new AI(game, 1);
@@ -132,9 +133,9 @@ function onGameEvent(type: string, d: any) {
       lastAlert = { x: d.x, y: d.y }; sound.battle = 1; break;
     case 'bldglost': announce(BLDGS[d.key].name + ' destroyed', false, 'warn'); break;
     case 'tier': if (d.owner === me) { const n = TIER_NAMES[myF][d.tier]; banner('Tier ' + d.tier + ': ' + n, 'New units and buildings unlocked', PAL[myF].light); sound.play('horn'); sound.speak('We have advanced to the ' + n + ' age.'); refreshCard(); } else announce('The enemy has advanced to tier ' + d.tier, false, 'warn'); break;
-    case 'eventwarn': { const t: any = { eclipse: 'A Blood Eclipse approaches...', storm: 'Thunder rumbles on the horizon...', aurora: 'The sky begins to shimmer...', fog: 'A cold fog rolls in...', starfall: 'Stars begin to fall from the sky...' }; announce(t[d.kind], true, 'event'); break; }
+    case 'eventwarn': { const t: any = { eclipse: 'The moon is turning red...', storm: 'Thunder rumbles on the horizon...', aurora: 'The sky begins to shimmer...', fog: 'A cold fog rolls in...', starfall: 'Stars begin to fall from the sky...' }; announce(t[d.kind], true, 'event'); break; }
     case 'eventstart': {
-      const sub: any = { eclipse: 'Light shrinks. Darkness bites harder. The Gloam grow stronger.', storm: 'Lightning strikes at random and sets forests alight. Rain douses fires.', aurora: 'Light swells. Lamplighters fight harder. The Gloam burn.', fog: 'Vision is cut short for everyone.', starfall: 'Meteors rain down. Where they land, shards of star-oil can be harvested.' };
+      const sub: any = { eclipse: 'The swarm pours out of every hole. Light shrinks and the dark bites harder. Three minutes until it sets.', storm: 'Lightning strikes at random and sets forests alight. Rain douses fires.', aurora: 'Light swells. Lamplighters fight harder. The Gloam burn.', fog: 'Vision is cut short for everyone.', starfall: 'Meteors rain down. Where they land, shards of star-oil can be harvested.' };
       banner(d.name.toUpperCase(), sub[d.kind], d.kind === 'eclipse' ? '#ff4040' : d.kind === 'aurora' ? '#80ffc0' : d.kind === 'starfall' ? '#ffc070' : '#b0c0e0');
       sound.mood = d.kind; sound.play(d.kind === 'storm' ? 'thunder' : 'horn'); sound.speak(d.name); break;
     }
@@ -155,6 +156,11 @@ function onGameEvent(type: string, d: any) {
     case 'improved': if (d.owner === me) { const k: string = d.key; const nm = k === 'lvl' ? BLDGS[d.bkey].name + ' reached a new level' : k.startsWith('upg:') ? ((BLDG_UPGS[d.bkey] || []).find(u => u.key === k.slice(4))?.name || 'Upgrade') + ' complete' : 'Research complete: ' + (RESEARCH.find(r => r.key === k.slice(4))!.names[myF][game.players[me].research[k.slice(4) as 'atk'] - 1]); announce(nm, false, 'good'); sound.play('built'); refreshCard(true); } break;
     case 'snatchwarn': if (d.owner === me) { R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f22' }); if (inView(d.x, d.y)) sound.play('error'); } break;
     case 'snatched': if (d.owner === me) { announce(UNITS[d.key].name + (d.died ? ' was taken by the dark.' : ' was dragged into the dark and clawed free.'), d.died, 'warn'); lastAlert = { x: d.x, y: d.y }; } break;
+    case 'swarmraid': announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
+    case 'swarmrise': announce('The holes are opening!', true, 'warn'); break;
+    case 'swarmrecall': announce('The Blood Moon sets. The swarm crawls back underground.', false, 'event'); break;
+    case 'tallone': banner('THE TALL ONE', 'Something has climbed out of the deepest pit. Kill it to seal the pit for good.', '#e8e6e0'); sound.play('roar'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#fff' }); lastAlert = d; break;
+    case 'pitsealed': announce('The deep pit is sealed.', true, 'good'); break;
     case 'meteors': announce('Meteors streak across the sky!', false, 'event'); break;
     case 'wave': if (game.difficulty !== 'hard') { announce('An enemy war party is on the move!', true, 'warn'); sound.play('horn'); } break;
     case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner === 1 - d.winner); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;

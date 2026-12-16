@@ -14,7 +14,7 @@ const MAP_DESC: Record<string, string> = {
   highlands: 'Dry ground and rock ridges. Little water, long marches, fire spreads fast.',
 };
 const SIDE_DESC: Record<string, string> = {
-  L: 'Keepers of the last lamps. Burn oil to push back the night and build only in your light. Your folk wither in the dark. Hero: Sister Cinder.',
+  L: 'Keepers of the last lamps. Burn oil to push back the night and build only in your light. Your folk wither in the dark. Hero: Sister Cinder. You face the Candle Saints (a red-and-bone stand-in for now), while the swarm and the Taken crawl out of caves and pits in the dark.',
   G: 'What the dark has claimed. Build only in your darkness, heal in shadow and burn in strong light. Hero: Mother Murk.',
 };
 

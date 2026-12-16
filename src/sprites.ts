@@ -12,12 +12,15 @@ const LEVELLED = new Set(['lamppost', 'watchtower', 'spireL', 'lurker']);
 const DIM_G = new Set(['heart', 'spire', 'spireL', 'den', 'broodpod', 'rotcache', 'grotto', 'roost', 'ossuary', 'lurker', 'maw']);
 const cache = new Map<string, HTMLCanvasElement | null>();
 
+// test build: the Candle Saints are drawn as the Watch in wax-red and bone until they get their own art
+const SAINTS_PAL = { ...WATCH_PAL, bg: '#080606', g1: '#100c0b', g2: '#1a1312', b: '#241918', b2: '#4a1c1a', gl: '#ffd9a0', ac: '#7e1a16', bo: '#e6dccb', mt: '#4e4440' };
 function artFor(f: string, key: string) {
+  if (f === 'S') { const a = artFor('L', key); return a && { ...a, pal: SAINTS_PAL }; }
   const set: any = f === 'L' ? WATCH : TAKEN;
   const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
   return set[k] ? { fn: set[k], k, pal: f === 'L' ? WATCH_PAL : TAKEN_PAL, defs: f === 'L' ? WATCH_DEFS : TAKEN_DEFS, K: f === 'L' ? 'A' : 'B' } : null;
 }
-export function hasArt(f: string, key: string) { return (f === 'L' || f === 'G') && !!artFor(f, key); }
+export function hasArt(f: string, key: string) { return (f === 'L' || f === 'G' || f === 'S') && !!artFor(f, key); }
 
 /** Returns the rasterised sprite, or null while it is still loading (callers fall back to their old drawing). */
 export function sprite(f: string, key: string, lvl = 1, px = 200): HTMLCanvasElement | null {
@@ -29,7 +32,7 @@ export function sprite(f: string, key: string, lvl = 1, px = 200): HTMLCanvasEle
   const body = a.fn(a.pal, a.K, L);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" width="${px}" height="${px}"><defs>${a.defs}</defs>${body}</svg>`;
   const img = new Image();
-  img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; const cx = cv.getContext('2d')!; if (f === 'G' && DIM_G.has(a.k)) cx.filter = 'brightness(0.72) saturate(0.8)'; cx.drawImage(img, 0, 0, px, px); cache.set(id, cv); };
+  img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; const cx = cv.getContext('2d')!; if (f === 'G' && DIM_G.has(a.k)) cx.filter = 'brightness(0.72) saturate(0.8)'; if (f === 'S') cx.filter = 'hue-rotate(-10deg) saturate(0.85)'; cx.drawImage(img, 0, 0, px, px); cache.set(id, cv); };
   img.onerror = () => cache.delete(id);
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   return null;
