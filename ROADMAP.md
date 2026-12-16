@@ -4,12 +4,9 @@ Headings are columns, bullets are cards. `[[name]]` opens `briefs/name.md`.
 Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
-- Draw the game with PixiJS (WebGL): ground, darkness, glows, bloom, grade, lamp shadows, water, wind and embers done on `claude/pixi-renderer`; next move units, trees and buildings onto the GPU for big-battle speed
 
 ## Waiting for review
 - Pixel-art battle effects (PR 2)
-- Light bearers, formations, Behaviour tab, building upgrades (PR 3)
-- The Last Watch vs the Taken redesign, snatchers (PR 4; includes PR 3)
 
 ## Paused
 - Port the game to Unity 6.4 in `unity/` [[unity-port]] (too many tokens; unfinished work on `claude/unity-bearers-port`)
@@ -24,6 +21,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- v0.1 released (tag `v0.1`): PixiJS renderer, desktop .exe, floating-plates HUD and minimal menus, GPU sprites, storm and fog weather, Lady Wick leads formations
+- Light bearers, formations, Behaviour tab, building upgrades; The Last Watch vs the Taken and snatchers (PRs 3 and 4, merged with v0.1)
 - Design settled (light is territory, two asymmetric factions)
 - Wild build chosen as the main game
 - Firebreaks (key G)
