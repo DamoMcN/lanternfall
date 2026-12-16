@@ -39,3 +39,8 @@ Template:
 - **Asked:** scrap the 3D version for now because it uses too many tokens; focus on the 2D version and find a nicer way to draw it.
 - **Decided:** keep the game in the browser and swap only the drawing to PixiJS (WebGL). It reuses all the game code, so it's cheap, and it gives soft light, fog and room for effects. Godot and Unity 2D were rejected because they need a full rewrite. Step one moves the ground, darkness and lamp glows to the graphics card; units, trees and buildings still use the canvas code, drawn offscreen and uploaded each frame. The unfinished Unity port (bearers, formations, Behaviour panel, building upgrades) was saved to branch `claude/unity-bearers-port`. Damon allowed Claude to merge PRs on this repo; PR 1 (these brain files) was merged.
 - **Shipped:** e8deeb8 on `claude/pixi-renderer` (built on PR 4's branch); 9c4ab3e on `claude/unity-bearers-port`.
+
+## 2026-12-16: PixiJS round 2, effects
+- **Asked:** "go ham" with what PixiJS can do.
+- **Decided:** did the visible wins first (bloom, colour grade, lamp shadows, water, wind, embers) rather than moving units/trees/buildings onto the GPU, because that move changes nothing on screen and costs the most tokens; it stays next on the board for performance. Shadows point away from the nearest Watch lamp (beacons, lamp posts, bearers, captured lighthouses). `?nofx` turns off bloom and grade; `?canvas` turns off the GPU layer.
+- **Shipped:** 4b92a57 on `claude/pixi-renderer`.

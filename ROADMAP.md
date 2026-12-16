@@ -4,7 +4,7 @@ Headings are columns, bullets are cards. `[[name]]` opens `briefs/name.md`.
 Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Doing
-- Draw the game with PixiJS (WebGL): ground, darkness and glows done; next units, trees and buildings
+- Draw the game with PixiJS (WebGL): ground, darkness, glows, bloom, grade, lamp shadows, water, wind and embers done on `claude/pixi-renderer`; next move units, trees and buildings onto the GPU for big-battle speed
 
 ## Waiting for review
 - Pixel-art battle effects (PR 2)
