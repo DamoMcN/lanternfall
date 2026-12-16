@@ -64,3 +64,8 @@ Template:
 - **Asked:** add a day/night cycle to the ideas list.
 - **Decided:** recorded only, in the Ideas column with a brief. Since the world is always dark, "day" is framed as dim twilight and night as when the dark AI is strongest.
 - **Shipped:** briefs/day-night-cycle.md.
+
+## 2026-12-16: Idea added, multiplayer world map
+- **Asked:** a multiplayer mode where everyone is on one map like the campaign map; players go into regions to take territory, and two players in the same region choose diplomacy or war.
+- **Decided:** recorded only, in the Ideas column with a brief. It builds on the campaign map, so it would come after the campaign; networking is the big cost.
+- **Shipped:** briefs/multiplayer-world-map.md.
