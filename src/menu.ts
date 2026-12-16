@@ -1,5 +1,5 @@
 // Menus: the minimal title screen, Skirmish setup with map previews, and Settings.
-import { generateMap, N, T_WATER, T_SHALLOW, T_BRIDGE, T_ROCK, T_SAND, T_MARSH, T_DIRT, LAYOUTS } from './map';
+import { generateMap, N, setMapSize, MAP_SIZES, T_WATER, T_SHALLOW, T_BRIDGE, T_ROCK, T_SAND, T_MARSH, T_DIRT, LAYOUTS } from './map';
 
 export const SETTINGS = { sound: true, voice: true, gfx: 'full' as 'full' | 'light' | 'basic' };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('lf.settings') || '{}')); } catch { }
@@ -55,6 +55,7 @@ export function setupScreens(onSettings: () => void) {
   };
   const redraw = () => { grid.querySelectorAll<HTMLElement>('[data-map]').forEach(a => drawMap(a.querySelector('canvas')!, parseInt(seedIn.value) || 1, a.dataset.map!)); pick(sel.value); };
   grid.querySelectorAll<HTMLElement>('[data-map]').forEach(a => a.onclick = () => pick(a.dataset.map!));
+  document.querySelectorAll<HTMLElement>('[data-size]').forEach(el => el.onclick = () => { ((window as any).__lw.menuState).size = el.dataset.size; setMapSize(MAP_SIZES[el.dataset.size!]); document.querySelectorAll('[data-size]').forEach(e => e.classList.toggle('on', e === el)); redraw(); });
   seedIn.addEventListener('change', redraw); $('reseed').addEventListener('click', () => setTimeout(redraw));
   // draw the tiles the first time the skirmish screen opens, so the title screen shows at once
   let drawn = false; document.querySelector('#m-main [data-go=skirmish]')!.addEventListener('click', () => { if (!drawn) { drawn = true; redraw(); } });

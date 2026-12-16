@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Bigger maps: Large 384x384 (default, bases nearer the centre at random angles) and Small 128x128 option
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
 
 ## Paused
@@ -20,6 +21,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
+- 3-4 sides on one map (more AIs) for the Large map
+- Map look: animated water, ground detail; better terrain (cliffs, chokepoints); last swarm holes to caves
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done

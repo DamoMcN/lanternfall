@@ -2,7 +2,7 @@
 // The swarm lives in holes scattered through the dark: a few packs always roam, a raid now and then,
 // and under the Blood Moon (3 min) every hole floods out. The Taken hold three deep pits and snatch.
 import type { Game, Ent } from './game';
-import { N, T_WATER, T_ROCK, T_SHALLOW } from './map';
+import { N, SCALE, T_WATER, T_ROCK, T_SHALLOW } from './map';
 
 export interface Hole { mouth?: boolean; x: number; y: number; kind: 'swarm' | 'cave' | 'pit'; deep?: boolean; sealed: boolean; open: number; guards: number[]; tallDone?: boolean; tallId?: number; dead?: boolean }
 
@@ -42,7 +42,7 @@ export class Dark {
     const spaced = (x: number, y: number, d: number) => this.holes.every(h => Math.hypot(h.x - x, h.y - y) >= d);
     const tryPlace = (kind: Hole['kind'], minStart: number, gap: number, score?: (x: number, y: number) => number, mouth = false) => {
       let best: [number, number] | null = null, bs = -1e9;
-      for (let k = 0; k < (mouth ? 4000 : score ? 600 : 200); k++) {
+      for (let k = 0; k < (mouth ? 4000 : score ? 600 : 200) * SCALE; k++) {
         const x = r.int(5, N - 6), y = r.int(5, N - 6);
         if (!(mouth ? this.mouthOk(x, y) : this.free(x, y)) || dStart(x, y) < minStart || !spaced(x, y, gap)) continue;
         const sc = score ? score(x, y) : 0; if (!score) { best = [x, y]; break; }
@@ -55,13 +55,15 @@ export class Dark {
     const mx = (s[0].x + s[1].x) / 2, my = (s[0].y + s[1].y) / 2;
     if (!tryPlace('cave', 24, 0, (x, y) => -Math.hypot(x - mx, y - my), true)) tryPlace('cave', 24, 0, (x, y) => -Math.hypot(x - mx, y - my));
     // Taken pits: deepest dark, far from both bases and from each other
-    for (let k = 0; k < 3; k++) tryPlace('pit', 30, 26, (x, y) => dStart(x, y) + Math.min(...this.holes.map(h => Math.hypot(h.x - x, h.y - y))) * 0.5 + r.next() * 6);
+    // bigger maps (3x since 2026-12-16) get more pits and caves, spread further apart
+    for (let k = 0; k < Math.max(3, Math.round(2 * SCALE)); k++) tryPlace('pit', Math.max(30, 20 * SCALE), Math.max(26, 17 * SCALE), (x, y) => dStart(x, y) + Math.min(...this.holes.map(h => Math.hypot(h.x - x, h.y - y))) * 0.5 + r.next() * 6);
     const pits = this.holes.filter(h => h.kind === 'pit');
     if (pits.length) pits.reduce((a, b) => dStart(a.x, a.y) > dStart(b.x, b.y) ? a : b).deep = true;
     // swarm holes: ~10 scattered through the dark
     // swarm: most come out of caves in the rock faces, a few out of holes in open ground
-    for (let k = 0; k < 7; k++) tryPlace('swarm', 20, 13, undefined, true);
-    while (this.holes.filter(h => h.kind === 'swarm').length < 10) if (!tryPlace('swarm', 20, 13)) break;
+    const sw = Math.max(1, Math.round(SCALE * 0.8));
+    for (let k = 0; k < 7 * sw; k++) tryPlace('swarm', 20 * sw, 13 * sw, undefined, true);
+    while (this.holes.filter(h => h.kind === 'swarm').length < 10 * sw) if (!tryPlace('swarm', 20 * sw, 13 * sw)) break;
   }
 
   spawn(key: string, x: number, y: number): Ent {
