@@ -13,7 +13,7 @@ export interface Ent {
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep'; id: number; tile: number };
   fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
-  home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; regenT?: number; slowT?: number; summoned?: boolean;
+  home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
   squad?: number; squadSpd?: number;
@@ -49,7 +49,7 @@ export class Game {
   snatches: { id: number; ex: number; ey: number; t: number; phase: 'watch' | 'drag' | 'gone'; sx: number; sy: number; tx: number; ty: number }[] = [];
   snatchCd = [150, 150];
   players: Player[] = []; human = 0; starts: { x: number; y: number }[];
-  buckets: Ent[][] = []; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
+  buckets: Ent[][] = []; BN = 16; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
   event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 300; eventIdx = 0; eventOrder: string[];
   lightMult = 1; leviathanSpawned = false; winner = -1; meteorT = 40; lightningT = 0;
   mut: Mutators; difficulty: string;
@@ -62,7 +62,7 @@ export class Game {
     const m = generateMap(opts.seed, opts.layout); this.layout = m.layout;
     this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts;
     this.burnt = new Uint8Array(N * N);
-    for (let i = 0; i < 256; i++) this.buckets.push([]);
+    this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
     const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
@@ -226,11 +226,11 @@ export class Game {
   // ------------------------------------------------------------ queries
   rebuildBuckets() {
     for (const b of this.buckets) b.length = 0;
-    for (const e of this.list) { if (e.dead || (e.kind !== 'unit' && e.kind !== 'bldg')) continue; const bx = Math.min(15, Math.max(0, (e.x / 8) | 0)), by = Math.min(15, Math.max(0, (e.y / 8) | 0)); this.buckets[by * 16 + bx].push(e); }
+    for (const e of this.list) { if (e.dead || (e.kind !== 'unit' && e.kind !== 'bldg')) continue; const M = this.BN - 1, bx = Math.min(M, Math.max(0, (e.x / 8) | 0)), by = Math.min(M, Math.max(0, (e.y / 8) | 0)); this.buckets[by * this.BN + bx].push(e); }
   }
   near(x: number, y: number, r: number, fn: (e: Ent) => void) {
-    const x0 = Math.max(0, ((x - r) / 8) | 0), x1 = Math.min(15, ((x + r) / 8) | 0), y0 = Math.max(0, ((y - r) / 8) | 0), y1 = Math.min(15, ((y + r) / 8) | 0);
-    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) for (const e of this.buckets[by * 16 + bx]) if (!e.dead) fn(e);
+    const M = this.BN - 1, x0 = Math.min(M, Math.max(0, ((x - r) / 8) | 0)), x1 = Math.min(M, ((x + r) / 8) | 0), y0 = Math.min(M, Math.max(0, ((y - r) / 8) | 0)), y1 = Math.min(M, ((y + r) / 8) | 0);
+    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) for (const e of this.buckets[by * this.BN + bx]) if (!e.dead) fn(e);
   }
   distTo(a: Ent, b: Ent) {
     if (b.kind === 'bldg') { const cx = Math.max(b.tx!, Math.min(b.tx! + b.size!, a.x)), cy = Math.max(b.ty!, Math.min(b.ty! + b.size!, a.y)); return Math.hypot(a.x - cx, a.y - cy); }
@@ -399,7 +399,16 @@ export class Game {
     });
   }
   cmdAttack(ids: number[], target: number, queued = false) {
-    for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit' || !u.u!.attack) { if (u && u.kind === 'unit') { const t = this.get(target); if (t) this.setOrder(u, { type: 'move', x: t.x, y: t.y }, queued); } continue; } this.setOrder(u, { type: 'attack', target }, queued); }
+    const t0 = this.get(target);
+    for (const id of ids) {
+      const u = this.get(id); if (!u || u.kind !== 'unit') continue;
+      // squad members stay in the squad and focus the target instead of leaving it
+      if (!queued && u.order!.type === 'follow') { if (u.u!.attack && t0 && this.canTarget(u.u!.attack, t0)) { u.focus = target; u.tgt = target; } continue; }
+      if (!u.u!.attack) { if (t0) this.setOrder(u, { type: 'move', x: t0.x, y: t0.y }, queued); continue; }
+      this.setOrder(u, { type: 'attack', target, x: t0?.x, y: t0?.y }, queued);
+      // ordering a bearer to attack sends its whole squad after the target
+      if (!queued && u.u!.bearer && t0) for (const f of this.followersOf(u.id)) if (f.u!.attack && this.canTarget(f.u!.attack, t0)) { f.focus = target; f.tgt = target; }
+    }
   }
   cmdGather(ids: number[], target: number, tile: number, queued = false) {
     for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }, queued); }
@@ -473,7 +482,7 @@ export class Game {
     if ((o.type === 'move' || o.type === 'amove' || o.type === 'patrol') && u.kind === 'unit') { const p = this.reachablePoint(u, o.x!, o.y!); if (p.moved) { o.x = p.x; o.y = p.y; } }
     // Shift-queue: add after the current orders. Following a bearer never ends, so a queued order replaces it.
     if (queued && u.order!.type !== 'idle' && u.order!.type !== 'hold' && u.order!.type !== 'follow') { u.queue!.push(o); return; }
-    u.order = o; u.queue = []; u.path = undefined; u.tgt = undefined; u.stuckT = 0; u.anchor = undefined; u.fGoal = undefined;
+    u.order = o; u.queue = []; u.path = undefined; u.tgt = undefined; u.focus = undefined; u.stuckT = 0; u.anchor = undefined; u.fGoal = undefined;
     if (o.type === 'patrol' && o.x2 === undefined) { o.x2 = u.x; o.y2 = u.y; }
   }
   train(bid: number, key: string): boolean {
@@ -938,7 +947,15 @@ export class Game {
       case 'follow': this.doFollow(e, dt); break;
       case 'attack': {
         const t = this.get(o.target);
-        if (!t || (t.owner !== -1 && !this.visibleToOwner(e.owner, t))) { this.nextOrder(e); break; }
+        if (!t || t.dead || (t.owner !== -1 && !this.visibleToOwner(e.owner, t))) {
+          // target gone: keep fighting. With nothing queued, attack-move to where it was last seen and pick the next enemy nearby
+          if (!e.queue!.length && u.attack && o.x !== undefined) {
+            const lx = o.x, ly = o.y!; this.nextOrder(e); this.setOrder(e, { type: 'amove', x: lx, y: ly });
+            e.tgt = this.findTarget(e, u.sight + 2)?.id; e.acquireT = 0.4;
+          } else this.nextOrder(e);
+          break;
+        }
+        o.x = t.x; o.y = t.y;
         this.engage(e, t, dt, true); break;
       }
       case 'gather': this.doGather(e, dt); break;
@@ -954,6 +971,11 @@ export class Game {
     if (!L) { this.leaderLost(e); return; }
     const safe = this.safeR(L); const mode = L.fmode || 'hold';
     const dL = Math.hypot(e.x - L.x, e.y - L.y);
+    if (e.focus) {
+      const f = this.get(e.focus);
+      if (f && !f.dead && u.attack && (f.owner === -1 || this.visibleToOwner(e.owner, f))) { e.tgt = f.id; this.engage(e, f, dt, true); if (e.tgt) return; }
+      e.focus = undefined; e.tgt = undefined; e.acquireT = 0;
+    }
     const t = this.get(e.tgt);
     if (t && u.attack) {
       const tl = Math.hypot(t.x - L.x, t.y - L.y);
