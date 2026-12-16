@@ -126,6 +126,7 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
 #again{background:none;border:0;font:30px Georgia;letter-spacing:.2em;color:#f0dcb6;text-shadow:0 0 20px rgba(240,170,90,.5)}
 /* menus */
 #menu{display:block;padding:0;overflow:hidden;background:#020305;font-family:Georgia,serif;color:#e6d7b8}
+#mistcv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mscene{position:absolute;inset:0;background:radial-gradient(ellipse at 62% 64%,#120d1a 0,#07050c 45%,#020104 100%)}
 .mlamp{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;background:radial-gradient(circle,rgba(255,180,90,.5),rgba(255,180,90,.08) 35%,transparent 70%);animation:flick 3s ease-in-out infinite alternate}
 .mlamp.cold{background:radial-gradient(circle,rgba(160,230,215,.45),rgba(160,230,215,.06) 35%,transparent 70%)}
@@ -166,8 +167,7 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
 </style></head><body>
 <canvas id="game"></canvas><div id="vig"></div>
 <div id="menu">
-  <div class="mscene"></div><div class="mlamp" style="left:62%;top:58%;--s:260px"></div><div class="mlamp" style="left:72%;top:61%;--s:140px"></div><div class="mlamp cold" style="left:28%;top:63%;--s:100px"></div>
-  <div class="mists"><svg class="mist" style="-webkit-mask:linear-gradient(transparent 0%,#000 25%,#000 85%,transparent);mask:linear-gradient(transparent 0%,#000 25%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m3"><feTurbulence type="fractalNoise" baseFrequency="0.0016 0.00416" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.34  0 0 0 0 0.56  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m3)" opacity="0.85"/></svg><svg class="mist" style="-webkit-mask:linear-gradient(transparent 25%,#000 50%,#000 85%,transparent);mask:linear-gradient(transparent 25%,#000 50%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m9"><feTurbulence type="fractalNoise" baseFrequency="0.003 0.0078" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.36  0 0 0 0 0.66  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m9)" opacity="0.6"/></svg><svg class="mist" style="-webkit-mask:linear-gradient(transparent 45%,#000 70%,#000 85%,transparent);mask:linear-gradient(transparent 45%,#000 70%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m15"><feTurbulence type="fractalNoise" baseFrequency="0.0055 0.0143" numOctaves="4" seed="15"/><feColorMatrix values="0 0 0 0 0.46  0 0 0 0 0.42  0 0 0 0 0.6  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m15)" opacity="0.35"/></svg></div><div class="mvig"></div>
+  <canvas id="mistcv"></canvas><div class="mvig"></div>
   <section id="m-main" class="scr on">
     <div class="mtitle">LANTERNFALL<small>The dark is rising</small></div>
     <nav class="mnav"><a class="soon">Campaign<em>coming soon</em></a><a data-go="skirmish">Skirmish</a><a data-go="settings">Settings</a><a class="q" id="m-quit">Quit</a></nav>

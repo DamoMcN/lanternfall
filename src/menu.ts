@@ -63,3 +63,44 @@ export function setupScreens(onSettings: () => void) {
   document.querySelectorAll<HTMLElement>('#m-settings [data-set]').forEach(a => a.onclick = () => { const [k, v] = a.dataset.set!.split('='); (SETTINGS as any)[k] = v === 'true' ? true : v === 'false' ? false : v; save(); paint(); onSettings(); });
   paint();
 }
+
+// ---- title-screen background: ground mist with lamp light shafts (mockup C), drawn on the graphics card
+const MIST_FRAG = `precision highp float;
+uniform vec2 R; uniform float T;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*n(p);p=p*2.02+vec2(11.3,7.1);a*=.5;}return v;}
+float warp(vec2 p,float t,float k){vec2 q=vec2(fbm(p+vec2(0.,t*.05)),fbm(p+vec2(5.2,1.3)-t*.04));vec2 r=vec2(fbm(p+k*q+vec2(1.7,9.2)+t*.03),fbm(p+k*q+vec2(8.3,2.8)-t*.035));return fbm(p+k*r);}
+vec3 lamp(vec2 uv,vec2 c,float s,vec3 col){float d=length((uv-c)*vec2(R.x/R.y,1.));return col*(s/(d*d*90.+s*1.2));}
+void main(){
+  vec2 uv=gl_FragCoord.xy/R; vec2 p=uv*vec2(R.x/R.y,1.); float t=T;
+  vec3 sky=mix(vec3(.012,.008,.02),vec3(.05,.03,.07),smoothstep(1.,.3,length(uv-vec2(.62,.36))));
+  vec2 L1=vec2(.62,.42),L2=vec2(.72,.39),L3=vec2(.28,.37); float fl=.9+.1*sin(t*7.)*sin(t*3.1);
+  vec3 lights=lamp(uv,L1,.06*fl,vec3(1.,.66,.3))+lamp(uv,L2,.03*fl,vec3(1.,.62,.28))+lamp(uv,L3,.02,vec3(.55,.9,.85));
+  float ground=smoothstep(.62,.12,uv.y); float d=warp(p*vec2(1.2,3.)+vec2(t*.045,0.),t,3.);
+  float m=ground*smoothstep(.25,.85,d)*1.2;
+  vec3 col=mix(sky,mix(vec3(.14,.11,.2),vec3(.3,.24,.38),d),clamp(m,0.,1.));
+  vec2 dir=L1-uv; float acc=0.;
+  for(int i=0;i<24;i++){vec2 s=uv+dir*(float(i)/24.);acc+=smoothstep(.62,.12,s.y)*smoothstep(.3,.85,warp(s*vec2(R.x/R.y,1.)*vec2(1.2,3.)+vec2(t*.045,0.),t,3.));}
+  acc/=24.; float fall=1./(1.+length(dir*vec2(R.x/R.y,1.))*6.);
+  col+=vec3(1.,.62,.3)*acc*fall*.9*fl+lights*(.6+.9*m);
+  col+=(h(gl_FragCoord.xy+fract(t)*100.)-.5)*.02;
+  gl_FragColor=vec4(col,1.);
+}`;
+export function startMist(cv: HTMLCanvasElement, visible: () => boolean) {
+  const gl = cv.getContext('webgl'); if (!gl) return;
+  const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const pr = gl.createProgram()!; gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, MIST_FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const uR = gl.getUniformLocation(pr, 'R'), uT = gl.getUniformLocation(pr, 'T');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+  const frame = () => {
+    requestAnimationFrame(frame);
+    if (!visible()) return; // stop drawing while a game is running
+    const s = Math.min(1, 1280 / innerWidth), w = Math.round(innerWidth * s), h = Math.round(innerHeight * s);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+    gl.uniform2f(uR, w, h); gl.uniform1f(uT, still ? 20 : (performance.now() - t0) / 1000 + 20); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  frame();
+}
