@@ -3,7 +3,7 @@
 // Skirmish picks Large (384, default) or Small (128, the old size); call setMapSize before generating or starting a game.
 export let N = 384;
 export let SCALE = N / 128;
-export const MAP_SIZES: Record<string, number> = { large: 384, small: 128 };
+export const MAP_SIZES: Record<string, number> = { large: 384, medium: 256, small: 128 };
 export function setMapSize(n: number) { N = n; SCALE = n / 128; }
 export const T_GRASS = 0, T_DIRT = 1, T_WATER = 2, T_ROCK = 3, T_SAND = 4, T_MARSH = 5, T_SHALLOW = 6;
 
@@ -65,7 +65,7 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   // the centre at a random angle on our half of the map, kept clear of the diagonal the strait runs along;
   // the other base is the 180-degree mirror, so they end up 140-190 tiles apart.
   // (Small maps keep the old corner starts.)
-  const bAng = rng.range(160, 290) * Math.PI / 180, bR = rng.range(70, 95);
+  const bAng = rng.range(160, 290) * Math.PI / 180, bR = rng.range(70, 95) * SCALE / 3; // Medium: bases ~95-125 apart
   const starts = SCALE > 1 ? [{ x: Math.round(mid + Math.cos(bAng) * bR) + j, y: Math.round(mid + Math.sin(bAng) * bR) + j2 }] : [{ x: 20 + j, y: 20 + j2 }];
   starts.push({ x: N - 1 - starts[0].x, y: N - 1 - starts[0].y });
   const s0 = starts[0];
@@ -207,7 +207,7 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   const extra: [string, any][] = [['lighthouse', undefined], ['lighthouse', undefined], ['shrine', undefined], ['shrine', undefined],
     ['cache', { guards: 2 }], ['cache', { guards: 3 }], ['cache', { guards: 3 }], ['cache', { guards: 4 }], ['cache', { guards: 5 }], ['wreck', undefined], ['wreck', undefined], ['wreck', undefined]];
   for (let k = 0; k < 10; k++) extra.push(['seep', { amount: 3000 }]);
-  if (SCALE > 1) for (const [kind, data] of extra) {
+  if (SCALE > 1) for (const [kind, data] of extra.slice(0, Math.round(extra.length * (SCALE - 1) / 2))) {
     for (let t = 0; t < 30; t++) {
       const x = rng.range(10, N - 10), y = rng.range(10, N - 10);
       if (x + y > N - 12 || distBase(x, y) < 30 || objs.some(o => Math.hypot(o.x - x, o.y - y) < 18)) continue;
