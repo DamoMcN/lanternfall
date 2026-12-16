@@ -1,0 +1,36 @@
+# Project log
+
+Append-only. Newest entry at the bottom. Never rewrite or delete an entry; correct it with a new one.
+
+Template:
+```
+## YYYY-MM-DD: short title
+- **Asked:** what Damon asked for
+- **Decided:** choices made, and why
+- **Shipped:** commits, PRs, builds, links
+```
+
+## 2026-12-13: Design the game
+- **Asked:** make an RTS game completely by yourself.
+- **Decided:** Lanternfall: a dark world where light is territory (build only in light, units in darkness lose health and vision). Lamplighters vs Gloam, both playable and asymmetric. AoE / C&C style base building, angled isometric camera, long matches (40+ min, three tech tiers), Easy/Normal/Hard AI, ground + sea + air units, rock-paper-scissors damage vs armor, side objectives. Skirmish first, campaign later (one big persistent map, earlier bases run by AI allies). Browser (TypeScript + Canvas) so a playable build exists fast; Unity maybe later. Audio generated in code, no asset files.
+- **Shipped:** design notes only.
+
+## 2026-12-14: Build 2 "Wild" becomes the main game
+- **Asked:** two builds, one to spec and one where Claude "goes crazy" with extras.
+- **Decided:** Damon picked Wild as the main game; Build 1 dropped. Extras kept: heroes, superweapons, world events (Blood Eclipse, storm, aurora, fog), spreading wildfire, the Leviathan sea boss at 15:00, veterancy, mutators, announcer, end-of-game stats. Lamplighters got +20% damage in light because the Gloam kept winning AI-vs-AI tests.
+- **Shipped:** 819445e, source on main, playable artifact.
+
+## 2026-12-14: Firebreaks
+- **Asked:** forests should stay blockers, but fire needs a counter.
+- **Decided:** key G, drag a line fire can't cross. Fliers lay the strong version (16 tiles, 22 for tier-3 airships, 20s recharge), heroes a weak one (8 tiles, 50s). Lasts 3 min. Fire spread chance lowered to 0.025. AI doesn't use firebreaks yet.
+- **Shipped:** 812ece8, artifact v5.
+
+## 2026-12-14: Rename and Unity port
+- **Asked:** call it just "Lanternfall"; port it to Unity.
+- **Decided:** "Wild" dropped from all player-facing text (internal folder names keep it). Port to Unity 6.4 in `unity/`, run on Damon's computer "Pavilion".
+- **Shipped:** b79d993 (rename). Unity port in progress.
+
+## 2026-12-14: Project log, roadmap and brain
+- **Asked:** apply the "agents forget why you built something" tip (two markdown files) to this project and to every future project.
+- **Decided:** add BRAIN.md as the single front door, linked from CLAUDE.md and AGENTS.md; PROJECT-LOG.md append-only with asked/decided/shipped; ROADMAP.md as a markdown board with `[[briefs]]`. Backfilled this log from earlier sessions. Skipped the paid "Granular" app the video promotes; plain files in the repo do the same job for any agent. A reusable skill was proposed so new projects get the same setup.
+- **Shipped:** this PR.
