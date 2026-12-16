@@ -1,5 +1,5 @@
 // Isometric canvas renderer
-import { Game, Ent } from './game';
+import { Game, Ent, Order } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
@@ -712,22 +712,38 @@ export class Renderer {
   }
   /** Shift-queued orders: a line from each selected unit through every order it still has, with a dot at each stop. */
   drawQueues() {
-    const c = this.ctx, g = this.g, cam = this.cam;
-    const col: Record<string, string> = { move: '120,255,140', amove: '255,110,70', attack: '255,80,80', patrol: '130,200,255', gather: '90,235,190', build: '255,210,90', return: '90,235,190', follow: '255,224,138' };
-    const ids = [...this.selection]; if (ids.length > 60) ids.length = 60;
-    c.save(); c.lineWidth = 1.5; c.setLineDash([5, 4]);
-    for (const id of ids) {
+    const c = this.ctx, g = this.g, cam = this.cam, G = g.players[g.human]?.faction === 'G';
+    // muted, lamp-lit tones so the path reads as a faint trail on the ground rather than a UI overlay
+    const col: Record<string, string> = G
+      ? { move: '196,208,228', amove: '210,140,130', attack: '220,110,100', patrol: '160,184,214', gather: '140,200,190', build: '200,200,170', return: '140,200,190', follow: '220,226,240' }
+      : { move: '255,208,140', amove: '235,130,80', attack: '225,95,70', patrol: '180,190,215', gather: '170,210,160', build: '245,205,120', return: '170,210,160', follow: '255,224,150' };
+    // one trail per group: units heading through the same places (a squad, or units ordered together) share a line
+    const groups = new Map<string, { n: number; x: number; y: number; orders: Order[]; pts: ({ x: number; y: number; n: number } | null)[] }>();
+    let count = 0;
+    for (const id of this.selection) {
+      if (++count > 120) break;
       const e = g.get(id); if (!e || e.kind !== 'unit' || e.owner !== g.human || !e.order) continue;
       const orders = [e.order, ...(e.queue || [])]; if (orders.length < 2 && !this.shiftHeld) continue; // one order: only while Shift is down
-      let [px, py] = cam.toScreen(e.x, e.y);
-      for (const o of orders) {
-        const pt = g.orderPoint(o); if (!pt) continue; const rgb = col[o.type] || '200,200,200';
-        const [x, y] = cam.toScreen(pt.x, pt.y);
-        c.strokeStyle = `rgba(${rgb},0.65)`; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
-        if (o.type === 'patrol' && o.x2 !== undefined) { const [bx, by] = cam.toScreen(o.x2, o.y2!); c.strokeStyle = `rgba(${rgb},0.35)`; c.beginPath(); c.moveTo(x, y); c.lineTo(bx, by); c.stroke(); }
-        c.fillStyle = `rgb(${rgb})`; c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill();
+      const pts = orders.map(o => g.orderPoint(o)); if (!pts.some(Boolean)) continue;
+      const key = (e.squad && this.selection.has(e.squad) ? 'sq' + e.squad + ':' + orders.length : '') || orders.map((o, k) => o.type + (pts[k] ? Math.round(pts[k]!.x / 6) + ',' + Math.round(pts[k]!.y / 6) : '')).join('|');
+      let gr = groups.get(key);
+      if (!gr) groups.set(key, gr = { n: 0, x: 0, y: 0, orders, pts: pts.map(p => p && { x: 0, y: 0, n: 0 }) });
+      gr.n++; gr.x += e.x; gr.y += e.y; pts.forEach((p, k) => { const q = gr!.pts[k]; if (p && q) { q.x += p.x; q.y += p.y; q.n++; } });
+    }
+    c.save(); c.lineWidth = 1.6; c.lineCap = 'round'; c.setLineDash([1, 7]);
+    for (const gr of groups.values()) {
+      let [px, py] = cam.toScreen(gr.x / gr.n, gr.y / gr.n);
+      gr.orders.forEach((o, k) => {
+        const pt = gr.pts[k]; if (!pt || !pt.n) return; const rgb = col[o.type] || '210,200,180';
+        const [x, y] = cam.toScreen(pt.x / pt.n, pt.y / pt.n);
+        c.strokeStyle = `rgba(${rgb},0.38)`; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
+        if (o.type === 'patrol' && o.x2 !== undefined) { const [bx, by] = cam.toScreen(o.x2, o.y2!); c.strokeStyle = `rgba(${rgb},0.2)`; c.beginPath(); c.moveTo(x, y); c.lineTo(bx, by); c.stroke(); }
+        // waypoint: a small flattened ring lying on the ground, with a faint glow
+        c.setLineDash([]); c.strokeStyle = `rgba(${rgb},0.55)`; c.shadowColor = `rgba(${rgb},0.6)`; c.shadowBlur = 6;
+        c.beginPath(); c.ellipse(x, y, 5 * cam.zoom, 2.5 * cam.zoom, 0, 0, Math.PI * 2); c.stroke();
+        c.shadowBlur = 0; c.setLineDash([1, 7]);
         px = x; py = y;
-      }
+      });
     }
     c.restore();
   }
