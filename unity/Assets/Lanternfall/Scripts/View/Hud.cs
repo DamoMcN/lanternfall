@@ -239,7 +239,7 @@ namespace Lanternfall.View
 
         void BuildHelp()
         {
-            var hp = Panel(root, "Help", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 640), new Color(0.03f, 0.03f, 0.07f, 0.96f));
+            var hp = Panel(root, "Help", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960, 720), new Color(0.03f, 0.03f, 0.07f, 0.96f));
             help = hp.gameObject;
             hp.gameObject.AddComponent<Button>().onClick.AddListener(ToggleHelp);
             Label(hp, "How to play", 36, Pal.LLight, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(800, 50), FontStyle.Bold);
@@ -251,11 +251,13 @@ namespace Lanternfall.View
                 "<b>A</b> attack-move · <b>S</b> stop · <b>H</b> hold · <b>P</b> patrol · <b>F</b> hero ability or superweapon\n" +
                 "<b>G</b> firebreak (fliers and heroes): drag a line that wildfire cannot cross\n" +
                 "<b>Q W E R T Y U I O Z</b> build or train from the command card · <b>Shift</b> queue orders or place several\n" +
+                "<b>J</b> or <b>right-click a bearer</b> follow it inside its light · <b>M</b> formation mode · <b>D</b> dome · <b>U</b> release · <b>B</b> Behaviour\n" +
+                "Buildings: <b>L</b> level up · <b>K J</b> own upgrades · <b>X C V</b> army research at the barracks or den\n" +
                 "<b>Ctrl+0-9</b> set group · <b>0-9</b> recall (twice to jump) · <b>F1</b> hero · <b>F2</b> army · <b>.</b> idle worker\n" +
                 "<b>Space</b> last alert · <b>Home</b> base · <b>Arrows / edges / middle-drag</b> pan · <b>Wheel</b> zoom\n" +
                 "<b>F10</b> or <b>Ctrl+P</b> pause · <b>Esc</b> cancel\n\n" +
                 "Forests block ground units. Capture lighthouses and shrines with soldiers, raid relic caches, salvage wrecks with ships, and beware the Leviathan after 15 minutes.",
-                20, new Color(0.9f, 0.88f, 0.84f), TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -330), new Vector2(820, 520));
+                20, new Color(0.9f, 0.88f, 0.84f), TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -370), new Vector2(880, 600));
             help.SetActive(false);
         }
         public bool HelpOpen => help.activeSelf;
@@ -458,18 +460,21 @@ namespace Lanternfall.View
                     if (e.carry > 0) st += $"\nCarrying {Mathf.FloorToInt(e.carry)} {Data.RES_NAMES[f == 'N' ? 'L' : f][e.carryType == 't' ? 0 : 1]}";
                     if (!own) st += e.owner == 2 || e.owner < 0 ? "\n<color=#ffe080>Neutral</color>" : "\n<color=#ff8080>Enemy</color>";
                     ds = u.desc;
+                    if (own && u.bearer) st += $"\nFormation: {e.nFollow} following · " + (( e.fmode ?? g.players[g.human].rules["bearers"]["fmode"]) == "engage" ? "Engage" : f == 'L' ? "Hold the Light" : "Hold the Dark");
+                    if (own && e.order.type == "follow") st += "\nFollowing " + (g.Get(e.order.target)?.u?.name ?? "a bearer");
                 }
                 else if (e.kind == "bldg")
                 {
-                    var b = e.b; nm = b.name; hp = Mathf.CeilToInt(e.hp) + " / " + Mathf.CeilToInt(e.maxHp) + (!e.built ? " · building " + Mathf.FloorToInt(e.progress * 100) + "%" : "");
-                    ds = b.desc; if (b.trains != null && own) st = "Right-click to set rally point";
+                    var b = e.b; nm = b.name + " <color=#c8b890>" + new[] { "", "I", "II", "III" }[Mathf.Clamp(e.level, 1, 3)] + "</color>";
+                    if (e.upgs.Count > 0 && Data.BLDG_UPGS.TryGetValue(e.key, out var bu)) st = string.Join(" · ", e.upgs.Select(k => System.Array.Find(bu, x => x.key == k)?.name)) + "\n"; hp = Mathf.CeilToInt(e.hp) + " / " + Mathf.CeilToInt(e.maxHp) + (!e.built ? " · building " + Mathf.FloorToInt(e.progress * 100) + "%" : "");
+                    ds = b.desc; if (b.trains != null && own) st += "Right-click to set rally point";
                     if (!own) st = "<color=#ff8080>Enemy</color>";
                     if (own && e.prod.Count > 0)
                     {
                         for (int i = 0; i < e.prod.Count; i++)
                         {
                             var it = e.prod[i]; int idx = i;
-                            string label = it.key.StartsWith("tier") ? "Tier" : Data.UNITS[it.key].name;
+                            string label = it.key.StartsWith("tier") ? "Tier" : it.key == "lvl" ? "Level" : it.key.StartsWith("upg:") ? "Upgrade" : it.key.StartsWith("res:") ? "Research" : Data.UNITS[it.key].name;
                             var q = Btn(selPanel, label, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(180 + i * 88, 10), new Vector2(84, 40), () => { g.CancelTrain(e.id, idx); R.sound.Play("ui"); }, 12);
                             if (i == 0) Panel(q.transform, "Prog", new Vector2(0, 0), new Vector2(it.t / it.total, 0), Vector2.zero, Vector2.zero, new Vector2(0, 5), new Color(0.4f, 0.9f, 0.5f), false);
                         }

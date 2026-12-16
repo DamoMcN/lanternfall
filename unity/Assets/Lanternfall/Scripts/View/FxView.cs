@@ -211,6 +211,18 @@ namespace Lanternfall.View
                             Tint(it2, new Color(0.6f, 0.3f, 1f, 0.8f * fade));
                             break;
                         }
+                    case "shield":
+                        {
+                            // a bearer's dome: a faint shell with a bright rim, amber for the Watch, cold white for the Taken
+                            bool watch = z.owner >= 0 && z.owner < 2 && g.players[z.owner].faction == 'L';
+                            Color c = watch ? new Color(1f, 0.82f, 0.45f) : new Color(0.85f, 0.9f, 1f);
+                            var dome = Get(z, "sphere"); dome.go.transform.position = Iso.W(z.x, z.y, gy); dome.go.transform.localScale = new Vector3(z.r * 2, z.r * 1.3f, z.r * 2);
+                            Tint(dome, new Color(c.r, c.g, c.b, (0.09f + 0.03f * Mathf.Sin(time * 5)) * fade));
+                            var rim = Get((z, 1), "ring"); rim.go.transform.position = Iso.W(z.x, z.y, gy + 0.08f); rim.go.transform.localScale = new Vector3(z.r, 1, z.r);
+                            rim.go.transform.rotation = Quaternion.Euler(0, time * 30, 0);
+                            Tint(rim, new Color(c.r * 1.6f, c.g * 1.6f, c.b * 1.6f, 0.85f * fade));
+                            break;
+                        }
                     case "lance":
                         {
                             bool firing = z.t > z.delay;
@@ -285,6 +297,18 @@ namespace Lanternfall.View
                 var it = Get(("squad", b.id), "ring"); float r = Game.SquadLight(b);
                 it.go.transform.position = Iso.W(b.x, b.y, GY(b.x, b.y) + 0.06f); it.go.transform.localScale = new Vector3(r, 1, r);
                 Tint(it, b.u.faction == 'G' ? new Color(1.1f, 0.8f, 1.5f, 0.8f) : new Color(1.5f, 1.15f, 0.6f, 0.8f));
+            }
+            // ---------------- formations: a ring shows the light a selected bearer's followers keep inside
+            foreach (var id in GameRunner.I.ents.selection)
+            {
+                var e = g.Get(id); if (e == null || e.kind != "unit") continue;
+                var b = e.u.bearer && e.nFollow > 0 ? e : e.order.type == "follow" ? g.Get(e.order.target) : null;
+                if (b == null || b.dead || !shownSq.Add(-b.id)) continue;
+                var it = Get(("form", b.id), "ring"); float r = Game.SafeR(b);
+                it.go.transform.position = Iso.W(b.x, b.y, GY(b.x, b.y) + 0.07f); it.go.transform.localScale = new Vector3(r, 1, r);
+                it.go.transform.rotation = Quaternion.Euler(0, time * 12, 0);
+                bool engage = (b.fmode ?? "hold") == "engage";
+                Tint(it, b.u.faction == 'G' ? new Color(1.2f, 1.25f, 1.4f, engage ? 0.5f : 0.9f) : new Color(1.6f, 1.2f, 0.6f, engage ? 0.5f : 0.9f));
             }
             UpdateRain();
             Release();

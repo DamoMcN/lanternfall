@@ -139,6 +139,13 @@ namespace Lanternfall.View
         }
 
         // ------------------------------------------------------------------ orders
+        string ModeName(string m) => m == "engage" ? "Engage" : g.players[g.human].faction == 'L' ? "Hold the Light" : "Hold the Dark";
+        void JoinFormation(List<int> ids, Ent leader)
+        {
+            int n = g.CmdFollow(ids, leader.id);
+            if (n > 0) { Ping(leader.x, leader.y, Pal.Hex("#ffe08a")); R.sound.Play("ui_move"); R.hud.Announce(n + (n == 1 ? " unit follows " : " units follow ") + leader.u.name + " (" + ModeName(leader.fmode) + ")"); }
+            else { R.hud.Announce("No units could join that formation", "err"); R.sound.Play("error"); }
+        }
         public void CommandAt(float wx, float wy, Ent tgt, bool shift)
         {
             var sel = OwnSelected(); if (sel.Count == 0) return;
@@ -148,6 +155,7 @@ namespace Lanternfall.View
                 foreach (var b in sel) if (b.kind == "bldg") g.SetRally(b.id, wx, wy);
                 Ping(wx, wy, Pal.Hex("#88ff88")); R.sound.Play("ui_move"); return;
             }
+            if (tgt != null && tgt.kind == "unit" && tgt.owner == g.human && tgt.u.bearer && ids.Any(id => id != tgt.id)) { JoinFormation(ids, tgt); return; }
             var workers = units.Where(u => u.u.worker).ToList(); var others = units.Where(u => !u.u.worker).ToList();
             int ti = g.TileOf(wx, wy);
             if (tgt != null && g.IsEnemy(g.human, tgt.owner) && (tgt.kind == "unit" || tgt.kind == "bldg"))
@@ -204,6 +212,26 @@ namespace Lanternfall.View
                         dis = cd > 0, prog = cd > 0 ? 1 - cd / sp.cd : -1, act = () => { targeting = "firebreak"; fbStart = null; amoveMode = patrolMode = false; }
                     });
                 }
+                // bearers & formations
+                var bearers = units.Where(u => u.u.bearer).ToList(); var shielders = bearers.Where(u => u.u.ability == "shield").ToList();
+                bool anyNonLeader = units.Any(u => !(u.u.bearer && u.nFollow > 0));
+                string lt = f == 'L' ? "light" : "darkness";
+                if (anyNonLeader && !(units.Count == 1 && bearers.Count == 1))
+                    o.Add(new CardBtn { key = "J", label = "Follow", icon = "⚑", tip = $"<b>Follow a bearer</b>\nClick one of your bearers: these units ring up inside its {lt} and move with it. Shortcut: right-click the bearer.", act = () => { targeting = "follow"; amoveMode = patrolMode = false; } });
+                if (shielders.Count > 0)
+                {
+                    var best = shielders.Aggregate((a, b) => a.shieldCd <= b.shieldCd ? a : b); float cd = Mathf.Max(0, best.shieldCd); string nm = f == 'L' ? "Aegis" : "Carapace";
+                    o.Add(new CardBtn { key = "D", label = nm, icon = "◎", tip = $"<b>{nm}</b>\nA dome around the bearer for 6s: everyone of yours inside takes 80% less damage. 40s cooldown." + (cd > 0 ? $"\nReady in {Mathf.CeilToInt(cd)}s" : ""), dis = cd > 0, prog = cd > 0 ? 1 - cd / 40 : -1, act = () => { foreach (var s in shielders) if (g.CastShield(s)) break; } });
+                }
+                if (bearers.Count > 0)
+                {
+                    string defMode = p.rules["bearers"]["fmode"];
+                    bool engage = bearers.All(b => (b.fmode ?? defMode) == "engage");
+                    o.Add(new CardBtn { key = "M", label = engage ? "Engage" : f == 'L' ? "Hold Light" : "Hold Dark", icon = engage ? "⚔" : f == 'L' ? "☼" : "☾",
+                        tip = $"<b>Formation mode: {ModeName(engage ? "engage" : "hold")}</b>\n" + (engage ? $"Followers chase enemies a little way out of the {lt}, then come back." : $"Followers only fight from inside the {lt}, so the {(f == 'L' ? "dark" : "light")} never hurts them.") + "\nClick to switch [M].",
+                        act = () => { g.SetFormationMode(bearers.Select(b => b.id), engage ? "hold" : "engage"); R.hud.Announce("Formation mode: " + ModeName(engage ? "hold" : "engage")); } });
+                    if (bearers.Any(b => b.nFollow > 0)) o.Add(new CardBtn { key = "U", label = "Release", icon = "⤧", tip = "Release all followers of the selected bearers [U].", act = () => { foreach (var b in bearers) g.CmdRelease(b.id); } });
+                }
                 if (units.Any(u => u.u.worker))
                 {
                     var list = Data.BUILD_LIST[f];
@@ -233,6 +261,17 @@ namespace Lanternfall.View
                     string vs = u.attack != null ? $"\n<i>{u.attack.type}</i> attack · {u.armor} armour · {u.domain.ToString().ToLower()}" : $"\n{u.armor} armour · {u.domain.ToString().ToLower()}";
                     o.Add(new CardBtn { key = keys[i].ToString(), label = u.name, icon = "u:" + k, cost = u.cost, tip = $"<b>{u.name}</b> - {CostStr(u.cost)} · {u.supply} supply\n{u.desc}{vs}" + (locked ? $"\n<color=#ff8080>Requires tier {u.tier}</color>" : ""), dis = locked || !g.Afford(p, u.cost), act = () => g.Train(b.id, k) });
                 }
+                void Imp(string key, string hk, string icon, string desc)
+                {
+                    var info = g.GetImproveInfo(b, key); if (info == null) return;
+                    if (!info.ok && (info.why == "Already done" || info.why == "Already level III" || info.why == "Fully researched")) return;
+                    var q = b.prod.FirstOrDefault(x => x.key == key);
+                    o.Add(new CardBtn { key = hk, label = info.name, icon = icon, cost = info.cost, tip = $"<b>{info.name}</b> - {CostStr(info.cost)} · {info.time}s\n{desc}" + (!info.ok ? $"\n<color=#ff8080>{info.why}</color>" : ""),
+                        dis = !info.ok || !g.Afford(p, info.cost), prog = q != null ? q.t / q.total : -1, act = () => { g.Train(b.id, key); R.hud.RefreshCard(true); } });
+                }
+                Imp("lvl", "L", "★", $"Raise this {b.b.name} to the next level: +25% health, +15% {(f == 'L' ? "light" : "darkness")} radius, +20% production speed" + (b.b.attack != null ? ", +20% damage, +0.5 range." : "."));
+                if (Data.BLDG_UPGS.TryGetValue(b.key, out var ups)) for (int i = 0; i < ups.Length; i++) Imp("upg:" + ups[i].key, "KJ"[i].ToString(), "⚒", ups[i].desc);
+                if (b.b.role == "prod") for (int i = 0; i < Data.RESEARCH.Length; i++) { var r = Data.RESEARCH[i]; Imp("res:" + r.key, "XCV"[i].ToString(), "⚗", r.desc + $" (army-wide, level {p.Research(r.key) + 1} of {r.max})"); }
                 if (b.b.super_ != null)
                     o.Add(new CardBtn { key = "F", label = "FIRE", icon = "☄", tip = $"<b>{b.b.name}</b>\n" + (b.charge >= Data.SUPER_CHARGE ? "Ready! Click a target." : "Charging: " + Mathf.FloorToInt(b.charge / Data.SUPER_CHARGE * 100) + "%"), dis = b.charge < Data.SUPER_CHARGE, prog = b.charge / Data.SUPER_CHARGE, act = () => { if (b.charge >= Data.SUPER_CHARGE) targeting = b.b.super_; } });
             }
@@ -247,6 +286,7 @@ namespace Lanternfall.View
         public string ModeHint =>
             placingKey != null ? "Placing " + Data.BLDGS[placingKey].name + " · Shift to place several · Right-click to cancel" :
             targeting == "firebreak" ? "Firebreak: click and drag a line · Right-click to cancel" :
+            targeting == "follow" ? "Follow: click one of your bearers · Right-click to cancel" :
             targeting != null ? "Choose a target · Right-click to cancel" :
             amoveMode ? "Attack-move: click a destination" : patrolMode ? "Patrol: click a point" : "";
 
@@ -309,11 +349,13 @@ namespace Lanternfall.View
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 if (placingKey != null || targeting != null || amoveMode || patrolMode) CancelModes();
+                else if (R.hud.BehaviourOpen) R.hud.ToggleBehaviour();
                 else if (R.hud.HelpOpen) R.hud.ToggleHelp();
                 else { Selection.Clear(); R.hud.RefreshCard(true); }
             }
             if (kb.f10Key.wasPressedThisFrame || (ctrl && kb.pKey.wasPressedThisFrame)) { R.paused = !R.paused; return; }
             if (kb.spaceKey.wasPressedThisFrame && R.lastAlert.HasValue) R.rig.CenterOn(R.lastAlert.Value.x, R.lastAlert.Value.y);
+            if (kb.bKey.wasPressedThisFrame && !ctrl) { R.hud.ToggleBehaviour(); return; }
             if (kb.homeKey.wasPressedThisFrame) { var s = g.starts[g.human]; R.rig.CenterOn(s.x, s.y); }
             if (kb.f1Key.wasPressedThisFrame || kb.backquoteKey.wasPressedThisFrame) SelectHero();
             if (kb.f2Key.wasPressedThisFrame) SelectEnts(g.list.Where(u => !u.dead && u.kind == "unit" && u.owner == g.human && !u.u.worker), false);
@@ -367,6 +409,13 @@ namespace Lanternfall.View
                 return;
             }
             if (targeting == "firebreak") { fbStart = new Vector2(wx, wy); return; }
+            if (targeting == "follow")
+            {
+                var t = PickAt(mp);
+                if (t != null && t.kind == "unit" && t.owner == g.human && t.u.bearer) JoinFormation(Selected().Where(u => u.kind == "unit" && u.owner == g.human).Select(u => u.id).ToList(), t);
+                else { R.hud.Announce("Click one of your bearers (Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)", "err"); R.sound.Play("error"); }
+                targeting = null; R.hud.RefreshCard(true); return;
+            }
             if (targeting != null)
             {
                 var sel = Selected();

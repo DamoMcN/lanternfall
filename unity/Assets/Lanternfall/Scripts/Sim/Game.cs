@@ -14,7 +14,7 @@ namespace Lanternfall.Sim
         public Order(string type) { this.type = type; }
     }
 
-    public class ProdItem { public string key; public float t, total; }
+    public class ProdItem { public string key; public float t, total; public bool hasCost; public Cost cost; }
     public class LastGather { public bool tree; public int id, tile; }
 
     public class Ent
@@ -28,9 +28,12 @@ namespace Lanternfall.Sim
         public bool hasHome; public float homeX, homeY; public bool leash; public float blind, z, acquireT, slowT; public bool summoned;
         public int bearer; public float squadSpd; public float snatchT; // snatchT: being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
         public bool squad; public float squadUntil;
+        // formations / bearers: fmode is "hold" or "engage"; fslot is the follower's ring slot round its bearer
+        public string fmode; public int nFollow; public float fSpeed; public int fslot; public bool hasFGoal; public float fGoalX, fGoalY;
+        public float shieldCd; public bool hasAnchor; public float anchorX, anchorY; public float spdMult = 1, fleeT, haltT;
         // building
         public BldgDef b; public int tx, ty, size; public bool built; public float progress; public List<ProdItem> prod; public bool hasRally; public float rallyX, rallyY;
-        public float charge; public int builders; public bool readyAnn;
+        public float charge; public int builders; public bool readyAnn; public int level = 1; public List<string> upgs = new();
         // resource / objective
         public float amount; public string objKind; public float capture; public int capOwner = -1; public List<int> guards; public bool star;
     }
@@ -42,11 +45,14 @@ namespace Lanternfall.Sim
         public int id; public char faction; public float resT, resO; public int supply, cap, tier = 1; public bool ai;
         public int heroId; public float heroCd, heroDeadT, dmgBonus, gatherMult = 1; public bool alive = true;
         public Stats stats = new();
+        public int resAtk, resArm, resSpd; // army research levels
+        public Dictionary<string, Dictionary<string, string>> rules = Behaviour.DefaultRules();
+        public int Research(string k) => k == "atk" ? resAtk : k == "arm" ? resArm : resSpd;
     }
 
     public class Proj { public float x, y, z, sx, sy, tx, ty; public int tgt; public float speed, t, dur; public AttackDef atk; public int owner; public string kind; public float mult; public int src; }
     public class Fx { public string kind; public float x, y, t, life, r, z; public string c; public int owner; }
-    public class Zone { public string kind; public float x, y, r, t, life; public int owner; public float delay, tick; public bool boomed, hit; }
+    public class Zone { public string kind; public float x, y, r, t, life; public int owner; public float delay, tick; public bool boomed, hit; public int src; }
     public class WorldEvent { public string name, kind; public float t, life; }
 
     public class Mutators { public bool goldRush, meteors, endlessNight, glassCannons, wildfire, chaosWeather, turbo; }
@@ -162,12 +168,40 @@ namespace Lanternfall.Sim
         public void RecalcSupply()
         {
             foreach (var p in players) p.cap = 0;
-            foreach (var e in list) if (!e.dead && e.kind == "bldg" && e.built && e.b.supply > 0 && e.owner < 2) players[e.owner].cap += e.b.supply;
+            foreach (var e in list) if (!e.dead && e.kind == "bldg" && e.built && e.b.supply > 0 && e.owner < 2) players[e.owner].cap += e.b.supply + (HasUpg(e, "hearth") ? 6 : 0);
             foreach (var p in players) p.cap = Math.Min(200, p.cap);
         }
         public bool IsEnemy(int a, int b) => a != b && a >= 0 && b >= 0;
         public int TileOf(float x, float y) { int tx = (int)MathF.Floor(x), ty = (int)MathF.Floor(y); return Math.Clamp(ty, 0, N - 1) * N + Math.Clamp(tx, 0, N - 1); }
         public bool InMap(float x, float y) => x >= 0 && y >= 0 && x < N && y < N;
+        public bool HasUpg(Ent e, string k) => e.upgs != null && e.upgs.Contains(k);
+        public float BRadMult(Ent e) => (1 + 0.15f * (e.level - 1)) * (HasUpg(e, "greatlamp") ? 1.4f : 1);
+        public string Rule(Ent e, string key) { if (e.owner < 0 || e.owner > 1 || e.u == null) return ""; return players[e.owner].rules[Behaviour.CatOf(e.u)].TryGetValue(key, out var v) ? v : ""; }
+        public string BearerRule(int owner, string key) => owner >= 0 && owner < 2 && players[owner].rules["bearers"].TryGetValue(key, out var v) ? v : "";
+        public static float SafeR(Ent leader) { float l = leader.u.light > 0 ? leader.u.light : leader.u.dark > 0 ? leader.u.dark : 3; return MathF.Max(1.2f, l * 0.6f); }
+        /// <summary>A tile where this owner's units take no environmental damage (strong = comfortably inside).</summary>
+        public bool IsSafeTile(int owner, int i, bool strong = false)
+        {
+            if (players[owner].faction == 'L') return eff[i] >= (strong ? 0.5f : 0.25f);
+            return eff[i] <= (strong ? 0.3f : 0.5f);
+        }
+        public P2? NearestSafe(int owner, float x, float y, bool strong = true, int maxR = 24)
+        {
+            int cx = (int)MathF.Floor(x), cy = (int)MathF.Floor(y);
+            for (int r = 1; r <= maxR; r++)
+            {
+                P2? best = null; float bd = 1e9f;
+                for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                    int tx = cx + dx, ty = cy + dy; if (!InMap(tx, ty)) continue; int i = ty * N + tx;
+                    if (!PassGround(i) || !IsSafeTile(owner, i, strong)) continue;
+                    float d = dx * dx + dy * dy; if (d < bd) { bd = d; best = new P2(tx + 0.5f, ty + 0.5f); }
+                }
+                if (best != null) return best;
+            }
+            return null;
+        }
 
         public bool PassGround(int i) { var t = terrain[i]; return t != T_WATER && t != T_ROCK && trees[i] <= 0 && occ[i] == 0; }
         public bool PassSea(int i) { var t = terrain[i]; return (t == T_WATER || t == T_SHALLOW || t == T_BRIDGE) && occ[i] == 0; }
@@ -238,7 +272,7 @@ namespace Lanternfall.Sim
         public bool Afford(Player p, Cost c) => p.resT >= c.t && p.resO >= c.o;
         public void Pay(Player p, Cost c) { p.resT -= c.t; p.resO -= c.o; }
         public void Refund(Player p, Cost c, float f = 1) { p.resT += c.t * f; p.resO += c.o * f; }
-        Cost ItemCost(string key) => key.StartsWith("tier") ? Data.TIER_COST[key] : Data.UNITS[key].cost;
+        Cost ItemCost(ProdItem q) => q.hasCost ? q.cost : q.key.StartsWith("tier") ? Data.TIER_COST[q.key] : Data.UNITS.TryGetValue(q.key, out var u) ? u.cost : new Cost(0, 0);
 
         void Emit(string type, Ev d = null) => OnEvent(type, d ?? new Ev());
         void Sfx(string name, float x, float y) => Emit("sfx", new Ev { name = name, x = x, y = y });
@@ -395,6 +429,26 @@ namespace Lanternfall.Sim
         }
         public void CmdStop(IEnumerable<int> ids) { foreach (var id in ids) { var u = Get(id); if (u != null && u.kind == "unit") { u.order = new Order(); u.queue.Clear(); u.path = null; u.tgt = 0; } } }
         public void CmdHold(IEnumerable<int> ids) { foreach (var id in ids) { var u = Get(id); if (u != null && u.kind == "unit") { u.order = new Order("hold"); u.queue.Clear(); u.path = null; } } }
+        /// <summary>Selected units fall in behind a bearer and follow inside its light. Returns how many joined.</summary>
+        public int CmdFollow(IEnumerable<int> ids, int leaderId)
+        {
+            var L = Get(leaderId); if (L == null || L.kind != "unit" || !L.u.bearer) return 0;
+            if (L.order.type == "follow") SetOrder(L, new Order()); // a leader never follows
+            if (L.fmode == null) { var m = BearerRule(L.owner, "fmode"); L.fmode = m != "" ? m : "hold"; }
+            int n = 0;
+            foreach (var id in ids)
+            {
+                var u = Get(id); if (u == null || u.kind != "unit" || u.id == L.id || u.owner != L.owner) continue;
+                if (u.u.bearer && u.nFollow > 0) continue; // leaders stay leaders
+                if ((u.u.domain == Domain.Sea) != (L.u.domain == Domain.Sea)) continue;
+                SetOrder(u, new Order("follow") { target = L.id }); n++;
+            }
+            FormationTick();
+            return n;
+        }
+        public void CmdRelease(int leaderId) { foreach (var e in list) if (!e.dead && e.kind == "unit" && e.order.type == "follow" && e.order.target == leaderId) SetOrder(e, new Order()); FormationTick(); }
+        public void SetFormationMode(IEnumerable<int> leaderIds, string mode) { foreach (var id in leaderIds) { var L = Get(id); if (L != null && L.u != null && L.u.bearer) L.fmode = mode; } }
+        public List<Ent> FollowersOf(int leaderId) => list.Where(e => !e.dead && e.kind == "unit" && e.order.type == "follow" && e.order.target == leaderId).ToList();
         public void CmdPatrol(IEnumerable<int> ids, float x, float y) { foreach (var id in ids) { var u = Get(id); if (u != null && u.kind == "unit") SetOrder(u, new Order("patrol") { x = x, y = y, x2 = u.x, y2 = u.y, hasX2 = true }); } }
         public bool CmdBuild(IEnumerable<int> ids, string key, int tx, int ty, bool queued = false)
         {
@@ -415,7 +469,7 @@ namespace Lanternfall.Sim
         public void SetOrder(Ent u, Order o, bool queued = false)
         {
             if (queued && u.order.type != "idle" && u.order.type != "hold") { u.queue.Add(o); return; }
-            u.order = o; u.queue.Clear(); u.path = null; u.tgt = 0; u.stuckT = 0;
+            u.order = o; u.queue.Clear(); u.path = null; u.tgt = 0; u.stuckT = 0; u.hasAnchor = false; u.hasFGoal = false;
             if (o.type == "patrol" && !o.hasX2) { o.x2 = u.x; o.y2 = u.y; o.hasX2 = true; }
         }
         public bool Train(int bid, string key)
@@ -423,6 +477,7 @@ namespace Lanternfall.Sim
             var b = Get(bid); if (b == null || !b.built) return false;
             var p = players[b.owner];
             if (b.prod.Count >= 6) return false;
+            if (key == "lvl" || key.StartsWith("upg:") || key.StartsWith("res:")) return QueueImprove(b, key);
             if (key == "tier2" || key == "tier3")
             {
                 int need = key == "tier2" ? 1 : 2;
@@ -443,11 +498,56 @@ namespace Lanternfall.Sim
             if (p.supply + pending + u.supply > p.cap) { Err(b.owner, p.faction == 'L' ? "Build more Cottages" : "Grow more Brood Pods"); return false; }
             Pay(p, u.cost); b.prod.Add(new ProdItem { key = key, total = u.time }); return true;
         }
+        public class ImproveInfo { public Cost cost; public float time; public int tier; public string name, why; public bool ok; }
+        /// <summary>Building levels, building upgrades and army research all go through the production queue.</summary>
+        public ImproveInfo GetImproveInfo(Ent b, string key)
+        {
+            var p = players[b.owner]; char f = p.faction;
+            if (key == "lvl")
+            {
+                int lvl = b.level + 1 + b.prod.Count(q => q.key == "lvl");
+                if (lvl > 3) return new ImproveInfo { name = "Max level", ok = false, why = "Already level III" };
+                int tier = Data.LEVEL_TIER[lvl]; bool busy = b.prod.Any(q => q.key == "lvl");
+                return new ImproveInfo { cost = Data.LevelCost(b.key, lvl), time = Data.LEVEL_TIME[lvl], tier = tier, name = "Level " + (lvl == 2 ? "II" : "III"), ok = p.tier >= tier && !busy, why = p.tier < tier ? "Requires tier " + tier : "Already upgrading" };
+            }
+            if (key.StartsWith("upg:"))
+            {
+                string k = key.Substring(4); if (!Data.BLDG_UPGS.TryGetValue(b.key, out var ups)) return null; var d = ups.FirstOrDefault(x => x.key == k); if (d == null) return null;
+                bool done = HasUpg(b, k), queued = b.prod.Any(q => q.key == key);
+                return new ImproveInfo { cost = d.cost, time = d.time, tier = d.tier, name = d.name, ok = !done && !queued && p.tier >= d.tier, why = done ? "Already done" : queued ? "In progress" : "Requires tier " + d.tier };
+            }
+            if (key.StartsWith("res:"))
+            {
+                string k = key.Substring(4); var d = Data.RESEARCH.First(r => r.key == k);
+                bool queued = list.Any(o => !o.dead && o.kind == "bldg" && o.owner == b.owner && o.prod.Any(q => q.key == key));
+                int lvl = p.Research(k) + 1; if (lvl > d.max) return new ImproveInfo { name = d.names[f][d.max - 1], ok = false, why = "Fully researched" };
+                return new ImproveInfo { cost = Data.ResearchCost(lvl), time = Data.ResearchTime(lvl), tier = lvl, name = d.names[f][lvl - 1], ok = !queued && p.tier >= lvl, why = queued ? "Already researching" : "Requires tier " + lvl };
+            }
+            return null;
+        }
+        public bool QueueImprove(Ent b, string key)
+        {
+            var info = GetImproveInfo(b, key); var p = players[b.owner];
+            if (info == null) return false;
+            if (!info.ok) { Err(b.owner, info.why); return false; }
+            if (!Afford(p, info.cost)) { Err(b.owner, "Not enough resources"); return false; }
+            Pay(p, info.cost); b.prod.Add(new ProdItem { key = key, total = info.time, hasCost = true, cost = info.cost }); return true;
+        }
+        void FinishImprove(Ent b, string key)
+        {
+            var p = players[b.owner];
+            if (key == "lvl") { b.level = Math.Min(3, b.level + 1); b.maxHp *= 1.25f; b.hp *= 1.25f; }
+            else if (key.StartsWith("upg:")) { string k = key.Substring(4); b.upgs.Add(k); if (k == "greatlamp") { b.maxHp *= 1.5f; b.hp *= 1.5f; } if (k == "hearth") RecalcSupply(); }
+            else if (key.StartsWith("res:")) { string k = key.Substring(4); if (k == "atk") p.resAtk++; else if (k == "arm") p.resArm++; else p.resSpd++; }
+            lightTimer = 0;
+            fx.Add(new Fx { kind = "nova", x = b.x, y = b.y, life = 0.9f, r = b.size + 1, c = p.faction == 'L' ? "#ffe9a0" : "#e9eef5" });
+            Emit("improved", new Ev { owner = b.owner, key = key, name = b.key, x = b.x, y = b.y });
+        }
         public void CancelTrain(int bid, int idx)
         {
             var b = Get(bid); if (b == null || idx < 0 || idx >= b.prod.Count) return;
             var q = b.prod[idx]; b.prod.RemoveAt(idx);
-            Refund(players[b.owner], ItemCost(q.key));
+            Refund(players[b.owner], ItemCost(q));
         }
         public void CancelBuilding(int bid)
         {
@@ -593,8 +693,8 @@ namespace Lanternfall.Sim
                 if (e.kind == "bldg")
                 {
                     float done = e.built ? 1 : 0.5f;
-                    if (e.b.light > 0) Stamp(L, e.x, e.y, e.b.light * evL * nightL * done);
-                    if (e.b.dark > 0) Stamp(D, e.x, e.y, e.b.dark * evD * done);
+                    if (e.b.light > 0) Stamp(L, e.x, e.y, e.b.light * BRadMult(e) * evL * nightL * done);
+                    if (e.b.dark > 0) Stamp(D, e.x, e.y, e.b.dark * BRadMult(e) * evD * done);
                 }
                 else if (e.kind == "unit")
                 {
@@ -636,7 +736,7 @@ namespace Lanternfall.Sim
                     if (fac == 'L' && e.u.domain != Domain.Air && eff[TileOf(e.x, e.y)] < 0.25f && e.u.light <= 0) s = Math.Max(3, s * 0.6f);
                     Reveal(e.x, e.y, s);
                 }
-                else if (e.kind == "bldg") Reveal(e.x, e.y, (e.built ? e.b.sight : 3) * fogMult + e.size / 2f);
+                else if (e.kind == "bldg") Reveal(e.x, e.y, (e.built ? e.b.sight + (HasUpg(e, "scope") ? 3 : 0) : 3) * fogMult + e.size / 2f);
             }
             foreach (var e in list) if (!e.dead && e.kind == "obj" && e.capOwner == h && e.objKind == "lighthouse") Reveal(e.x, e.y, 12);
             foreach (var z in zones) if (z.owner == h) Reveal(z.x, z.y, z.r + 2);
@@ -646,6 +746,8 @@ namespace Lanternfall.Sim
         // slow tick: darkness damage, regen, objectives -----------------------
         void SlowTick(float dt)
         {
+            FormationTick();
+            RuleTick(dt);
             foreach (var i in fbTiles.ToList()) { firebreak[i] -= dt; if (firebreak[i] <= 0) { firebreak[i] = 0; fbTiles.Remove(i); } }
             string ek = ev?.kind;
             for (int k = 0; k < list.Count; k++)
@@ -758,14 +860,32 @@ namespace Lanternfall.Sim
             if (e.snatchT > 0) return; // held by a snatcher
             if (e.key == "leviathan") { UpdateLeviathan(e, dt); return; }
             e.acquireT -= dt;
-            bool canAuto = u.attack != null && (o.type == "idle" || o.type == "amove" || o.type == "hold" || o.type == "patrol");
+            bool leading = u.bearer && e.nFollow > 0, marching = o.type == "amove" || o.type == "patrol";
+            if (leading && marching)
+            {
+                // a bearer leading an attack-move pauses while its followers fight, but never stalls for long
+                bool foe = false; float r = SafeR(e) + 4;
+                Near(e.x, e.y, r, t => { if (!foe && IsEnemy(e.owner, t.owner) && t.owner < 2 && (t.kind == "unit" ? t.u.attack != null && t.u.domain == u.domain : t.kind == "bldg" && t.b.attack != null) && VisibleToOwner(e.owner, t) && Hypot(t.x - e.x, t.y - e.y) < r) foe = true; });
+                e.tgt = 0;
+                if (foe && e.haltT < 10)
+                {
+                    e.haltT += dt; e.path = null;
+                    if (u.attack != null && e.cd <= 0) { var t = FindTarget(e, u.attack.range + 0.3f); if (t != null) { e.facing = MathF.Atan2(t.y - e.y, t.x - e.x); Attack(e, t, u.attack); } }
+                    return;
+                }
+                if (!foe) e.haltT = MathF.Max(0, e.haltT - dt * 2); else if (e.haltT < 16) e.haltT += dt; else e.haltT = 0;
+            }
+            bool canAuto = u.attack != null && !(leading && marching) && (o.type == "idle" || o.type == "amove" || o.type == "hold" || o.type == "patrol" || o.type == "follow");
+            string chase = o.type == "idle" && e.owner < 2 ? Rule(e, "chase") : "normal";
+            if (o.type == "idle" && !e.hasAnchor && !e.moving) { e.hasAnchor = true; e.anchorX = e.x; e.anchorY = e.y; }
             if (canAuto && e.acquireT <= 0)
             {
                 e.acquireT = 0.4f + Rand() * 0.2f;
                 var cur = Get(e.tgt);
                 if (cur == null || DistTo(e, cur) > u.sight + 1)
                 {
-                    float range = o.type == "hold" ? u.attack.range + 0.5f : (e.leash ? 4.5f : u.sight);
+                    float range = o.type == "hold" || chase == "hold" ? u.attack.range + 0.5f : (e.leash ? 4.5f : chase == "far" ? u.sight + 4 : chase == "short" ? MathF.Min(u.sight, u.attack.range + 3) : u.sight);
+                    if (o.type == "follow") { var L = Get(o.target); if (L != null) range = L.fmode == "engage" ? u.sight : MathF.Max(u.attack.range + 0.5f, MathF.Min(u.sight, SafeR(L) - Hypot(e.x - L.x, e.y - L.y) + u.attack.range + 0.5f)); }
                     e.tgt = FindTarget(e, range)?.id ?? 0;
                 }
             }
@@ -774,8 +894,11 @@ namespace Lanternfall.Sim
                 case "idle": case "hold": case "amove": case "patrol":
                     {
                         var t = Get(e.tgt);
-                        if (t != null && u.attack != null && (o.type != "hold" || DistTo(e, t) <= u.attack.range + 0.3f)) { Engage(e, t, dt, o.type != "hold"); break; }
+                        bool noChase = o.type == "hold" || (o.type == "idle" && chase == "hold");
+                        if (t != null && u.attack != null && o.type == "idle" && chase == "short" && e.hasAnchor && Hypot(e.x - e.anchorX, e.y - e.anchorY) > 6) { e.tgt = 0; MoveTo(e, e.anchorX, e.anchorY, dt); break; }
+                        if (t != null && u.attack != null && (!noChase || DistTo(e, t) <= u.attack.range + 0.3f)) { Engage(e, t, dt, !noChase); break; }
                         e.tgt = 0;
+                        if (o.type == "idle" && chase == "short" && e.hasAnchor && Hypot(e.x - e.anchorX, e.y - e.anchorY) > 1) { MoveTo(e, e.anchorX, e.anchorY, dt); break; }
                         if (e.leash && e.hasHome && Hypot(e.x - e.homeX, e.y - e.homeY) > 1) { MoveTo(e, e.homeX, e.homeY, dt); break; }
                         if (o.type == "amove" || o.type == "patrol")
                         {
@@ -788,6 +911,7 @@ namespace Lanternfall.Sim
                         break;
                     }
                 case "move": if (MoveTo(e, o.x, o.y, dt)) NextOrder(e); break;
+                case "follow": DoFollow(e, dt); break;
                 case "attack":
                     {
                         var t = Get(o.target);
@@ -800,6 +924,168 @@ namespace Lanternfall.Sim
             }
             if (e.leash && e.hasHome && Hypot(e.x - e.homeX, e.y - e.homeY) > 9) { e.tgt = 0; e.order = new Order("move") { x = e.homeX, y = e.homeY }; e.path = null; }
             e.z = u.domain == Domain.Air ? 1 : 0;
+        }
+        // ------------------------------------------------------------ formations
+        /// <summary>Count followers, give each a stable slot, and cap the leader's speed to its slowest follower.</summary>
+        public void FormationTick()
+        {
+            var groups = new Dictionary<int, List<Ent>>();
+            foreach (var e in list) if (!e.dead && e.kind == "unit" && e.order.type == "follow") { if (!groups.TryGetValue(e.order.target, out var g)) groups[e.order.target] = g = new List<Ent>(); g.Add(e); }
+            foreach (var e in list) if (!e.dead && e.kind == "unit" && e.u.bearer) { e.nFollow = 0; e.fSpeed = 0; }
+            foreach (var kv in groups)
+            {
+                var L = Get(kv.Key); if (L == null) continue;
+                var fs = kv.Value; fs.Sort((a, b) => a.id - b.id); for (int k = 0; k < fs.Count; k++) fs[k].fslot = k;
+                L.nFollow = fs.Count;
+                var same = fs.Where(f => f.u.domain == L.u.domain).ToList();
+                L.fSpeed = same.Count > 0 ? same.Min(BaseSpeed) : 0;
+            }
+        }
+        /// <summary>Behaviour rules the player sets in the Behaviour panel (the AI uses the defaults).</summary>
+        void RuleTick(float dt)
+        {
+            var repairing = new Dictionary<int, int>();
+            foreach (var w in list) if (!w.dead && w.kind == "unit" && w.order.type == "build") repairing[w.order.target] = repairing.GetValueOrDefault(w.order.target) + 1;
+            for (int k = 0; k < list.Count; k++)
+            {
+                var e = list[k];
+                if (e.dead || e.owner < 0 || e.owner > 1) continue;
+                if (e.kind == "bldg")
+                {
+                    if (e.built && HasUpg(e, "drydock")) { var b = e; Near(b.x, b.y, 7, s => { if (s.kind == "unit" && s.owner == b.owner && s.u.domain == Domain.Sea && s.hp < s.maxHp && Hypot(s.x - b.x, s.y - b.y) < 6) s.hp = Math.Min(s.maxHp, s.hp + 5 * dt); }); }
+                    continue;
+                }
+                if (e.kind != "unit") continue;
+                var u = e.u; var o = e.order;
+                if (e.fleeT > 0) e.fleeT -= dt;
+                if (e.shieldCd > 0) e.shieldCd -= dt;
+                // bearer auto-shield
+                if (u.ability == "shield" && e.shieldCd <= 0 && BearerRule(e.owner, "autoShield") == "danger")
+                {
+                    int foes = 0, mine = 0;
+                    Near(e.x, e.y, 6, t => { if (t.kind == "unit" && Hypot(t.x - e.x, t.y - e.y) < 6) { if (IsEnemy(e.owner, t.owner) && t.u.attack != null) foes++; else if (t.owner == e.owner) mine++; } });
+                    if (foes >= 3 && (foes >= mine * 0.6f || e.hp < e.maxHp * 0.5f)) CastShield(e);
+                }
+                bool free = o.type == "idle" || o.type == "amove" || o.type == "patrol" || o.type == "follow";
+                // badly hurt: fall back
+                if (!u.worker && free && e.hp < e.maxHp * 0.25f && Rule(e, "lowhp") == "retreat" && !e.leash)
+                {
+                    var home = NearestOwnBldg(e); if (home != null && DistTo(e, home) > 5) { SetOrder(e, new Order("move") { x = home.x + (Rand() - 0.5f) * 2, y = home.y + home.size / 2f + 1 }); continue; }
+                }
+                // standing in harmful ground while idle
+                if (o.type == "idle" && u.domain != Domain.Air && !u.hero && e.fleeT <= 0 && Rule(e, "unsafe") == "seek" && !IsSafeTile(e.owner, TileOf(e.x, e.y)) && e.tgt == 0)
+                {
+                    e.fleeT = 3;
+                    var s = NearestSafe(e.owner, e.x, e.y, true, 18) ?? HomeLight(e); if (s != null) { SetOrder(e, new Order("move") { x = s.Value.x, y = s.Value.y }); continue; }
+                }
+                // workers: repair damaged buildings nearby
+                if (u.worker && (o.type == "idle" || (o.type == "gather" && e.carry <= 0)) && Rule(e, "repair") == "near" && Rand() < 0.5f)
+                {
+                    Ent best = null; float bd = 9;
+                    Near(e.x, e.y, 9, b => { if (b.kind == "bldg" && b.owner == e.owner && b.built && b.hp < b.maxHp * 0.85f) { float d = DistTo(e, b); if (d < bd && repairing.GetValueOrDefault(b.id) < 2) { bd = d; best = b; } } });
+                    if (best != null) { var prev = o.type == "gather" ? o : null; SetOrder(e, new Order("build") { target = best.id }); if (prev != null) e.queue.Add(prev); repairing[best.id] = repairing.GetValueOrDefault(best.id) + 1; }
+                }
+            }
+        }
+        Ent NearestOwnBldg(Ent e, Func<Ent, bool> pred = null)
+        {
+            Ent best = null; float bd = 1e9f;
+            foreach (var b in list) if (!b.dead && b.kind == "bldg" && b.owner == e.owner && b.built && b.b.role != "light" && (pred == null || pred(b))) { float d = Hypot(b.x - e.x, b.y - e.y); if (d < bd) { bd = d; best = b; } }
+            return best;
+        }
+        /// <summary>Far from any light: head for the nearest of our own buildings (all of them shed light or dark).</summary>
+        P2? HomeLight(Ent e)
+        {
+            Ent best = null; float bd = 1e9f;
+            foreach (var b in list) if (!b.dead && b.kind == "bldg" && b.owner == e.owner && b.built) { float d = Hypot(b.x - e.x, b.y - e.y); if (d < bd) { bd = d; best = b; } }
+            return best != null ? new P2(best.x + best.size / 2f + 1, best.y + best.size / 2f + 1) : null;
+        }
+        public bool CastShield(Ent e)
+        {
+            if (e.u == null || e.u.ability != "shield" || e.shieldCd > 0) return false;
+            e.shieldCd = 40;
+            zones.Add(new Zone { kind = "shield", x = e.x, y = e.y, r = 3.6f, life = 6, owner = e.owner, src = e.id });
+            fx.Add(new Fx { kind = "nova", x = e.x, y = e.y, life = 0.6f, r = 3.6f, c = players[e.owner].faction == 'L' ? "#fff0b0" : "#e9eef5" });
+            Sfx("flare", e.x, e.y);
+            return true;
+        }
+        public bool ShieldAt(int owner, float x, float y)
+        {
+            foreach (var z in zones) if (z.kind == "shield" && z.owner == owner && Hypot(z.x - x, z.y - y) < z.r) return true;
+            return false;
+        }
+        /// <summary>Follower logic: stay in your slot inside the bearer's light; fight according to the formation's mode.</summary>
+        void DoFollow(Ent e, float dt)
+        {
+            var u = e.u; var L = Get(e.order.target);
+            if (L == null) { LeaderLost(e); return; }
+            float safe = SafeR(L); string mode = L.fmode ?? "hold";
+            float dL = Hypot(e.x - L.x, e.y - L.y);
+            var t = Get(e.tgt);
+            if (t != null && u.attack != null)
+            {
+                float tl = Hypot(t.x - L.x, t.y - L.y);
+                if (mode == "hold")
+                {
+                    if (DistTo(e, t) <= u.attack.range + 0.3f && dL <= safe + 0.5f) { Engage(e, t, dt, false); return; }
+                    if (tl <= safe + u.attack.range && dL < safe - 0.3f) { Engage(e, t, dt, true); return; }
+                }
+                else if (tl < safe + 7 && dL < safe + 7) { Engage(e, t, dt, true); return; }
+                e.tgt = 0;
+            }
+            var off = SlotOffset(e.fslot, safe);
+            float sx = L.x + off.x, sy = L.y + off.y;
+            if (Hypot(e.x - sx, e.y - sy) > 0.35f) FollowMove(e, sx, sy, dt);
+            else { e.path = null; if (L.moving) e.facing = L.facing; }
+        }
+        void FollowMove(Ent e, float x, float y, float dt)
+        {
+            float d = Hypot(x - e.x, y - e.y);
+            var pass = PassFor(e.u.domain);
+            if (d < 3 || e.u.domain == Domain.Air)
+            {
+                float sp = UnitSpeed(e, dt) * (d > 1.2f ? 1.15f : 1);
+                float k = MathF.Min(1, sp / d); float nx = e.x + (x - e.x) * k, ny = e.y + (y - e.y) * k;
+                if (InMap(nx, ny) && (e.u.domain == Domain.Air || pass(TileOf(nx, ny)))) { e.facing = MathF.Atan2(y - e.y, x - e.x); e.x = nx; e.y = ny; e.moving = true; e.path = null; return; }
+            }
+            if (e.path != null && e.hasFGoal && Hypot(e.fGoalX - x, e.fGoalY - y) > 1.5f) e.path = null;
+            if (!e.hasFGoal || e.path == null || e.path.Count == 0) { e.hasFGoal = true; e.fGoalX = x; e.fGoalY = y; if (e.path != null && e.path.Count == 0) e.path = null; }
+            MoveTo(e, e.fGoalX, e.fGoalY, dt);
+        }
+        void LeaderLost(Ent e)
+        {
+            string r = BearerRule(e.owner, "leaderDies");
+            if (r == "join")
+            {
+                Ent best = null; float bd = 15;
+                Near(e.x, e.y, 15, b => { if (b.kind == "unit" && b.owner == e.owner && b.u.bearer && b.order.type != "follow") { float d = Hypot(b.x - e.x, b.y - e.y); if (d < bd) { bd = d; best = b; } } });
+                SetOrder(e, best != null ? new Order("follow") { target = best.id } : new Order("hold")); return;
+            }
+            if (r == "hold") { SetOrder(e, new Order("hold")); return; }
+            var s = NearestSafe(e.owner, e.x, e.y, true, 30) ?? HomeLight(e);
+            if (s != null) SetOrder(e, new Order("move") { x = s.Value.x + (Rand() - 0.5f), y = s.Value.y + (Rand() - 0.5f) }); else SetOrder(e, new Order());
+        }
+        /// <summary>Ring slots around a bearer: 6 in the first ring, 12 in the second, 18 in the third; squeezed to fit inside the light.</summary>
+        public static P2 SlotOffset(int k, float safe)
+        {
+            int ring = 0, start = 0, cap = 6;
+            while (k >= start + cap) { start += cap; ring++; cap = 6 * (ring + 1); }
+            int idx = k - start; float maxR = MathF.Max(0.8f, safe - 0.4f);
+            float want = 1.0f + ring * 0.9f;
+            float r = MathF.Min(maxR, want) * (ring > 0 && want > maxR ? 0.85f + 0.15f * (idx % 2) : 1);
+            float a = (float)idx / cap * MathF.PI * 2 + ring * 0.5f;
+            return new P2(MathF.Cos(a) * r, MathF.Sin(a) * r);
+        }
+        public float BaseSpeed(Ent e) { var u = e.u; float s = u.speed * e.spdMult; if (u.domain == Domain.Ground && e.owner >= 0 && e.owner < 2) s *= 1 + 0.1f * players[e.owner].resSpd; return s; }
+        float UnitSpeed(Ent e, float dt)
+        {
+            var u = e.u; float bs = BaseSpeed(e);
+            float sp = e.bearer != 0 ? MathF.Min(bs, SquadPace(e) * bs / u.speed) : bs;
+            if (e.nFollow > 0 && e.fSpeed > 0) sp = MathF.Min(sp, e.fSpeed * 0.95f); // a formation moves at its slowest member's pace
+            sp *= dt;
+            if (u.domain == Domain.Ground) { var t = terrain[TileOf(e.x, e.y)]; if (t == T_MARSH || t == T_SHALLOW) sp *= 0.7f; else if (t == T_SAND) sp *= 0.9f; }
+            if (e.slowT > 0) { sp *= 0.5f; e.slowT -= dt; }
+            return sp;
         }
         bool VisibleToOwner(int owner, Ent t) => owner != human || t.kind == "bldg" || vis[TileOf(t.x, t.y)] == 1;
         void NextOrder(Ent e)
@@ -851,6 +1137,7 @@ namespace Lanternfall.Sim
             float mult = 1 + e.rank * 0.12f + OwnerBonus(e.owner);
             if (e.owner >= 0 && e.owner < 2 && players[e.owner].faction == 'G') { int i = TileOf(e.x, e.y); if (darkG[i] > 0.3f || eff[i] < 0.12f) mult += 0.15f; if (ev?.kind == "eclipse") mult += 0.25f; }
             if (e.owner >= 0 && e.owner < 2 && players[e.owner].faction == 'L') { if (eff[TileOf(e.x, e.y)] > 0.5f) mult += 0.2f; if (ev?.kind == "aurora") mult += 0.2f; }
+            if (e.owner >= 0 && e.owner < 2) mult += 0.1f * players[e.owner].resAtk;
             if (mut.glassCannons) mult *= 2;
             e.cd = atk.cd; e.atkAnim = 0.25f;
             if (atk.proj != null)
@@ -889,6 +1176,11 @@ namespace Lanternfall.Sim
             float m = 1; if (Data.MULT.TryGetValue(type, out var row) && row.TryGetValue(armor, out var mv)) m = mv;
             float dmg = raw ? amt : amt * m;
             if (!raw && t.kind == "bldg" && !t.built) dmg *= 1.5f;
+            if (!raw && t.kind == "unit" && t.owner >= 0 && t.owner < 2)
+            {
+                dmg *= 1 - 0.08f * players[t.owner].resArm;
+                if (ShieldAt(t.owner, t.x, t.y)) dmg *= 0.2f;
+            }
             t.hp -= dmg; t.hitFlash = 0.12f;
             if (!raw && srcOwner >= 0 && t.kind == "unit")
             {
@@ -896,6 +1188,16 @@ namespace Lanternfall.Sim
                 if (src != null && t.u.attack != null && t.order.type == "idle" && t.tgt == 0 && CanTarget(t.u.attack, src)) t.tgt = src.id;
                 if (t.owner == 2 && t.leash && src != null)
                     foreach (var g in list) if (!g.dead && g.owner == 2 && g.leash && Hypot(g.x - t.x, g.y - t.y) < 5 && g.tgt == 0) g.tgt = src.id;
+                if (t.owner < 2 && t.u.worker && src != null && t.order.type != "attack" && t.fleeT <= 0)
+                {
+                    string r = Rule(t, "attacked"); var prev = t.order.type == "gather" || t.order.type == "build" || t.order.type == "return" ? t.order : null;
+                    if (r == "flee")
+                    {
+                        var home = NearestOwnBldg(t, b => b.b.dropoff || b.b.role == "hq");
+                        if (home != null) { t.fleeT = 6; SetOrder(t, new Order("move") { x = home.x + (t.x > home.x ? 1 : -1) * (home.size / 2f + 0.8f), y = home.y + (t.y > home.y ? 1 : -1) * (home.size / 2f + 0.8f) }); if (prev != null) t.queue.Add(prev); }
+                    }
+                    else if (r == "fight" && t.u.attack != null && CanTarget(t.u.attack, src)) { t.fleeT = 4; SetOrder(t, new Order("attack") { target = src.id }); if (prev != null) t.queue.Add(prev); }
+                }
             }
             if (t.owner == human && srcOwner >= 0 && srcOwner != human) Emit("attacked", new Ev { x = t.x, y = t.y, bldg = t.kind == "bldg", worker = t.u != null && t.u.worker });
             if (t.hp <= 0) Kill(t, srcOwner, false, srcId);
@@ -909,6 +1211,7 @@ namespace Lanternfall.Sim
                 if (t.owner >= 0 && t.owner < 2 && !t.summoned) players[t.owner].supply -= t.u.supply;
                 if (t.owner >= 0 && t.owner < 2) players[t.owner].stats.lost++;
                 if (t.u.hero && t.owner >= 0 && t.owner < 2) { players[t.owner].heroDeadT = 60; Emit("herodied", new Ev { owner = t.owner }); }
+                if (t.u.bearer && t.nFollow > 0) Emit("bearerdown", new Ev { owner = t.owner, x = t.x, y = t.y, n = t.nFollow, msg = BearerRule(t.owner, "leaderDies") });
                 string fc = t.owner >= 0 && t.owner < 2 ? players[t.owner].faction.ToString() : "N";
                 fx.Add(new Fx { kind = "death", x = t.x, y = t.y, life = 1.2f, owner = t.owner, z = t.z, c = fc, r = t.u.size });
                 if (t.u.domain == Domain.Sea) fx.Add(new Fx { kind = "splash", x = t.x, y = t.y, life = 1, r = t.u.size * 2 });
@@ -942,7 +1245,7 @@ namespace Lanternfall.Sim
                     if (t.owner == human) Emit("bldglost", new Ev { key = t.key });
                 }
                 RecalcSupply();
-                if (t.prod != null && t.owner >= 0 && t.owner < 2) foreach (var q in t.prod) Refund(players[t.owner], ItemCost(q.key), 0.5f);
+                if (t.prod != null && t.owner >= 0 && t.owner < 2) foreach (var q in t.prod) Refund(players[t.owner], ItemCost(q), 0.5f);
                 lightTimer = 0;
             }
             var killer = Get(srcId);
@@ -992,9 +1295,7 @@ namespace Lanternfall.Sim
             }
             var wp = e.path[0];
             float dx = wp.x - e.x, dy = wp.y - e.y, d = Hypot(dx, dy);
-            float sp = (e.bearer != 0 ? SquadPace(e) : u.speed) * dt;
-            if (u.domain == Domain.Ground) { var t = terrain[TileOf(e.x, e.y)]; if (t == T_MARSH || t == T_SHALLOW) sp *= 0.7f; else if (t == T_SAND) sp *= 0.9f; }
-            if (e.slowT > 0) { sp *= 0.5f; e.slowT -= dt; }
+            float sp = UnitSpeed(e, dt);
             if (d <= sp)
             {
                 e.x = wp.x; e.y = wp.y; e.path.RemoveAt(0);
@@ -1121,7 +1422,7 @@ namespace Lanternfall.Sim
             if (drop == null) { e.order = new Order(); return; }
             if (DistTo(e, drop) < 1.0f)
             {
-                var p = players[e.owner]; float amt = e.carry * p.gatherMult;
+                var p = players[e.owner]; float amt = e.carry * p.gatherMult * (e.carryType == 'o' && HasUpg(drop, "refinery") ? 1.2f : 1);
                 if (e.carryType == 't') p.resT += amt; else p.resO += amt;
                 p.stats.gathered += amt; e.carry = 0; e.path = null;
                 NextOrder(e);
@@ -1134,7 +1435,7 @@ namespace Lanternfall.Sim
         {
             var b = Get(e.order.target);
             if (b == null || b.kind != "bldg" || b.owner != e.owner) { NextOrder(e); return; }
-            if (b.built && b.hp >= b.maxHp) { NextOrder(e); if (e.order.type == "idle") AutoGather(e); return; }
+            if (b.built && b.hp >= b.maxHp) { NextOrder(e); if (e.order.type == "idle" && Rule(e, "idle") != "wait") AutoGather(e); return; }
             if (DistTo(e, b) > 1.1f) { MoveTo(e, b.x, b.y, dt, b); return; }
             e.path = null; e.facing = MathF.Atan2(b.y - e.y, b.x - e.x); e.atkAnim = 0.1f;
             b.builders += 1;
@@ -1151,7 +1452,7 @@ namespace Lanternfall.Sim
                     if (b.owner == human) Emit("built", new Ev { key = b.key, x = b.x, y = b.y });
                     if (b.b.super_ != null && b.owner != human) Emit("enemysuper", new Ev { key = b.key });
                     lightTimer = 0;
-                    NextOrder(e); if (e.order.type == "idle") AutoGather(e);
+                    NextOrder(e); if (e.order.type == "idle" && Rule(e, "idle") != "wait") AutoGather(e);
                 }
             }
             else
@@ -1200,22 +1501,24 @@ namespace Lanternfall.Sim
             var atk = b.b.attack;
             if (atk != null)
             {
+                float rng = atk.range + (HasUpg(b, "scope") ? 2 : 0) + 0.5f * (b.level - 1);
                 var t = Get(b.tgt);
-                if (t == null || DistTo(b, t) > atk.range + b.size / 2f)
+                if (t == null || DistTo(b, t) > rng + b.size / 2f)
                 {
                     b.acquireT -= dt;
-                    if (b.acquireT <= 0) { b.acquireT = 0.5f; t = FindTarget(b, atk.range + b.size / 2f); b.tgt = t?.id ?? 0; }
+                    if (b.acquireT <= 0) { b.acquireT = 0.5f; t = FindTarget(b, rng + b.size / 2f); b.tgt = t?.id ?? 0; }
                 }
-                if (t != null && b.cd <= 0 && Hypot(t.x - b.x, t.y - b.y) <= atk.range + b.size / 2f)
+                if (t != null && b.cd <= 0 && Hypot(t.x - b.x, t.y - b.y) <= rng + b.size / 2f)
                 {
-                    b.cd = atk.cd;
+                    b.cd = atk.cd * (HasUpg(b, "ballistae") ? 0.5f : 1);
+                    float bm = (1 + 0.2f * (b.level - 1)) * (HasUpg(b, "lens") ? 1.4f : 1);
                     float dist = Hypot(t.x - b.x, t.y - b.y);
-                    projs.Add(new Proj { x = b.x, y = b.y, z = 2, sx = b.x, sy = b.y, tx = t.x, ty = t.y, tgt = t.id, speed = 14, dur = dist / 14, atk = atk, owner = b.owner, kind = atk.proj ?? "arrow", mult = 1 + players[b.owner].dmgBonus, src = b.id });
+                    projs.Add(new Proj { x = b.x, y = b.y, z = 2, sx = b.x, sy = b.y, tx = t.x, ty = t.y, tgt = t.id, speed = 14, dur = dist / 14, atk = atk, owner = b.owner, kind = atk.proj ?? "arrow", mult = (1 + players[b.owner].dmgBonus) * bm, src = b.id });
                 }
             }
             if (b.b.super_ != null)
             {
-                b.charge = Math.Min(Data.SUPER_CHARGE, b.charge + dt);
+                b.charge = Math.Min(Data.SUPER_CHARGE, b.charge + dt * (HasUpg(b, "capacitor") ? 1.3f : 1));
                 if (b.charge >= Data.SUPER_CHARGE && !b.readyAnn) { b.readyAnn = true; Emit("superready", new Ev { owner = b.owner, key = b.key }); }
                 if (b.charge < Data.SUPER_CHARGE) b.readyAnn = false;
             }
@@ -1224,10 +1527,11 @@ namespace Lanternfall.Sim
             {
                 var item = q[0]; var p = players[b.owner];
                 float speed = p.ai ? (difficulty == "hard" ? 1.25f : difficulty == "easy" ? 0.8f : 1) : 1;
-                item.t += dt * speed;
+                item.t += dt * speed * (1 + 0.2f * (b.level - 1)) * (HasUpg(b, "bellows") ? 1.35f : 1);
                 if (item.t >= item.total)
                 {
-                    if (item.key.StartsWith("tier"))
+                    if (item.key == "lvl" || item.key.StartsWith("upg:") || item.key.StartsWith("res:")) { q.RemoveAt(0); FinishImprove(b, item.key); }
+                    else if (item.key.StartsWith("tier"))
                     {
                         p.tier = item.key == "tier2" ? 2 : 3; q.RemoveAt(0);
                         Emit("tier", new Ev { owner = b.owner, tier = p.tier });
@@ -1241,6 +1545,8 @@ namespace Lanternfall.Sim
                         q.RemoveAt(0);
                         var e = SpawnUnit(b.owner, item.key, pos.Value.x, pos.Value.y);
                         p.stats.trained++;
+                        if (HasUpg(b, "drill") && !u.worker) { e.rank = 1; e.xp = 2; e.maxHp *= 1.12f; e.hp = e.maxHp; }
+                        if (HasUpg(b, "winches") && u.domain == Domain.Air) e.spdMult = 1.2f;
                         if (b.hasRally)
                         {
                             if (u.worker)
@@ -1253,7 +1559,7 @@ namespace Lanternfall.Sim
                             }
                             else e.order = new Order("amove") { x = b.rallyX + (Rand() - 0.5f) * 2, y = b.rallyY + (Rand() - 0.5f) * 2 };
                         }
-                        else if (u.worker) AutoGather(e);
+                        else if (u.worker && Rule(e, "idle") != "wait") AutoGather(e);
                         if (b.owner == human) Emit("trained", new Ev { key = item.key });
                         if (u.hero) Emit("heroready", new Ev { owner = b.owner, key = item.key });
                     }
@@ -1305,7 +1611,8 @@ namespace Lanternfall.Sim
             for (int i = zones.Count - 1; i >= 0; i--)
             {
                 var z = zones[i]; z.t += dt;
-                if (z.kind == "swallow")
+                if (z.kind == "shield") { var s = Get(z.src); if (s == null) z.t = z.life; else { z.x = s.x; z.y = s.y; } }
+                else if (z.kind == "swallow")
                 {
                     z.tick -= dt;
                     if (z.tick <= 0) { z.tick = 0.5f; Near(z.x, z.y, z.r, e => { if (IsEnemy(e.owner, z.owner) && Hypot(e.x - z.x, e.y - z.y) < z.r && e.kind == "unit") Damage(e, 9, "magic", z.owner, 0, true); }); }

@@ -453,6 +453,52 @@ namespace Lanternfall.View
                         v.light = Build.PointLight(v.go.transform, new Vector3(0, 0.95f, 0.8f), Pal.Hex("#ff2a1a"), 1.6f, 0.6f); v.baseIntensity = 0.6f;
                     }
                     break;
+                case "porter":
+                    if (f == 'G')
+                    {
+                        // a Gloom Carrier: a thin Taken thing stooped under a sac of living night
+                        TakenBody(0.95f, main, dark);
+                        P(PrimitiveType.Sphere, 0, 0.92f, -0.22f, 0.5f, 0.55f, 0.46f, Mats.Solid(Pal.Hex("#040404"), 0, 0.85f)); // the sac
+                        P(PrimitiveType.Sphere, 0, 0.98f, -0.22f, 0.56f, 0.6f, 0.52f, Mats.Glow(new Color(0, 0, 0, 0.35f)));
+                        P(PrimitiveType.Cylinder, 0.12f, 0.75f, -0.05f, 0.03f, 0.25f, 0.03f, main, -40, 0, -10);
+                        P(PrimitiveType.Cylinder, -0.12f, 0.75f, -0.05f, 0.03f, 0.25f, 0.03f, main, -40, 0, 10);
+                        TakenHead(0, 1.02f, 0.14f, 0.85f, 30);
+                    }
+                    else
+                    {
+                        // a Lantern Porter: oilskin, wide hat, and a great cage lantern on a back-pole held out in front
+                        P(PrimitiveType.Capsule, 0, 0.3f, 0, 0.26f, 0.3f, 0.24f, main);
+                        P(PrimitiveType.Sphere, 0, 0.66f, 0, 0.17f, 0.18f, 0.17f, skin);
+                        WideHat(0, 0.74f, 0, 0.9f, dark);
+                        P(PrimitiveType.Cube, 0, 0.36f, -0.15f, 0.22f, 0.26f, 0.1f, dark); // frame pack
+                        P(PrimitiveType.Cylinder, 0, 0.95f, -0.08f, 0.02f, 0.55f, 0.02f, Mats.Solid(Pal.Hex("#4a3a28")), 35, 0, 0); // pole over the shoulder
+                        CageLantern(v, 0, 1.25f, 0.24f, 1.6f, true);
+                    }
+                    break;
+                case "bearer":
+                    if (f == 'G')
+                    {
+                        // a Shroudbearer: a hulking shape wrapped in a shroud of night, a pale mask high in the dark
+                        var shroud = Mats.Solid(Pal.Hex("#070606"), 0, 0.15f);
+                        M(Meshes.Cone, 0, 0, 0, 0.75f, 1.45f, 0.65f, shroud);
+                        P(PrimitiveType.Sphere, 0, 1.05f, 0, 0.62f, 0.4f, 0.5f, shroud);
+                        for (int k = 0; k < 4; k++) P(PrimitiveType.Cylinder, k < 2 ? -0.42f : 0.42f, 0.9f, k % 2 == 0 ? 0.1f : -0.15f, 0.03f, 0.42f, 0.03f, Mats.Solid(Pal.Bone, 0, 0.35f), k % 2 == 0 ? 20 : -15, 0, k < 2 ? 50 : -50);
+                        TakenHead(0, 1.42f, 0.12f, 0.9f, 10);
+                        CageLantern(v, 0.48f, 0.7f, 0.18f, 1.2f, false);
+                    }
+                    else
+                    {
+                        // a Lightbearer: riveted iron over an oilskin, holding a great lamp high on a standard
+                        P(PrimitiveType.Capsule, 0, 0.42f, 0, 0.36f, 0.42f, 0.32f, main);
+                        P(PrimitiveType.Cylinder, 0, 0.2f, 0, 0.38f, 0.16f, 0.34f, Mats.Solid(Pal.Oilskin, 0, 0.35f));
+                        P(PrimitiveType.Sphere, 0, 0.9f, 0, 0.2f, 0.21f, 0.2f, metal); // helm
+                        P(PrimitiveType.Cylinder, 0, 0.98f, 0, 0.3f, 0.012f, 0.3f, dark); // helm brim
+                        P(PrimitiveType.Cube, -0.26f, 0.48f, 0.1f, 0.08f, 0.5f, 0.38f, dark); // tower shield
+                        P(PrimitiveType.Cylinder, 0.24f, 1.0f, 0.06f, 0.03f, 1.0f, 0.03f, Mats.Solid(Pal.Hex("#3a2e22"))); // standard
+                        P(PrimitiveType.Cube, 0.24f, 1.95f, 0.06f, 0.3f, 0.025f, 0.025f, Mats.Solid(Pal.Hex("#2a2622"), 0, 0.4f, 0.8f)); // crossbar
+                        CageLantern(v, 0.24f, 1.82f, 0.06f, 1.9f, true);
+                    }
+                    break;
                 case "leviathan":
                     var scale = Mats.Solid(Pal.Hex("#1e5a6a"), 0, 0.7f, 0.2f);
                     for (int k = 0; k < 6; k++) P(PrimitiveType.Sphere, 0, 0.3f - k * 0.04f, 1.2f - k * 0.9f, 1.6f - k * 0.16f, 1.2f - k * 0.12f, 1.4f - k * 0.12f, scale);

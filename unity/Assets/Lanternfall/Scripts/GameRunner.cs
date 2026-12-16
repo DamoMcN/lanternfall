@@ -107,6 +107,7 @@ namespace Lanternfall
             world = new GameObject("World");
             game = new Game(menuSeed, menuFaction, menuDifficulty, menuMut, menuLayout);
             ai = new AI(game, 1);
+            Hud.LoadRules(game); hud.ResetBehaviourPanel();
             map = world.AddComponent<MapView>(); map.Init(game);
             ents = world.AddComponent<EntityView>(); ents.Init(game, map, cam);
             fxv = world.AddComponent<FxView>(); fxv.Init(game, map, ents);
@@ -260,6 +261,23 @@ namespace Lanternfall
                 case "meteors": hud.Announce("Meteors streak across the sky!", "event"); break;
                 case "snatchwarn": if (d.owner == me) { fxv.Ping(new Vector2(d.x, d.y), new Color(1f, 0.13f, 0.13f)); } break;
                 case "snatched": if (d.owner == me) { hud.Announce(Data.UNITS[d.key].name + (d.worker ? " was taken by the dark." : " was dragged into the dark and clawed free."), "warn"); lastAlert = new Vector2(d.x, d.y); } break;
+                case "bearerdown":
+                    if (d.owner == me)
+                    {
+                        hud.Announce("A bearer has fallen! Its " + d.n + " followers " + (d.msg == "join" ? "look for another bearer." : d.msg == "hold" ? "hold position." : "run for the nearest light."), "warn");
+                        fxv.Ping(new Vector2(d.x, d.y), new Color(1f, 0.8f, 0.4f)); lastAlert = new Vector2(d.x, d.y);
+                    }
+                    break;
+                case "improved":
+                    if (d.owner == me)
+                    {
+                        string k = d.key, nm;
+                        if (k == "lvl") nm = Data.BLDGS[d.name].name + " reached a new level";
+                        else if (k.StartsWith("upg:")) { nm = "Upgrade complete"; if (Data.BLDG_UPGS.TryGetValue(d.name, out var ups)) foreach (var u in ups) if (u.key == k.Substring(4)) nm = u.name + " complete"; }
+                        else { var rd = System.Array.Find(Data.RESEARCH, r => r.key == k.Substring(4)); int lv = game.players[me].Research(rd.key); nm = "Research complete: " + rd.names[myF][Mathf.Clamp(lv - 1, 0, rd.max - 1)]; }
+                        hud.Announce(nm, "good"); sound.Play("built"); hud.RefreshCard(true);
+                    }
+                    break;
                 case "wave": if (game.difficulty != "hard") { hud.Announce("An enemy war party is on the move!", "warn"); sound.Play("horn"); } break;
                 case "gameover":
                     {

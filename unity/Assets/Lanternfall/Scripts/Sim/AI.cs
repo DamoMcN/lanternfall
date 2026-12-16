@@ -17,7 +17,7 @@ namespace Lanternfall.Sim
             ["hard"] = new Diff { tick = 0.6f, workers = 30, firstAttack = 300, waveGrow = 1300, maxBuild = 1.4f, micro = true, expand = 25 },
         };
 
-        readonly Game g; readonly Diff d; readonly int me; float t, lastWave, lastLight, lastObj; int waveN; bool attacking; readonly P2 rallyPt;
+        readonly Game g; readonly Diff d; readonly int me; float t, lastWave, lastLight, lastObj, lastImprove; int waveN; bool attacking; readonly P2 rallyPt;
         readonly Dictionary<string, string> role = new();
         readonly Random rnd;
         float Rand() => (float)rnd.NextDouble();
@@ -31,6 +31,9 @@ namespace Lanternfall.Sim
             foreach (var k in Data.BUILD_LIST[f]) role[Data.BLDGS[k].role] = k;
             var s = g.starts[me]; var o = g.starts[1 - me];
             rallyPt = new P2(s.x + (o.x - s.x) * 0.15f, s.y + (o.y - s.y) * 0.15f);
+            // the AI's own standing orders for formations: keep the wave together if a bearer falls
+            g.players[me].rules["bearers"]["leaderDies"] = "join";
+            g.players[me].rules["bearers"]["fmode"] = g.difficulty == "easy" ? "hold" : "engage";
         }
         Player P => g.players[me];
         List<Ent> Mine(string kind) => g.list.Where(e => !e.dead && e.owner == me && e.kind == kind).ToList();
@@ -81,6 +84,7 @@ namespace Lanternfall.Sim
             // ---- army production
             bool saving = (tier == 1 && time > 480 / d.maxBuild && HasBuilt("prod")) || (tier == 2 && time > 1080 / d.maxBuild && HasBuilt("siege")) || (tier == 3 && !Has("super") && time > 1500 / d.maxBuild);
             if ((!saving && !broke) || Rand() < 0.25f || FindThreat(bldgs) != null) Produce(bldgs, units);
+            Improve(bldgs);
             // ---- superweapon
             foreach (var b in bldgs) if (b.b.super_ != null && b.built && b.charge >= 180) { var tg = BestStrike(); if (tg.HasValue) g.FireSuper(b.id, tg.Value.x, tg.Value.y); }
             // ---- defence
@@ -88,7 +92,7 @@ namespace Lanternfall.Sim
             var fighters = army.Where(u => u.u.attack != null).ToList();
             if (threat != null)
             {
-                foreach (var u in fighters) if (u.order.type != "attack" && Hypot(u.x - threat.x, u.y - threat.y) < 45) g.CmdMove(new[] { u.id }, threat.x, threat.y, true);
+                foreach (var u in fighters) if (u.order.type != "attack" && u.order.type != "follow" && Hypot(u.x - threat.x, u.y - threat.y) < 45) g.CmdMove(new[] { u.id }, threat.x, threat.y, true);
                 return;
             }
             // ---- attack waves
@@ -100,7 +104,7 @@ namespace Lanternfall.Sim
                 lastWave = time; waveN++; attacking = true;
                 if (me != g.human) g.OnEvent("wave", new Ev { n = waveN });
                 var tgt = AttackTarget();
-                if (tgt != null) { var ids = fighters.Where(u => !u.u.hero || u.hp > u.maxHp * 0.5f).Select(u => u.id).ToList(); g.CmdMove(ids, tgt.x, tgt.y, true); }
+                if (tgt != null) { var rest = FormUp(fighters.Where(u => !u.u.hero || u.hp > u.maxHp * 0.5f).ToList(), tgt); g.CmdMove(rest, tgt.x, tgt.y, true); }
                 var support = units.Where(u => u.key == "kitelight" || u.key == "moth").ToList();
                 if (tgt != null && support.Count > 0) g.CmdMove(support.Select(u => u.id), tgt.x, tgt.y, false);
             }
@@ -113,6 +117,13 @@ namespace Lanternfall.Sim
                     var idle = fighters.Where(u => u.order.type == "idle" && !u.squad && Hypot(u.x - rallyPt.x, u.y - rallyPt.y) > 25).ToList(); var tgt = AttackTarget();
                     if (tgt != null && idle.Count > 0) g.CmdMove(idle.Select(u => u.id), tgt.x, tgt.y, true);
                 }
+            }
+            // fleets: idle warships fall in behind the nearest sea bearer
+            var seaLead = units.Where(u => u.u.domain == Domain.Sea && u.u.bearer).ToList();
+            foreach (var sh in units.Where(u => u.u.domain == Domain.Sea && !u.u.bearer && u.order.type == "idle").ToList())
+            {
+                var L = seaLead.Where(l => l.nFollow < 6).OrderBy(l => Hypot(l.x - sh.x, l.y - sh.y)).FirstOrDefault();
+                if (L != null && Hypot(L.x - sh.x, L.y - sh.y) < 25) { g.CmdFollow(new[] { sh.id }, L.id); if (L.fmode == null) L.fmode = "engage"; }
             }
             // ships: hunt wrecks and enemy ships
             foreach (var s in units.Where(u => u.u.domain == Domain.Sea && u.order.type == "idle"))
@@ -229,7 +240,17 @@ namespace Lanternfall.Sim
             foreach (var b in bldgs)
             {
                 if (!b.built || b.b.trains == null || b.b.role == "hq" || b.prod.Count >= 2) continue;
-                var opts = b.b.trains.Where(k => Data.UNITS.ContainsKey(k) && Data.UNITS[k].tier <= P.tier).ToList();
+                var allOpts = b.b.trains.Where(k => Data.UNITS.ContainsKey(k) && Data.UNITS[k].tier <= P.tier).ToList();
+                // bearers first: one porter per formation, Lightbearers once tier 2 is reached
+                var bearerKeys = allOpts.Where(k => Data.UNITS[k].bearer).ToList();
+                if (b.b.role == "prod" && bearerKeys.Count > 0 && g.time > 240)
+                {
+                    int have = units.Count(u => u.u.bearer) + b.prod.Count(q => Data.UNITS.TryGetValue(q.key, out var qu) && qu.bearer);
+                    int fightersN = units.Count(u => !u.u.worker && !u.u.bearer && u.u.attack != null);
+                    int want = Math.Min(1 + P.tier, 1 + fightersN / 7);
+                    if (have < want) { var k = bearerKeys[bearerKeys.Count - 1]; if (g.Afford(P, Data.UNITS[k].cost)) { g.Train(b.id, k); continue; } }
+                }
+                var opts = b.b.role == "prod" ? allOpts.Where(k => !Data.UNITS[k].bearer).ToList() : allOpts;
                 if (opts.Count == 0) continue;
                 string pick = opts[0];
                 string r = b.b.role;
@@ -256,6 +277,39 @@ namespace Lanternfall.Sim
                 else if (r == "siege") pick = opts.Count > 1 && Rand() < 0.35f ? opts[1] : opts[0];
                 if (pick != null && g.Afford(P, Data.UNITS[pick].cost)) g.Train(b.id, pick);
             }
+        }
+        // buildings: levels, own upgrades and army research when there is money to spare
+        void Improve(List<Ent> bldgs)
+        {
+            var p = P; bool rich = p.resT > 350 && p.resO > 450;
+            if (!rich || g.time < 480 / d.maxBuild || g.time - lastImprove < 40 / d.maxBuild || FindThreat(bldgs) != null) return;
+            int army = Mine("unit").Count(u => !u.u.worker && u.u.attack != null); if (army < 8 + p.tier * 4) return;
+            var order = new (string role, string key)[]
+            {
+                ("prod", "res:atk"), ("prod", "res:arm"), ("tower", "upg:lens"), ("hq", "upg:ballistae"), ("prod", "upg:drill"), ("supply", "upg:hearth"),
+                ("hq", "lvl"), ("prod", "res:spd"), ("tower", "lvl"), ("prod", "lvl"), ("siege", "upg:bellows"), ("super", "upg:capacitor"), ("light", "upg:greatlamp"),
+            };
+            foreach (var (r, key) in order)
+            {
+                var b = bldgs.FirstOrDefault(x => x.built && x.b.role == r && x.prod.Count < 2 && (g.GetImproveInfo(x, key)?.ok ?? false));
+                if (b != null) { var info = g.GetImproveInfo(b, key); if (g.Afford(p, info.cost)) { g.Train(b.id, key); lastImprove = g.time; return; } }
+            }
+        }
+        // split the wave among bearers: each leads up to 8 fighters; the rest attack-move as before
+        List<int> FormUp(List<Ent> fighters, Ent tgt)
+        {
+            var bearers = Mine("unit").Where(u => u.u.bearer && u.u.domain == Domain.Ground).ToList();
+            var taken = new HashSet<int>();
+            foreach (var b in bearers)
+            {
+                if (b.fmode == null) b.fmode = P.rules["bearers"]["fmode"];
+                var pool = fighters.Where(f => !taken.Contains(f.id) && !f.u.bearer && !f.u.hero && f.u.domain == Domain.Ground).OrderBy(f => Hypot(f.x - b.x, f.y - b.y)).Take(8).ToList();
+                if (pool.Count == 0) break;
+                foreach (var f in pool) taken.Add(f.id);
+                g.CmdFollow(pool.Select(f => f.id), b.id);
+                g.CmdMove(new[] { b.id }, tgt.x, tgt.y, true);
+            }
+            return fighters.Where(f => !taken.Contains(f.id) && !f.u.bearer).Select(f => f.id).ToList();
         }
         Ent FindThreat(List<Ent> bldgs)
         {
