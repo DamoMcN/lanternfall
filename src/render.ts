@@ -719,7 +719,8 @@ export class Renderer {
   }
   // emissive -----------------------------------------------------------
   glowAt(x: number, y: number, r: number, kind: string, a = 1) {
-    if (this.gpu && this.ctx === this.mainCtx) { this.gpu.glow(x, y, r * this.cam.zoom, kind, a); return; }
+    // on the GPU, glows are added and then bloomed, so big ones are dimmed to match the canvas look; hero halos most of all
+    if (this.gpu && this.ctx === this.mainCtx) { this.gpu.glow(x, y, r * this.cam.zoom, kind, r < 8 ? a : a * (kind === "white" ? 0.3 : 0.5)); return; }
     const c = this.ctx; c.globalAlpha = a; const s = r * this.cam.zoom; c.drawImage(this.glowSprites[kind], x - s, y - s, s * 2, s * 2); c.globalAlpha = 1;
   }
   drawEmissive(minX: number, maxX: number, minY: number, maxY: number) {
