@@ -26,6 +26,7 @@ Damon's ideas, collected but not scheduled. Move a card to Next when Damon picks
 - The Taken become the snatchers and are AI-only, not a playable side [[taken-ai-snatchers]]
 - More light factions on the map (Candle Saints, Soot & Brass) [[more-light-factions]]
 - Dark factions as AI that live in the dark [[dark-ai-factions]]
+- Day/night cycle: nights when the dark grows stronger [[day-night-cycle]]
 
 ## Backlog
 - Campaign: one persistent map across ~4 regions [[campaign]]

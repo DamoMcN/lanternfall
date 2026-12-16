@@ -59,3 +59,8 @@ Template:
 - **Asked:** start a running list of game ideas: weather effects; the Taken as the snatchers and AI-only; more light factions on the map; dark factions as AI that live in the dark.
 - **Decided:** ideas are recorded, not built. Added an Ideas column to ROADMAP.md (above Backlog) so they don't mix with planned work, and moved the four Backlog lines there, each with a short brief in `briefs/` listing what already exists and open questions. The Taken and dark-faction ideas overlap and may merge into one: the light factions are the players and the dark is an AI-run threat. A card moves to Next only when Damon picks it.
 - **Shipped:** briefs/weather.md, briefs/taken-ai-snatchers.md, briefs/more-light-factions.md, briefs/dark-ai-factions.md.
+
+## 2026-12-16: Idea added, day/night cycle
+- **Asked:** add a day/night cycle to the ideas list.
+- **Decided:** recorded only, in the Ideas column with a brief. Since the world is always dark, "day" is framed as dim twilight and night as when the dark AI is strongest.
+- **Shipped:** briefs/day-night-cycle.md.
