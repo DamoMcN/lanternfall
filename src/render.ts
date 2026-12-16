@@ -661,7 +661,7 @@ export class Renderer {
     const lift = air ? 48 : 0;
     const px = gx, py = gy - (lift + bob) * z;
     // shadow
-    c.fillStyle = air ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(gx, gy, u.size * 30 * z, u.size * 15 * z, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = air ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(gx, gy, u.size * (air ? 40 : 30) * z, u.size * (air ? 20 : 15) * z, 0, 0, Math.PI * 2); c.fill();
     // team ring
     if (e.owner < 2) { c.strokeStyle = hex(pal.team, 0.55); c.lineWidth = 1.5 * z; c.beginPath(); c.ellipse(gx, gy, u.size * 26 * z, u.size * 13 * z, 0, 0, Math.PI * 2); c.stroke(); }
     const sdx = Math.cos(e.facing || 0) - Math.sin(e.facing || 0); const flip = sdx < 0 ? -1 : 1;

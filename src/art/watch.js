@@ -88,7 +88,7 @@ Object.assign(A, {
   <path d="M100 20 L140 60 L100 100 L60 60Z" fill="${c.b2}"/><path d="M100 20 L100 100 M60 60 L140 60" stroke="${c.mt}" stroke-width="2"/><path d="M100 20 L140 60 L100 60Z" fill="${c.ac}" opacity=".75"/><path d="M68 60 L100 28 L132 60" stroke="${c.b}" stroke-width="1" fill="none"/>
   <path d="M100 100 q-10 20 4 34 q12 16 -2 30" stroke="${c.b2}" stroke-width="2" fill="none"/>${[0,1,2].map(i=>`<path d="M${98+i%2*6} ${118+i*16} l-6 4 l6 4" fill="${c.ac}"/>`).join('')}
   <path d="M92 96 L86 116 M108 96 L114 116" stroke="${c.mt}" stroke-width="1.5"/>${hatman(100,142,.7,c)}${lan(80,118,.8,c,k,40)}`,
- flarewing:(c,k)=>`${shadow}<path d="M30 52 Q100 40 170 52" stroke="${c.b2}" stroke-width="5" fill="none"/><path d="M100 46 L100 72" stroke="${c.mt}" stroke-width="4"/><rect x="92" y="40" width="16" height="10" rx="3" fill="${c.mt}"/>
+ flarewing:(c,k)=>`<path d="M30 52 Q100 40 170 52" stroke="${c.b2}" stroke-width="5" fill="none"/><path d="M100 46 L100 72" stroke="${c.mt}" stroke-width="4"/><rect x="92" y="40" width="16" height="10" rx="3" fill="${c.mt}"/>
   <path d="M60 120 Q60 76 100 74 Q140 76 140 120 Q120 134 100 134 Q80 134 60 120Z" fill="${c.b2}"/><path d="M68 116 Q100 128 132 116" stroke="${c.mt}" stroke-width="3" fill="none"/>
   <path d="M140 108 L182 96 L180 112Z" fill="${c.b}"/><path d="M176 86 L186 104 L176 122" stroke="${c.mt}" stroke-width="3" fill="none"/>${hatman(96,104,.8,c)}
   <path d="M60 110 L30 116" stroke="${c.mt}" stroke-width="4"/>${halo(28,116,26,k)}<circle cx="28" cy="116" r="6" fill="${c.gl}"/><path d="M28 116 L0 104 L0 128Z" fill="${c.gl}" opacity=".15"/><path d="M80 134 l-6 16 M120 134 l6 16 M68 150 h16 M116 150 h16" stroke="${c.mt}" stroke-width="3"/>`,
