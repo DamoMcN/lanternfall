@@ -206,10 +206,15 @@ export class Gpu {
     w = Math.ceil(w / 32) * 32; h = Math.ceil(h / 32) * 32;
     let d = this.dyns.get(key);
     if (!d || d.cv.width !== w || d.cv.height !== h) {
-      d?.tex.destroy(true); const cv = d?.cv || document.createElement('canvas'); cv.width = w; cv.height = h;
+      if (d) this.freeTex(d.tex); const cv = d?.cv || document.createElement('canvas'); cv.width = w; cv.height = h;
       d = { cv, ctx: cv.getContext('2d')!, tex: Texture.from(cv, true), hit: true }; this.dyns.set(key, d);
     }
     d.hit = true; d.ctx.setTransform(1, 0, 0, 1, 0, 0); d.ctx.clearRect(0, 0, w, h); return d;
+  }
+  /** Destroy a texture only after unhooking it from pooled sprites (hidden ones still hold it; Pixi warns otherwise). */
+  freeTex(t: Texture) {
+    for (const sp of this.opool) if (sp.texture === t) sp.texture = Texture.EMPTY;
+    t.destroy(true);
   }
   /** A ground shadow from (x, y) pointing at angle rot, len px long and wid px wide. */
   shadow(x: number, y: number, rot: number, len: number, wid: number, a: number) {
@@ -245,7 +250,7 @@ export class Gpu {
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
     for (let i = this.sused; i < this.spool.length; i++) this.spool[i].visible = false;
     for (let i = this.oused; i < this.opool.length; i++) this.opool[i].visible = false;
-    for (const [k, d] of this.dyns) { if (d.hit) d.tex.source.update(); else { d.tex.destroy(true); this.dyns.delete(k); } }
+    for (const [k, d] of this.dyns) { if (d.hit) d.tex.source.update(); else { this.freeTex(d.tex); this.dyns.delete(k); } }
     if (groundDirty) this.groundTex.source.update();
     if (overlaysDirty) { this.darkTex.source.update(); this.glowTex.source.update(); }
     this.worldTex.source.update();
