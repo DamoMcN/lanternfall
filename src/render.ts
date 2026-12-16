@@ -362,7 +362,7 @@ export class Renderer {
     if (this.embers.length < 400) {
       for (const i of g.burning) { const x = i % N, y = (i / N) | 0; if (x < minX || x > maxX || y < minY || y > maxY || !g.explored[i] || Math.random() > dt * 5) continue; this.embers.push({ x: x + Math.random(), y: y + Math.random(), z: 0.2, vx: 0, vy: 0, vz: 0.6 + Math.random() * 0.8, t: 0, life: 1.5 + Math.random() * 2, s: 2 + Math.random() * 2.5 }); }
       for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.light && (e.key === 'hearth' || e.key === 'beacon' || e.key === 'foundry' || e.size === 1) && e.x > minX && e.x < maxX && e.y > minY && e.y < maxY && g.players[e.owner].faction === 'L' && Math.random() < dt * 0.9)
-        this.embers.push({ x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + (Math.random() - 0.5) * 0.6, z: e.size === 1 ? 1.2 : e.key === 'beacon' ? 3 : 1.6, vx: 0, vy: 0, vz: 0.3 + Math.random() * 0.4, t: 0, life: 2 + Math.random() * 2, s: 1.5 + Math.random() * 1.5 });
+        this.embers.push({ x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + (Math.random() - 0.5) * 0.6, z: e.size === 1 ? 1.2 : e.key === 'beacon' ? 4.5 : 1.6, vx: 0, vy: 0, vz: 0.3 + Math.random() * 0.4, t: 0, life: 2 + Math.random() * 2, s: 1.5 + Math.random() * 1.5 });
     }
     for (let k = this.embers.length - 1; k >= 0; k--) {
       const p = this.embers[k]; p.t += dt; if (p.t > p.life) { this.embers.splice(k, 1); continue; }
@@ -770,7 +770,7 @@ export class Renderer {
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
       } else if (e.kind === 'bldg' && e.built && g.explored[ti]) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
-        if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 130 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
+        if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
       } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
