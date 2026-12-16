@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -69,6 +69,8 @@ addU(U({ key: 'wick', name: 'Sister Cinder, the Last Flame', faction: 'L', armor
 
 addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
+addU(U({ key: 'scout', name: 'Lantern Scout', faction: 'L', hp: 70, speed: 3.6, cost: { t: 45, o: 35 }, time: 12, shape: 'infantry', solo: true,
+  attack: { type: 'blade', dmg: 5, range: 0.8, cd: 1.2, targets: G }, light: 7, sight: 11, desc: 'Fast hooded runner with a lantern on a long pole: lights up a wide circle wherever it goes. Light fighter. Works alone, so it cannot lead or join a formation.' }));
 addU(U({ key: 'lightbearer', name: 'Lightbearer', faction: 'L', armor: 'heavy', hp: 560, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
   attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, light: 6.5, sight: 9, ability: 'shield', desc: 'Tough standard-bearer with a great lamp. Weak attack. [D] Aegis: a dome that blocks most damage for everyone near it. Leads formations.' }));
 
@@ -114,7 +116,7 @@ function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }
 const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 0 }, time: 30, tier: 1, sight: 7, role: 'misc', desc: '', ...d } as BldgDef);
 
 addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
-  trains: ['wickling', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings and your hero. Advance tiers here.' }));
+  trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here.' }));
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, light: 2.5, role: 'supply', desc: '+10 supply.' }));
 addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));

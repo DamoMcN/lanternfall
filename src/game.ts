@@ -4,7 +4,7 @@ import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath } from './path';
 
-export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number }
+export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number }
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
@@ -366,13 +366,30 @@ export class Game {
   }
   /** The last place a unit's current orders take it: a new Shift-queued order starts from here. */
   queueEnd(u: Ent) { for (const o of [...u.queue!].reverse()) { const p = this.orderPoint(o); if (p) return p; } return u.order ? this.orderPoint(u.order) : null; }
+  /** Scout on its own inside a border box [x0, y0, x1, y1] (world tiles): heads for the nearest unexplored ground, then wanders. */
+  cmdExplore(ids: number[], box: number[]) {
+    const b = [Math.max(0, Math.min(box[0], box[2])), Math.max(0, Math.min(box[1], box[3])), Math.min(N, Math.max(box[0], box[2])), Math.min(N, Math.max(box[1], box[3]))];
+    for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit' && !u.u!.worker) this.setOrder(u, { type: 'explore', box: b, t: 0 }); }
+  }
+  exploreGoal(e: Ent, b: number[]): number[] | null {
+    const pass = this.passFor(e.u!.domain), mine = e.owner === this.human;
+    let best: number[] | null = null, bd = 1e9, any: number[] | null = null;
+    for (let k = 0; k < 120; k++) {
+      const x = b[0] + Math.random() * (b[2] - b[0]), y = b[1] + Math.random() * (b[3] - b[1]); if (!this.inMap(x, y)) continue;
+      const i = this.tileOf(x, y); if (!pass(i)) continue;
+      if (!any && Math.hypot(x - e.x, y - e.y) > 4) any = [x, y];
+      if (mine && this.explored[i]) continue;
+      const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = [x, y]; }
+    }
+    return best || any;
+  }
   cmdFollow(ids: number[], leaderId: number, queued = false): number {
     const L = this.get(leaderId); if (!L || L.kind !== 'unit' || !L.u!.bearer) return 0;
     if (L.order!.type === 'follow') this.setOrder(L, { type: 'idle' }); // a leader never follows
     if (!L.fmode) L.fmode = (this.bearerRule(L.owner, 'fmode') as any) || 'hold';
     let n = 0;
     for (const id of ids) {
-      const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner) continue;
+      const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner || u.u!.solo) continue;
       if (u.u!.bearer && (u.nFollow || 0) > 0) continue; // leaders stay leaders
       if ((u.u!.domain === 'sea') !== (L.u!.domain === 'sea')) continue;
       this.setOrder(u, { type: 'follow', target: L.id }, queued); n++;
@@ -848,6 +865,14 @@ export class Game {
         break;
       }
       case 'move': if (this.moveTo(e, o.x!, o.y!, dt)) this.nextOrder(e); break;
+      case 'explore': {
+        const b = o.box!; o.t = (o.t || 0) - dt;
+        // stay inside the border: walk back in if pushed out, and pick a fresh goal when this one is reached or already seen
+        const seen = o.x !== undefined && e.owner === this.human && this.explored[this.tileOf(o.x, o.y!)];
+        if (o.x === undefined || (seen && o.t! <= 0)) { const gl = this.exploreGoal(e, b); o.t = 1.5; if (!gl) { this.nextOrder(e); break; } o.x = gl[0]; o.y = gl[1]; e.path = undefined; }
+        if (this.moveTo(e, o.x!, o.y!, dt)) { o.x = undefined; o.y = undefined; }
+        break;
+      }
       case 'follow': this.doFollow(e, dt); break;
       case 'attack': {
         const t = this.get(o.target);
