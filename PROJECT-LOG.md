@@ -78,3 +78,8 @@ Template:
 - **Asked:** Damon drew a new unit, the Lantern Scout: trained at the HQ, fast, big light, cannot be used in squads.
 - **Decided:** tier 1, Beacon Hall, 45 timber / 35 oil, speed 3.6 (fastest Watch foot unit), light 7 and sight 11, weak blade. "No squads" means it can neither lead a formation (not a bearer) nor follow one (new `solo` flag). Art drawn from his sketch: hooded runner, orange eyes, streaming coat, lantern on a long pole, short blade.
 - **Shipped:** on main; exe and preview rebuilt.
+
+## 2026-12-16: Auto-explore with a border
+- **Asked:** an auto-explore, where Damon picks a border on the map the unit won't go past.
+- **Decided:** new Explore command [E] for any non-worker unit. Drag a box on the map to set the border (click without dragging = whole map). The unit heads for the nearest unexplored ground inside the box, picks a new spot once it's been seen, and wanders inside the box when it's all explored. It doesn't stop to fight. The border shows as a dashed outline while the unit is selected. The Follow button is hidden for solo units like the Lantern Scout.
+- **Shipped:** on main; in a 90 s test a scout uncovered a 20x20 box from 60% to 100% and never left it.

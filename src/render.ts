@@ -279,6 +279,7 @@ export class Renderer {
     this.drawRally();
     if (this.placing) this.drawGhost();
     for (let i = this.pings.length - 1; i >= 0; i--) { const p = this.pings[i]; p.t += dt; if (p.t > 0.6) { this.pings.splice(i, 1); continue; } const [px, py] = cam.toScreen(p.x, p.y); ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, (1 - p.t / 0.6) * 18 * z, (1 - p.t / 0.6) * 9 * z, 0, 0, Math.PI * 2); ctx.stroke(); }
+    this.drawExploreBorders();
     if (this.targeting) this.drawTargeting();
     cam.x = ox; cam.y = oy;
     this.drawWeather(dt);
@@ -958,8 +959,18 @@ export class Renderer {
     }
     const r = b.light || b.dark || 0; if (r) { const [px, py] = this.cam.toScreen(p.tx + b.size / 2, p.ty + b.size / 2); c.strokeStyle = b.light ? 'rgba(255,200,100,0.5)' : 'rgba(160,100,255,0.5)'; c.setLineDash([6, 6]); c.beginPath(); c.ellipse(px, py, r * 32 * z * 1.41, r * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
   }
+  /** An iso outline of a world-space box: the explore border. */
+  drawBox(b: number[], col: string) {
+    const c = this.ctx; const pts = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => this.cam.toScreen(x, y));
+    c.strokeStyle = col; c.lineWidth = 2; c.setLineDash([8, 6]); c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.stroke(); c.setLineDash([]);
+  }
+  drawExploreBorders() {
+    const shown = new Set<string>();
+    for (const id of this.selection) { const e = this.g.get(id); const b = e?.order?.type === 'explore' ? e.order.box : null; if (!b || shown.has(b.join())) continue; shown.add(b.join()); this.drawBox(b, 'rgba(255,200,110,0.7)'); }
+  }
   drawTargeting() {
     if (this.targeting === 'firebreak') return this.drawFbPreview();
+    if (this.targeting === 'explore') { const [mx, my] = this.mouseWorld; if (this.fbStart) this.drawBox([this.fbStart[0], this.fbStart[1], mx, my], 'rgba(255,220,140,0.9)'); return; }
     const [x, y] = this.mouseWorld; const [px, py] = this.cam.toScreen(x, y); const c = this.ctx, z = this.cam.zoom;
     const r = this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
     c.strokeStyle = this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);

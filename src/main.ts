@@ -192,6 +192,7 @@ function cardButtons(): Btn[] {
     out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
+    if (units.some(u => !u.u!.worker)) out.push({ key: 'E', label: 'Explore', tip: '<b>Explore</b> [E]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
     const fbs = units.filter(u => game.fbSpec(u));
@@ -201,7 +202,7 @@ function cardButtons(): Btn[] {
     }
     // bearers & formations
     const bearers = units.filter(u => u.u!.bearer), shielders = bearers.filter(u => u.u!.ability === 'shield');
-    const nonLeaders = units.filter(u => !(u.u!.bearer && (u.nFollow || 0) > 0));
+    const nonLeaders = units.filter(u => !u.u!.solo && !(u.u!.bearer && (u.nFollow || 0) > 0));
     if (nonLeaders.length && !(units.length === 1 && bearers.length === 1)) out.push({ key: 'J', label: 'Follow', tip: '<b>Follow a bearer</b><br>Click one of your bearers: these units ring up inside its light and move with it. Shortcut: right-click the bearer.', act: () => { R.targeting = 'follow'; amoveMode = patrolMode = false; } });
     if (shielders.length) {
       const best = shielders.reduce((a, b) => ((a.shieldCd || 0) <= (b.shieldCd || 0) ? a : b)); const cd = Math.max(0, best.shieldCd || 0);
@@ -260,7 +261,7 @@ function refreshCard(force = false) {
     let icon = '';
     if (b.icon?.startsWith('u:')) icon = `<img src="${unitIcon(UNITS[b.icon.slice(2)].shape, f, 44)}">`;
     else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgGlyph(b.icon.slice(2))}</div>`;
-    else icon = `<div class="bico">${({ Attack: '⚔', Stop: '■', Hold: '⛨', Patrol: '⇄', Flare: '☀', Swallow: '☾', FIRE: '☄', Cancel: '✕', Follow: '⚑', Aegis: '◎', Carapace: '◎', Engage: '⚔', 'Hold Light': '☼', 'Hold Dark': '☾', Release: '⤧' } as any)[b.label] || ({ tier: '⬆', lvl: '★', upg: '⚒', res: '⚗' } as any)[b.icon || ''] || '•'}</div>`;
+    else icon = `<div class="bico">${({ Attack: '⚔', Stop: '■', Hold: '⛨', Patrol: '⇄', Explore: '⌖', Flare: '☀', Swallow: '☾', FIRE: '☄', Cancel: '✕', Follow: '⚑', Aegis: '◎', Carapace: '◎', Engage: '⚔', 'Hold Light': '☼', 'Hold Dark': '☾', Release: '⤧' } as any)[b.label] || ({ tier: '⬆', lvl: '★', upg: '⚒', res: '⚗' } as any)[b.icon || ''] || '•'}</div>`;
     el.innerHTML = `${icon}<span class="hk">${b.key}</span><span class="lb">${b.label}</span>${b.prog !== undefined ? `<div class="pg" style="height:${(1 - Math.min(1, b.prog)) * 100}%"></div>` : ''}`;
     el.onclick = (ev) => { ev.stopPropagation(); if (!b.dis || b.label === 'FIRE') { b.act(); sound.play('ui'); } else sound.play('error'); };
     el.onmouseenter = () => { $('tip').innerHTML = b.tip; $('tip').style.display = 'block'; };
@@ -391,7 +392,7 @@ function setupInput() {
       if (p.ok && game.cmdBuild(ws, p.key, p.tx, p.ty, e.shiftKey)) { if (!e.shiftKey) R.placing = null; refreshCard(true); } else if (!p.ok) { announce(game.canPlace(game.human, p.key, p.tx, p.ty).why || 'Cannot build there', false, 'err'); sound.play('error'); }
       return;
     }
-    if (R.targeting === 'firebreak') { R.fbStart = [wx, wy]; return; }
+    if (R.targeting === 'firebreak' || R.targeting === 'explore') { R.fbStart = [wx, wy]; return; }
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
       if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t);
@@ -421,6 +422,11 @@ function setupInput() {
   });
   window.addEventListener('mouseup', e => {
     if (e.button === 1) { mid = null; return; }
+    if (R && R.targeting === 'explore' && R.fbStart && e.button === 0 && running) {
+      const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY); const [sx, sy] = R.fbStart; R.fbStart = null; R.targeting = null;
+      const box = Math.abs(wx - sx) < 1.5 && Math.abs(wy - sy) < 1.5 ? [0, 0, N, N] : [sx, sy, wx, wy];
+      game.cmdExplore(selected().filter(u => u.owner === game.human && u.kind === 'unit').map(u => u.id), box); sound.play('ui'); refreshCard(true); return;
+    }
     if (R && R.targeting === 'firebreak' && R.fbStart && e.button === 0 && running) {
       const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY); const [sx, sy] = R.fbStart; R.fbStart = null;
       const mx = (sx + wx) / 2, my = (sy + wy) / 2;
@@ -566,7 +572,7 @@ function frame(now: number) {
     for (const e of game.list) if (e.kind === 'unit' && !e.dead && e.px !== undefined && Math.abs(e.x - e.px) + Math.abs(e.y - e.py!) < 1.5) { real.push([e, e.x, e.y]); e.x = e.px + (e.x - e.px) * lerp; e.y = e.py! + (e.y - e.py!) * lerp; }
     try { R.draw(dt); } finally { for (const [e, x, y] of real) { e.x = x; e.y = y; } }
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); tips(); }
-    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
+    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting === 'explore' ? 'Explore: drag a box for the border, or click to explore anywhere · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
   }
   requestAnimationFrame(frame);
 }
