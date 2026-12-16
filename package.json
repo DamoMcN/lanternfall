@@ -1,6 +1,6 @@
 {
   "name": "lw",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -13,5 +13,9 @@
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pixi-filters": "^6.1.5",
+    "pixi.js": "^8.23.0"
   }
 }

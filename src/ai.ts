@@ -10,8 +10,9 @@ const DIFFS: Record<string, Diff> = {
   hard: { tick: 0.6, workers: 30, firstAttack: 300, waveGrow: 1300, maxBuild: 1.4, micro: true, expand: 25 },
 };
 
+const role0 = (b: Ent) => b.b!.role;
 export class AI {
-  d: Diff; t = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; rallyPt: { x: number; y: number };
+  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; rallyPt: { x: number; y: number };
   role: Record<string, string> = {};
   constructor(public g: Game, me: number) {
     this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
@@ -20,6 +21,9 @@ export class AI {
     const s = g.starts[me], o = g.starts[1 - me];
     this.rallyPt = { x: s.x + (o.x - s.x) * 0.15, y: s.y + (o.y - s.y) * 0.15 };
     this.lastWave = 0;
+    // the AI's own standing orders for formations: keep the wave together if a bearer falls
+    g.players[me].rules.bearers.leaderDies = 'join';
+    g.players[me].rules.bearers.fmode = g.difficulty === 'easy' ? 'hold' : 'engage';
   }
   get p() { return this.g.players[this.me]; }
   mine(kind: 'unit' | 'bldg') { return this.g.list.filter(e => !e.dead && e.owner === this.me && e.kind === kind); }
@@ -70,13 +74,14 @@ export class AI {
     // ---- army production (save up for tier advances when due)
     const saving = (tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod')) || (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege')) || (tier === 3 && !has('super') && time > 1500 / this.d.maxBuild);
     if ((!saving && !broke) || Math.random() < 0.25 || this.findThreat(bldgs)) this.produce(bldgs, units);
+    this.improve(bldgs);
     // ---- superweapon
     for (const b of bldgs) if (b.b!.super && b.built && b.charge! >= 180) { const t = this.bestStrike(); if (t) g.fireSuper(b.id, t.x, t.y); }
     // ---- defence
     const threat = this.findThreat(bldgs);
     const fighters = army.filter(u => u.u!.attack);
     if (threat) {
-      for (const u of fighters) if (u.order!.type !== 'attack' && Math.hypot(u.x - threat.x, u.y - threat.y) < 45) g.cmdMove([u.id], threat.x, threat.y, true);
+      for (const u of fighters) if (u.order!.type !== 'attack' && u.order!.type !== 'follow' && Math.hypot(u.x - threat.x, u.y - threat.y) < 45) g.cmdMove([u.id], threat.x, threat.y, true);
       return;
     }
     // ---- attack waves
@@ -87,7 +92,7 @@ export class AI {
       this.lastWave = time; this.waveN++; this.attacking = true;
       if (this.me !== g.human) g.onEvent('wave', { n: this.waveN });
       const tgt = this.attackTarget();
-      if (tgt) { const ids = fighters.filter(u => !u.u!.hero || u.hp > u.maxHp * 0.5).map(u => u.id); g.cmdMove(ids, tgt.x, tgt.y, true); }
+      if (tgt) { const rest = this.formUp(fighters.filter(u => !u.u!.hero || u.hp > u.maxHp * 0.5), tgt); g.cmdMove(rest, tgt.x, tgt.y, true); }
       // escorts: light-bearers / darkness-bearers follow
       const support = units.filter(u => u.key === 'kitelight' || u.key === 'moth');
       if (tgt && support.length) g.cmdMove(support.map(u => u.id), tgt.x, tgt.y, false);
@@ -99,6 +104,12 @@ export class AI {
       if (this.attacking) { const idle = fighters.filter(u => u.order!.type === 'idle' && !(u as any)._squad && Math.hypot(u.x - this.rallyPt.x, u.y - this.rallyPt.y) > 25); const tgt = this.attackTarget(); if (tgt && idle.length) g.cmdMove(idle.map(u => u.id), tgt.x, tgt.y, true); }
     }
     // ships: hunt wrecks and enemy ships
+    // fleets: idle warships fall in behind the nearest sea bearer
+    const seaLead = units.filter(u => u.u!.domain === 'sea' && u.u!.bearer);
+    for (const s of units.filter(u => u.u!.domain === 'sea' && !u.u!.bearer && u.order!.type === 'idle')) {
+      const L = seaLead.filter(l => (l.nFollow || 0) < 6).sort((a, c) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(c.x - s.x, c.y - s.y))[0];
+      if (L && Math.hypot(L.x - s.x, L.y - s.y) < 25) { g.cmdFollow([s.id], L.id); L.fmode = L.fmode || 'engage'; }
+    }
     for (const s of units.filter(u => u.u!.domain === 'sea' && u.order!.type === 'idle')) {
       const wreck = g.list.find(o => !o.dead && o.kind === 'obj' && o.objKind === 'wreck');
       if (wreck && Math.random() < 0.5) g.cmdMove([s.id], wreck.x, wreck.y, true);
@@ -202,7 +213,16 @@ export class AI {
     const mine = (k: string) => units.filter(u => u.key === k).length;
     for (const b of bldgs) {
       if (!b.built || !b.b!.trains || b.b!.role === 'hq' || b.prod!.length >= 2) continue;
-      const opts = b.b!.trains.filter(k => UNITS[k] && UNITS[k].tier <= this.p.tier);
+      const allOpts = b.b!.trains.filter(k => UNITS[k] && UNITS[k].tier <= this.p.tier);
+      // bearers first: one porter per formation, Lightbearers once tier 2 is reached
+      const bearerKeys = allOpts.filter(k => UNITS[k].bearer);
+      if (role0(b) === 'prod' && bearerKeys.length && g.time > 240) {
+        const have = units.filter(u => u.u!.bearer).length + b.prod!.filter(q => UNITS[q.key]?.bearer).length;
+        const fighters = units.filter(u => !u.u!.worker && !u.u!.bearer && u.u!.attack).length;
+        const want = Math.min(1 + this.p.tier, 1 + Math.floor(fighters / 7));
+        if (have < want) { const k = bearerKeys[bearerKeys.length - 1]; if (g.afford(this.p, UNITS[k].cost)) { g.train(b.id, k); continue; } }
+      }
+      const opts = role0(b) === 'prod' ? allOpts.filter(k => !UNITS[k].bearer) : allOpts;
       if (!opts.length) continue;
       let pick = opts[0];
       const role = b.b!.role;
@@ -224,6 +244,36 @@ export class AI {
       }
       if (pick && g.afford(this.p, UNITS[pick].cost)) g.train(b.id, pick);
     }
+  }
+  // buildings: levels, own upgrades and army research when there is money to spare
+  improve(bldgs: Ent[]) {
+    const g = this.g; const p = this.p; const rich = p.res.t > 350 && p.res.o > 450;
+    if (!rich || g.time < 480 / this.d.maxBuild || g.time - this.lastImprove < 40 / this.d.maxBuild || this.findThreat(bldgs)) return;
+    const army = this.mine('unit').filter(u => !u.u!.worker && u.u!.attack).length; if (army < 8 + this.p.tier * 4) return;
+    const order: [(b: Ent) => boolean, string][] = [
+      [b => b.b!.role === 'prod', 'res:atk'], [b => b.b!.role === 'prod', 'res:arm'], [b => b.b!.role === 'tower', 'upg:lens'],
+      [b => b.b!.role === 'hq', 'upg:ballistae'], [b => b.b!.role === 'prod', 'upg:drill'], [b => b.b!.role === 'supply', 'upg:hearth'],
+      [b => b.b!.role === 'hq', 'lvl'], [b => b.b!.role === 'prod', 'res:spd'], [b => b.b!.role === 'tower', 'lvl'], [b => b.b!.role === 'prod', 'lvl'],
+      [b => b.b!.role === 'siege', 'upg:bellows'], [b => b.b!.role === 'super', 'upg:capacitor'], [b => b.b!.role === 'light', 'upg:greatlamp'],
+    ];
+    for (const [pick, key] of order) {
+      const b = bldgs.find(x => x.built && pick(x) && x.prod!.length < 2 && g.improveInfo(x, key)?.ok);
+      if (b) { const info = g.improveInfo(b, key)!; if (g.afford(p, info.cost)) { g.train(b.id, key); this.lastImprove = g.time; return; } }
+    }
+  }
+  // split the wave among bearers: each leads up to 8 fighters; the rest attack-move as before
+  formUp(fighters: Ent[], tgt: { x: number; y: number }): number[] {
+    const g = this.g; const bearers = this.mine('unit').filter(u => u.u!.bearer && u.u!.domain === 'ground');
+    const taken = new Set<number>();
+    for (const b of bearers) {
+      if (!b.fmode) b.fmode = this.p.rules.bearers.fmode as any;
+      const pool = fighters.filter(f => !taken.has(f.id) && !f.u!.bearer && !f.u!.hero && f.u!.domain === 'ground').sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y)).slice(0, 8);
+      if (!pool.length) break;
+      for (const f of pool) taken.add(f.id);
+      g.cmdFollow(pool.map(f => f.id), b.id);
+      g.cmdMove([b.id], tgt.x, tgt.y, true);
+    }
+    return fighters.filter(f => !taken.has(f.id) && !f.u!.bearer).map(f => f.id);
   }
   findThreat(bldgs: Ent[]) {
     const g = this.g;
