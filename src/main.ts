@@ -513,7 +513,7 @@ function frame(now: number) {
     if (!paused) {
       if (slowmo > 0) slowmo -= dt;
       acc += dt * speed * (slowmo > 0 ? 0.3 : 1); const step = 1 / 30; let n = 0;
-      while (acc >= step && n < 8) { game.update(step); ai.update(step); acc -= step; n++; }
+      while (acc >= step && n < 8) { for (const e of game.list) if (e.kind === 'unit') { e.px = e.x; e.py = e.y; } game.update(step); ai.update(step); acc -= step; n++; }
       if (game.winner >= 0) game.updateFx(0);
       if (n >= 8) acc = 0;
     }
@@ -525,7 +525,10 @@ function frame(now: number) {
     if (redCursorT > 0) redCursorT -= 1 / 60;
     $('game').style.cursor = redCursorT > 0 ? RED_CURSOR : R.placing || R.targeting ? 'crosshair' : amoveMode || patrolMode ? 'crosshair' : R.hover && game.isEnemy(game.human, R.hover.owner) && R.hover.kind !== 'obj' && R.hover.kind !== 'res' ? 'pointer' : 'default';
     for (const id of [...R.selection]) if (!game.get(id)) R.selection.delete(id);
-    R.draw(dt);
+    // the game moves units 30 times a second; draw them part-way between their last two spots so motion is smooth at any frame rate
+    const lerp = paused ? 1 : Math.min(1, acc / (1 / 30)), real: [Ent, number, number][] = [];
+    for (const e of game.list) if (e.kind === 'unit' && !e.dead && e.px !== undefined && Math.abs(e.x - e.px) + Math.abs(e.y - e.py!) < 1.5) { real.push([e, e.x, e.y]); e.x = e.px + (e.x - e.px) * lerp; e.y = e.py! + (e.y - e.py!) * lerp; }
+    try { R.draw(dt); } finally { for (const [e, x, y] of real) { e.x = x; e.y = y; } }
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); tips(); }
     $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
   }

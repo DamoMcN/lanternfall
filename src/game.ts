@@ -16,6 +16,7 @@ export interface Ent {
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
   squad?: number; squadSpd?: number;
+  px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };

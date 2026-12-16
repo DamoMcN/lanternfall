@@ -35,7 +35,7 @@ export class Renderer {
   dark: HTMLCanvasElement; darkCtx: CanvasRenderingContext2D; darkImg: ImageData;
   glow: HTMLCanvasElement; glowCtx: CanvasRenderingContext2D; glowImg: ImageData;
   mini: HTMLCanvasElement; miniCtx: CanvasRenderingContext2D; miniBase: HTMLCanvasElement;
-  flash = 0; rainAmt = 0; seenBolts = new WeakSet<object>();
+  dt = 0.016; flash = 0; rainAmt = 0; seenBolts = new WeakSet<object>();
   t = 0; rain: { x: number; y: number; s: number }[] = []; fogBlobs: { x: number; y: number; r: number; v: number }[] = [];
   motes: { x: number; y: number; z: number; t: number; c: string }[] = [];
   glowSprites: Record<string, HTMLCanvasElement> = {};
@@ -162,7 +162,7 @@ export class Renderer {
 
   // ---------------------------------------------------------------- main draw
   draw(dt: number) {
-    const g = this.g, cam = this.cam, gpu = this.gpu; this.t += dt;
+    const g = this.g, cam = this.cam, gpu = this.gpu; this.t += dt; this.dt = dt;
     const groundDirty = this.dirtyTex.size > 0;
     for (const i of this.dirtyTex) this.repaintTile(i); this.dirtyTex.clear();
     // with the WebGL layer, the world is drawn to an offscreen canvas that sits between the ground and the darkness
@@ -664,8 +664,15 @@ export class Renderer {
     const sdx = Math.cos(e.facing || 0) - Math.sin(e.facing || 0); const flip = sdx < 0 ? -1 : 1;
     const art = this.gpu && (f === 'L' || f === 'G') && e.key && hasArt(f, e.key) ? sprite(f, e.key, 1, 200) : null;
     if (art) {
-      const sc = (ART_SCALE[u.shape] || 0.22) * z, k = 280 * sc / art.width, walk = e.moving ? Math.sin((this.t + e.id) * 10) : 0, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
-      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * flip * z, py, 0.5, 250 / 280, flip * k, k, flip * walk * 0.06, 0, 1, e.hitFlash! > 0); return;
+      const sc = (ART_SCALE[u.shape] || 0.22) * z, k = 280 * sc / art.width, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
+      // turn smoothly instead of snapping left-right, and only once the heading has clearly changed
+      if (e.flipS === undefined) e.flipS = flip;
+      const want = Math.abs(sdx) > 0.3 ? flip : Math.sign(e.flipS) || 1; e.flipS += Math.max(-1, Math.min(1, (want - e.flipS))) * Math.min(1, this.dt * 9);
+      const fs = Math.abs(e.flipS) < 0.15 ? Math.sign(e.flipS || 1) * 0.15 : e.flipS, dir = Math.sign(fs);
+      // mounts gallop with a gentle bob and pitch; people walk with a small sway
+      const mount = u.shape === 'knight' || u.shape === 'colossus', ph = (this.t + e.id) * (mount ? 7 : 9);
+      const bobY = e.moving ? (mount ? Math.abs(Math.sin(ph)) * 2.2 : Math.abs(Math.sin(ph)) * 1.2) * z : 0, rot = e.moving ? (mount ? Math.sin(ph * 2) * 0.025 : Math.sin(ph) * 0.045) : 0;
+      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot, 0, 1, e.hitFlash! > 0); return;
     }
     c.save(); c.translate(px, py); c.scale(flip * z, z);
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
