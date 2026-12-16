@@ -172,6 +172,9 @@ export class Game {
   passGround = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.trees[i] <= 0 && this.occ[i] === 0; };
   passSea = (i: number) => { const t = this.terrain[i]; return (t === T_WATER || t === T_SHALLOW || t === T_BRIDGE) && this.occ[i] === 0; };
   passAir = (_i: number) => true;
+  /** Ground that ignores trees: woodland units (the Lantern Scout) slip through forests. */
+  passWoods = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.occ[i] === 0; };
+  unitPass(u: UnitDef) { return u.woods ? this.passWoods : this.passFor(u.domain); }
   passFor(d: Domain) { return d === 'ground' ? this.passGround : d === 'sea' ? this.passSea : this.passAir; }
 
   // ------------------------------------------------------------ queries
@@ -361,7 +364,7 @@ export class Game {
     for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit' && !u.u!.worker) this.setOrder(u, { type: 'explore', box: b, t: 0 }); }
   }
   exploreGoal(e: Ent, b: number[]): number[] | null {
-    const pass = this.passFor(e.u!.domain), mine = e.owner === this.human;
+    const pass = this.unitPass(e.u!), mine = e.owner === this.human;
     let best: number[] | null = null, bd = 1e9, any: number[] | null = null;
     for (let k = 0; k < 120; k++) {
       const x = b[0] + Math.random() * (b[2] - b[0]), y = b[1] + Math.random() * (b[3] - b[1]); if (!this.inMap(x, y)) continue;
@@ -896,7 +899,7 @@ export class Game {
   }
   followMove(e: Ent, x: number, y: number, dt: number) {
     const d = Math.hypot(x - e.x, y - e.y);
-    const pass = this.passFor(e.u!.domain);
+    const pass = this.unitPass(e.u!);
     if (d < 3 || e.u!.domain === 'air') {
       const sp = this.unitSpeed(e, dt) * (d > 1.2 ? 1.15 : 1);
       const k = Math.min(1, sp / d); const nx = e.x + (x - e.x) * k, ny = e.y + (y - e.y) * k;
@@ -1070,7 +1073,7 @@ export class Game {
     const u = e.u!;
     if (!bldg && Math.hypot(e.x - x, e.y - y) < 0.35) return true;
     if (bldg && this.distTo(e, bldg) < 0.6) return true;
-    const pass = this.passFor(u.domain);
+    const pass = this.unitPass(u);
     if (!e.path || e.path.length === 0) {
       if (e.pathT && this.time - e.pathT < 0.25 && e.path) return false;
       if (u.domain !== 'air') { if (this.pathBudget <= 0) return false; this.pathBudget--; }
@@ -1110,12 +1113,12 @@ export class Game {
     const u = e.u!; let sp = e.squad ? Math.min(this.baseSpeed(e), this.squadPace(e) * this.baseSpeed(e) / u.speed) : this.baseSpeed(e);
     if ((e.nFollow || 0) > 0 && e.fSpeed) sp = Math.min(sp, e.fSpeed * 0.95); // a formation moves at its slowest member's pace
     sp *= dt;
-    if (u.domain === 'ground') { const t = this.terrain[this.tileOf(e.x, e.y)]; if (t === T_MARSH || t === T_SHALLOW) sp *= 0.7; else if (t === T_SAND) sp *= 0.9; }
+    if (u.domain === 'ground') { const t = this.terrain[this.tileOf(e.x, e.y)]; if (t === T_MARSH || t === T_SHALLOW) sp *= 0.7; else if (t === T_SAND) sp *= 0.9; if (u.woods && this.trees[this.tileOf(e.x, e.y)] > 0) sp *= 0.5; }
     if (e.slowT! > 0) { sp *= 0.5; e.slowT! -= dt; }
     return sp;
   }
   ejectUnit(u: Ent) {
-    const pass = this.passFor(u.u!.domain);
+    const pass = this.unitPass(u.u!);
     for (let r = 1; r < 8; r++) for (let a = 0; a < 16; a++) {
       const x = u.x + Math.cos(a / 16 * Math.PI * 2) * r, y = u.y + Math.sin(a / 16 * Math.PI * 2) * r;
       if (this.inMap(x, y) && pass(this.tileOf(x, y))) { u.x = Math.floor(x) + 0.5; u.y = Math.floor(y) + 0.5; u.path = undefined; return; }
@@ -1143,7 +1146,7 @@ export class Game {
     if (e.key === 'leviathan') return;
     const nx = e.x + dx, ny = e.y + dy;
     if (!this.inMap(nx, ny)) return;
-    const pass = this.passFor(e.u!.domain);
+    const pass = this.unitPass(e.u!);
     if (pass(this.tileOf(nx, ny))) { e.x = nx; e.y = ny; }
   }
 

@@ -83,3 +83,8 @@ Template:
 - **Asked:** an auto-explore, where Damon picks a border on the map the unit won't go past.
 - **Decided:** new Explore command [E] for any non-worker unit. Drag a box on the map to set the border (click without dragging = whole map). The unit heads for the nearest unexplored ground inside the box, picks a new spot once it's been seen, and wanders inside the box when it's all explored. It doesn't stop to fight. The border shows as a dashed outline while the unit is selected. The Follow button is hidden for solo units like the Lantern Scout.
 - **Shipped:** on main; in a 90 s test a scout uncovered a 20x20 box from 60% to 100% and never left it.
+
+## 2026-12-16: Scouts slip through forests
+- **Asked:** should the Scout move through woods? Damon: yes.
+- **Decided:** new `woods` unit flag (Lantern Scout only): its pathing ignores trees, and it moves at half speed on tree tiles so forests aren't a free highway. Other ground units still go round.
+- **Shipped:** on main; a scout reached a tile 2 deep inside a forest in 5.5 s while a Lampguard stopped 6.6 tiles short.

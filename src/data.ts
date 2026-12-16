@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -69,8 +69,8 @@ addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'h
 
 addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
-addU(U({ key: 'scout', name: 'Lantern Scout', faction: 'L', hp: 70, speed: 3.6, cost: { t: 45, o: 35 }, time: 12, shape: 'infantry', solo: true,
-  attack: { type: 'blade', dmg: 5, range: 0.8, cd: 1.2, targets: G }, light: 7, sight: 11, desc: 'Fast hooded runner with a lantern on a long pole: lights up a wide circle wherever it goes. Light fighter. Works alone, so it cannot lead or join a formation.' }));
+addU(U({ key: 'scout', name: 'Lantern Scout', faction: 'L', hp: 70, speed: 3.6, cost: { t: 45, o: 35 }, time: 12, shape: 'infantry', solo: true, woods: true,
+  attack: { type: 'blade', dmg: 5, range: 0.8, cd: 1.2, targets: G }, light: 7, sight: 11, desc: 'Fast hooded runner with a lantern on a long pole: lights up a wide circle wherever it goes. Light fighter. Slips through forests at half speed. Works alone, so it cannot lead or join a formation.' }));
 addU(U({ key: 'lightbearer', name: 'Lightbearer', faction: 'L', armor: 'heavy', hp: 560, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
   attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, light: 6.5, sight: 9, ability: 'shield', desc: 'Tough standard-bearer with a great lamp. Weak attack. [D] Aegis: a dome that blocks most damage for everyone near it. Leads formations.' }));
 
