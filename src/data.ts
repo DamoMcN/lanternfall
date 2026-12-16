@@ -37,7 +37,9 @@ const G = ['ground', 'sea'] as Domain[];
 const ALL = ['ground', 'sea', 'air'] as Domain[];
 
 export const UNITS: Record<string, UnitDef> = {};
-function addU(d: UnitDef) { UNITS[d.key] = d; }
+/** Every unit has this many times its listed health, so fights last long enough to steer. */
+export const UNIT_HP_MULT = 2;
+function addU(d: UnitDef) { d.hp = Math.round(d.hp * UNIT_HP_MULT); UNITS[d.key] = d; }
 
 // ---------------- LAMPLIGHTERS ----------------
 addU(U({ key: 'wickling', name: 'Wickling', faction: 'L', hp: 50, speed: 2.3, cost: { t: 50, o: 0 }, time: 11, worker: true, shape: 'worker',

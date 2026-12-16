@@ -1,5 +1,5 @@
 // Core simulation for Lanternfall
-import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost } from './data';
+import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, UNIT_HP_MULT, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost } from './data';
 import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath } from './path';
@@ -618,15 +618,15 @@ export class Game {
         const f = this.players[e.owner].faction; const i = this.tileOf(e.x, e.y);
         const air = e.u!.domain === 'air';
         if (f === 'L') {
-          if (this.eff[i] < 0.2 && !e.u!.hero && !air) { this.damage(e, 0.6 * dt * (this.event?.kind === 'eclipse' ? 1.5 : 1), 'dark', -1, 0, true); }
-          else if (this.eff[i] > 0.6 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * dt);
+          if (this.eff[i] < 0.2 && !e.u!.hero && !air) { this.damage(e, 0.6 * UNIT_HP_MULT * dt * (this.event?.kind === 'eclipse' ? 1.5 : 1), 'dark', -1, 0, true); }
+          else if (this.eff[i] > 0.6 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * UNIT_HP_MULT * dt);
         } else {
-          if (this.eff[i] > 0.55 && !e.u!.hero) this.damage(e, 2.4 * dt * (this.event?.kind === 'aurora' ? 1.8 : 1), 'light', -1, 0, true);
-          else if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) { if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * dt); }
+          if (this.eff[i] > 0.55 && !e.u!.hero) this.damage(e, 2.4 * UNIT_HP_MULT * dt * (this.event?.kind === 'aurora' ? 1.8 : 1), 'light', -1, 0, true);
+          else if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) { if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * UNIT_HP_MULT * dt); }
         }
         if (e.blind! > 0) e.blind! -= dt;
         // hero regen
-        if (e.u!.hero && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 2 * dt);
+        if (e.u!.hero && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 2 * UNIT_HP_MULT * dt);
       } else if (e.kind === 'unit' && e.owner === 2 && e.leash) {
         if (e.hp < e.maxHp && e.order!.type === 'idle') e.hp = Math.min(e.maxHp, e.hp + 5 * dt);
       }
