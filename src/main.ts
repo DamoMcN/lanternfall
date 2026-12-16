@@ -7,7 +7,7 @@ import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
 import { CATS } from './behaviour';
-import { N } from './map';
+import { N, setMapSize, MAP_SIZES } from './map';
 
 const $ = (id: string) => document.getElementById(id)!;
 const sound = new Sound();
@@ -43,7 +43,7 @@ const TIPS: [number, string, string][] = [
 function tips() { const f = game.players[game.human].faction; while (tipIdx < TIPS.length && game.time >= TIPS[tipIdx][0]) { const t = TIPS[tipIdx++]; if (t[2] === 'both' || t[2] === f) { announce('Tip: ' + t[1], false, 'tip'); break; } } }
 
 // ======================================================================= menu
-const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random' };
+const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random', size: 'large' };
 function applySettings() { sound.setMuted(!SETTINGS.sound); sound.voiceOn = SETTINGS.voice; const m = document.getElementById('btn-mute'); if (m) m.textContent = sound.muted ? '🔇' : '🔊'; }
 function setupMenu() {
   setupScreens(applySettings); applySettings(); startMist($('mistcv') as HTMLCanvasElement, () => $('menu').style.display !== 'none');
@@ -93,6 +93,7 @@ function setupSandbox() {
 function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
   menuState.faction = 'L';
+  setMapSize(MAP_SIZES[menuState.size] || 384);
   game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout });
   R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
   ai = new AI(game, 1);
@@ -593,7 +594,7 @@ function setupInput() {
   cv.addEventListener('wheel', e => {
     if (!running) return; e.preventDefault();
     const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
-    R.cam.zoom = Math.max(0.4, Math.min(1.8, R.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    R.cam.zoom = Math.max(0.3, Math.min(1.8, R.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     const [nx, ny] = R.cam.toWorld(e.clientX, e.clientY);
     R.cam.x += ((wx - nx) - (wy - ny)) * 32; R.cam.y += ((wx - nx) + (wy - ny)) * 16;
   }, { passive: false });
