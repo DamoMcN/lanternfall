@@ -49,3 +49,8 @@ Template:
 - **Asked:** make it an actual game rather than a webpage; do it now rather than at the end.
 - **Decided:** use the Electron wrapper that already existed in `desktop/` (added on the PR 3 branch) instead of a new one. It now starts fullscreen, plays sound without a click and ignores the GPU blocklist. Steam hooks, signing and an installer are left for near the end. Also: glow brightness went back and forth with Damon; he wants the hero and beacon bright, so big glows sit between the first and second passes.
 - **Shipped:** 49a74a6 on `claude/pixi-renderer`. The packaged exe ran at 60 fps with every effect on Damon's AMD Radeon laptop GPU.
+
+## 2026-12-16: Menus and HUD from the mockups
+- **Asked:** bring the UI and menus chosen earlier (for Unity) into the 2D version.
+- **Decided:** used the HTML mockups directly. HUD = "A2 floating plates" (round minimap lens, resources tab, selection plate, command grid plate, rounded corners), brass/ember for the Watch and cold grey for the Taken. Main menu = Damon's minimal brief (title top left, Campaign/Skirmish/Settings bottom left, violet Choir mist). Skirmish follows the menu2 mockup with real generated map previews. Campaign shows "coming soon" because there's no campaign mode yet. New Settings screen (sound, announcer, graphics full/light/basic) saved in localStorage.
+- **Shipped:** 32804ab on `claude/pixi-renderer`; desktop exe and the PixiJS preview artifact rebuilt.
