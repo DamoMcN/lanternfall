@@ -1,6 +1,6 @@
 // Map generation: 2-player rotationally symmetric worlds in several layouts (strait, rivers, lakes, isles, highlands)
 // Maps were 128x128 until 2026-12-16; Damon asked for about 3x. SCALE stretches the old 128-tile layout numbers.
-// Skirmish picks Large (384, default) or Small (128, the old size); call setMapSize before generating or starting a game.
+// Skirmish picks Large (384, default), Medium (256) or Small (128, the old size); call setMapSize before generating or starting a game.
 export let N = 384;
 export let SCALE = N / 128;
 export const MAP_SIZES: Record<string, number> = { large: 384, medium: 256, small: 128 };

@@ -6,7 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Bigger maps: Large 384x384 (default, bases nearer the centre at random angles) and Small 128x128 option
+- Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
 
 ## Paused
