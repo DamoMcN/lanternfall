@@ -5,6 +5,7 @@ import { PAL, BLDGS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
 import { Gpu } from './gpu';
+import { SETTINGS } from './menu';
 preload();
 
 export const TW = 64, TH = 32;
@@ -56,7 +57,7 @@ export class Renderer {
     for (let i = 0; i < 16; i++) this.fogBlobs.push({ x: Math.random() * N, y: Math.random() * N, r: 6 + Math.random() * 10, v: 0.2 + Math.random() * 0.4 });
     for (const k of ['amber', 'violet', 'white', 'red', 'teal', 'fire', 'lure']) this.glowSprites[k] = this.makeGlow(k);
     // start the WebGL layer; until it is up (or if the browser has no WebGL) the canvas draws everything as before
-    if (!/[?&]canvas\b/.test(location.search)) {
+    if (!/[?&]canvas\b/.test(location.search) && SETTINGS.gfx !== 'basic') {
       const gp = new Gpu();
       const wm = document.createElement('canvas'); wm.width = wm.height = N; const wx = wm.getContext('2d')!; const wi = wx.createImageData(N, N);
       for (let i = 0; i < N * N; i++) { const t = g.terrain[i]; const v = t === T_WATER ? 255 : t === T_SHALLOW ? 150 : 0; wi.data[i * 4] = wi.data[i * 4 + 1] = wi.data[i * 4 + 2] = v; wi.data[i * 4 + 3] = 255; }

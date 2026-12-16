@@ -3,6 +3,7 @@
 import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix, Filter } from 'pixi.js';
 import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
+import { SETTINGS } from './menu';
 
 const VERT = `
 in vec2 aPosition; in vec2 aUV; out vec2 vUV;
@@ -130,7 +131,7 @@ export class Gpu {
     x.filter = 'blur(3px)'; x.fillStyle = gr; x.beginPath(); x.ellipse(60, 16, 58, 11, 0, 0, Math.PI * 2); x.fill();
     this.shadowTex = Texture.from(sc);
     // screen effects: bloom on lamps and fire, then the colour grade
-    this.fx = !/[?&]nofx\b/.test(location.search);
+    this.fx = !/[?&]nofx\b/.test(location.search) && SETTINGS.gfx === 'full';
     this.grade = Filter.from({ gl: { vertex: FILTER_VERT, fragment: GRADE }, resources: { g: new UniformGroup({ uTime: { value: 0, type: 'f32' } }) } });
     if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.65, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
     for (const k in glowSprites) this.glowKinds[k] = Texture.from(glowSprites[k]);

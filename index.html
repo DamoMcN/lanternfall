@@ -85,38 +85,129 @@ body[data-faction=G] #behav h2,body[data-faction=G] #behav h3{color:#e9eef5}
 #end-title{font-size:80px;letter-spacing:10px;text-shadow:0 0 40px currentColor}
 #end table{border-collapse:collapse;margin:16px}#end td,#end th{padding:4px 16px;border-bottom:1px solid #333}
 #again{font-size:20px;padding:8px 30px;background:#2a1a08;color:#ffe9b0;border:1px solid #ffb347;border-radius:6px;cursor:pointer;margin-top:10px}
+
+/* ===== floating plates HUD (A2) and the minimal menus. Watch skin by default, Taken skin below */
+:root{--pl1:#1a1410;--pl2:#0b0806;--edge:#6b3f1d;--edge2:#5a3a1e;--hi:#a0602c;--acc:#f08a3a;--ink:#e6d7b8;--soft:#a89070;--gold:#ffd090;--glow:rgba(240,138,58,.25)}
+body[data-faction=G]{--pl1:#16171b;--pl2:#08090b;--edge:#4a4f5a;--edge2:#353a44;--hi:#8a93a3;--acc:#cfd8e8;--ink:#e9eef5;--soft:#8d96a6;--gold:#f4f7ff;--glow:rgba(207,216,232,.2)}
+#top{top:10px;left:50%;right:auto;transform:translateX(-50%);height:auto;flex-direction:column;gap:0;padding:0;background:none;border:0;pointer-events:none;text-shadow:0 1px 4px #000}
+body[data-faction=G] #top{border:0}
+#clock{margin:0;font-size:22px;color:var(--ink)}#event{min-width:0;text-align:center;font-size:13px;color:var(--gold);opacity:.85}
+#tbtns{position:fixed;top:12px;right:16px;display:flex;gap:6px;z-index:6}
+.tb{width:38px;height:38px;border:1px solid var(--edge2);background:rgba(0,0,0,.72);color:var(--soft);border-radius:6px;font-size:16px;padding:0;display:flex;align-items:center;justify-content:center}
+.tb:hover{border-color:var(--acc);color:var(--ink)}
+#restab{position:fixed;left:282px;bottom:206px;display:flex;gap:22px;align-items:center;font-size:18px;color:var(--ink);background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge);border-bottom:0;padding:6px 20px 4px;border-radius:10px 10px 0 0;z-index:6;white-space:nowrap}
+#restab .res{display:flex;align-items:center;gap:7px}#restab .dot{width:11px;height:11px;border-radius:50%}
+#restab em{font:11px 'Segoe UI',sans-serif;font-style:normal;letter-spacing:.15em;text-transform:uppercase;color:var(--soft)}
+#bottom{background:none;border:0;height:0;padding:0;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#miniwrap,#selinfo,#card{position:fixed;bottom:14px;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge);box-shadow:0 10px 40px rgba(0,0,0,.9),inset 0 1px 0 var(--hi)}
+#miniwrap{left:14px;width:252px;height:252px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#0a0b10 60%,#030305)}
+#miniwrap::after{content:'';position:absolute;inset:0;border-radius:50%;border:9px solid var(--pl1);box-shadow:inset 0 0 0 1px var(--edge2),inset 0 0 26px #000;pointer-events:none}
+#mini{width:236px;height:167px}
+#card:empty{display:none}
+#selinfo{left:282px;right:460px;height:192px;padding:14px 18px;border-radius:0 10px 10px 10px;color:var(--ink)}
+#selinfo .hint{color:var(--soft)}
+#card{right:14px;width:432px;height:238px;padding:12px;border-radius:10px;grid-template-columns:repeat(5,1fr);grid-auto-rows:66px;gap:6px}
+.cb,body[data-faction=G] .cb{background:linear-gradient(var(--pl1),var(--pl2));border:1px solid var(--edge2);border-radius:4px;color:var(--ink)}
+.cb:hover{filter:none;border-color:var(--acc);box-shadow:0 0 12px var(--glow),inset 0 0 12px var(--glow)}
+.cb .hk{color:var(--acc);font:bold 12px Georgia;top:3px;left:5px}.cb .lb{font-size:10px;max-width:76px}
+.nm,body[data-faction=G] .nm{color:var(--gold)}
+.qi,.mi{border-color:var(--edge2);background:var(--pl2)}
+#tip{right:14px;bottom:262px;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge);border-radius:8px;color:var(--ink)}
+#modehint{bottom:262px}
+#msgs{top:70px}
+#herobtn{left:22px;top:auto;bottom:276px}#herobtn img{border-color:var(--acc);background:var(--pl2)}
+#idlebtn{left:80px;top:auto;bottom:286px;background:rgba(0,0,0,.75);border:1px solid var(--edge);color:var(--ink);padding:6px 12px;font-size:14px;border-radius:6px}
+#help,#behav{background:linear-gradient(rgba(26,20,16,.97),rgba(11,8,6,.97));border:2px solid var(--edge);border-radius:10px;box-shadow:0 10px 40px #000}
+body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradient(rgba(22,23,27,.97),rgba(8,9,11,.97))}
+#help{inset:70px 14% 270px}#behav{inset:70px 8% 270px}
+#help h2,#behav h2{color:var(--gold)}
+#end{background:radial-gradient(ellipse,rgba(10,8,14,.75),rgba(0,0,0,.92))}
+#again{background:none;border:0;font:30px Georgia;letter-spacing:.2em;color:#f0dcb6;text-shadow:0 0 20px rgba(240,170,90,.5)}
+/* menus */
+#menu{display:block;padding:0;overflow:hidden;background:#020305;font-family:Georgia,serif;color:#e6d7b8}
+.mscene{position:absolute;inset:0;background:radial-gradient(ellipse at 62% 64%,#120d1a 0,#07050c 45%,#020104 100%)}
+.mlamp{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);border-radius:50%;background:radial-gradient(circle,rgba(255,180,90,.5),rgba(255,180,90,.08) 35%,transparent 70%);animation:flick 3s ease-in-out infinite alternate}
+.mlamp.cold{background:radial-gradient(circle,rgba(160,230,215,.45),rgba(160,230,215,.06) 35%,transparent 70%)}
+.mlamp::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffc070;box-shadow:0 0 12px #ffb050}.mlamp.cold::after{background:#a0e6d7;box-shadow:0 0 12px #a0e6d7}
+@keyframes flick{to{opacity:.8;transform:scale(.96)}}
+.mists{position:absolute;inset:-6% -12%;animation:drift 70s ease-in-out infinite alternate;pointer-events:none}.mists svg{position:absolute;inset:0;width:100%;height:100%}
+@keyframes drift{to{transform:translateX(7%)}}
+.mvig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 40%,rgba(0,0,0,.85) 100%);pointer-events:none}
+.scr{position:absolute;inset:0;display:none}.scr.on{display:block}
+.mtitle,.mh{position:absolute;left:5vw;top:8vh;font:300 clamp(40px,4vw,76px) Georgia;letter-spacing:.32em;color:#d9cbb0;text-shadow:0 0 40px rgba(111,224,207,.18)}
+.mh{font-size:clamp(34px,2.6vw,52px);top:7vh}
+.mtitle small,.mh small{display:block;font:13px 'Segoe UI',sans-serif;letter-spacing:.6em;color:#5f7470;margin-top:14px;text-transform:uppercase}
+.mnav{position:absolute;left:5vw;bottom:10vh}
+.mnav a{display:block;font:clamp(24px,1.8vw,34px) Georgia;letter-spacing:.18em;color:#8fa29e;margin-top:18px;cursor:pointer;transition:color .2s,text-shadow .2s}
+.mnav a:hover,.back:hover{color:#f0dcb6;text-shadow:0 0 18px rgba(240,170,90,.45)}
+.mnav a.soon{color:#3e4644;cursor:default;text-shadow:none}.mnav em{font:12px 'Segoe UI',sans-serif;font-style:normal;letter-spacing:.3em;text-transform:uppercase;margin-left:14px;color:#4c5654}
+.mnav .q{font-size:18px;color:#56635f;margin-top:34px}
+.ver{position:absolute;right:5vw;bottom:40px;font:12px 'Segoe UI',sans-serif;letter-spacing:.2em;color:#3c4744}
+#menu .lbl{font:12px 'Segoe UI',sans-serif;letter-spacing:.35em;color:#7d7a86;text-transform:uppercase;margin:26px 0 10px}
+.sk-left,.sk-maps,.sk-prev{position:absolute;top:24vh;background:rgba(10,8,14,.42);border-radius:10px;padding:8px 32px 24px}
+.sk-left{left:4vw;width:40vw}.sk-maps{left:47vw;width:19vw}.sk-prev{right:4vw;width:26vw;padding-top:24px}
+.opts a{display:inline-block;font:clamp(18px,1.4vw,26px) Georgia;letter-spacing:.05em;color:#77727f;margin:0 28px 6px 0;cursor:pointer;transition:color .2s}
+.opts a:hover{color:#c9bfae}.opts a.on{color:#f0dcb6;text-shadow:0 0 14px rgba(240,170,90,.35)}
+.opts.small a{font-size:clamp(15px,1.15vw,21px);margin-right:22px}
+#side-desc,.sdesc{color:#a49cae;max-width:36vw;line-height:1.6;margin:12px 0 0;font-size:16px}
+#mapgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+#mapgrid a{text-align:center;color:#77727f;cursor:pointer;font-size:14px}#mapgrid a.on{color:#f0dcb6}
+#mapgrid canvas{width:100%;aspect-ratio:1;border-radius:6px;border:1px solid #2a2630;display:block;margin-bottom:6px}
+#mapgrid a.on canvas{border-color:#f0b070;box-shadow:0 0 18px rgba(240,170,90,.35)}
+#mapprev{width:100%;aspect-ratio:1;border-radius:6px;display:block}
+#mp-name{font:clamp(22px,1.7vw,32px) Georgia;letter-spacing:.08em;color:#e6d7b8;margin:16px 0 6px;font-weight:normal}
+#mp-desc{color:#a49cae;line-height:1.6;margin:0 0 14px;font-size:15px}
+.seedrow{color:#a49cae;font-size:16px}
+#menu #seed{background:none;border:0;border-bottom:1px solid #3a3440;color:#f0dcb6;font:18px Georgia;width:84px;padding:2px;border-radius:0}
+#reseed{color:#f0b070;cursor:pointer;margin-left:14px}
+.back{position:absolute;left:5vw;bottom:6vh;font:26px Georgia;letter-spacing:.15em;color:#8fa29e;cursor:pointer}
+#menu #start{position:absolute;right:5vw;bottom:5vh;margin:0;padding:0;background:none;border:0;box-shadow:none;border-radius:0;font:clamp(36px,3vw,52px) Georgia;letter-spacing:.2em;color:#f0dcb6;text-shadow:0 0 24px rgba(240,170,90,.5)}
 </style></head><body>
 <canvas id="game"></canvas><div id="vig"></div>
 <div id="menu">
-  <h1>LANTERN<span>FALL</span></h1>
-  <div class="tag">The world has gone dark. Light is territory. Choose who you are.</div>
-  <div class="row">
-    <div class="fcard on" data-faction="L"><div id="lp-icon"></div><div><h3>The Lamplighters</h3><p>Burn oil to push back the night. Build only in your light. Your folk wither in the dark. Hero: Lady Wick. Superweapon: the Sunforge Lance.</p></div></div>
-    <div class="fcard" data-faction="G"><div id="gl-icon"></div><div><h3>The Gloam</h3><p>Creatures of the deep night. Build only in your darkness, regenerate in shadow, burn in strong light. Hero: Mother Murk. Superweapon: the Abyssal Maw.</p></div></div>
-  </div>
-  <div class="lbl">Difficulty</div>
-  <div class="row"><button class="chip" data-diff="easy">Easy</button><button class="chip on" data-diff="normal">Normal</button><button class="chip" data-diff="hard">Hard</button></div>
-  <div class="lbl">Mutators (optional chaos)</div>
-  <div class="row">
-    <button class="chip" data-mut="meteors">☄ Meteor Shower<small>falling stars leave shards</small></button>
-    <button class="chip" data-mut="wildfire">🔥 Wildfire<small>forests burn fast</small></button>
-    <button class="chip" data-mut="chaosWeather">⛈ Chaos Weather<small>events every minute</small></button>
-    <button class="chip" data-mut="goldRush">💰 Gold Rush<small>double gathering</small></button>
-    <button class="chip" data-mut="glassCannons">💥 Glass Cannons<small>double damage</small></button>
-    <button class="chip" data-mut="endlessNight">🌑 Endless Night<small>light shrinks</small></button>
-    <button class="chip" data-mut="turbo">⏩ Turbo<small>start at 1.5× speed</small></button>
-  </div>
-  <div class="row" style="align-items:center;gap:8px"><span class="lbl" style="margin:0">Map</span><select id="layout"><option value="random">Random layout</option><option value="strait">The Strait</option><option value="rivers">Crossed Rivers</option><option value="lakes">Lakelands</option><option value="isles">Shattered Isles</option><option value="highlands">Dry Highlands</option></select><span class="lbl" style="margin:0">Seed</span><input id="seed"><button class="chip" id="reseed" title="New random seed">🎲</button></div>
-  <button id="start">BEGIN</button>
-  <div class="guide">Gather timber from forests and oil from glowing seeps. Chain Lamp Posts (or Gloomspires) outward to claim land. Ground, sea and air units counter each other: <b>blade</b> cuts light units, <b>pierce</b> shreds air, <b>siege</b> smashes heavy armour, ships and buildings. Capture lighthouses and shrines, plunder relic caches and sunken wrecks, and beware the Leviathan that wakes at 15:00. Press <b>?</b> in game for controls.</div>
+  <div class="mscene"></div><div class="mlamp" style="left:62%;top:58%;--s:260px"></div><div class="mlamp" style="left:72%;top:61%;--s:140px"></div><div class="mlamp cold" style="left:28%;top:63%;--s:100px"></div>
+  <div class="mists"><svg class="mist" style="-webkit-mask:linear-gradient(transparent 0%,#000 25%,#000 85%,transparent);mask:linear-gradient(transparent 0%,#000 25%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m3"><feTurbulence type="fractalNoise" baseFrequency="0.0016 0.00416" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 0.42  0 0 0 0 0.34  0 0 0 0 0.56  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m3)" opacity="0.85"/></svg><svg class="mist" style="-webkit-mask:linear-gradient(transparent 25%,#000 50%,#000 85%,transparent);mask:linear-gradient(transparent 25%,#000 50%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m9"><feTurbulence type="fractalNoise" baseFrequency="0.003 0.0078" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.36  0 0 0 0 0.66  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m9)" opacity="0.6"/></svg><svg class="mist" style="-webkit-mask:linear-gradient(transparent 45%,#000 70%,#000 85%,transparent);mask:linear-gradient(transparent 45%,#000 70%,#000 85%,transparent)" viewBox="0 0 2300 1300" preserveAspectRatio="xMidYMid slice"><filter id="m15"><feTurbulence type="fractalNoise" baseFrequency="0.0055 0.0143" numOctaves="4" seed="15"/><feColorMatrix values="0 0 0 0 0.46  0 0 0 0 0.42  0 0 0 0 0.6  0 0 0 1.6 -0.72"/></filter><rect width="2300" height="1300" filter="url(#m15)" opacity="0.35"/></svg></div><div class="mvig"></div>
+  <section id="m-main" class="scr on">
+    <div class="mtitle">LANTERNFALL<small>The dark is rising</small></div>
+    <nav class="mnav"><a class="soon">Campaign<em>coming soon</em></a><a data-go="skirmish">Skirmish</a><a data-go="settings">Settings</a><a class="q" id="m-quit">Quit</a></nav>
+    <div class="ver">v0.5</div>
+  </section>
+  <section id="m-skirmish" class="scr">
+    <div class="mh">SKIRMISH<small>One night. Your rules.</small></div>
+    <div class="sk-left">
+      <div class="lbl">Side</div><div class="opts big"><a data-faction="L" class="on">The Last Watch</a><a data-faction="G">The Taken</a></div>
+      <p id="side-desc"></p>
+      <div class="lbl">Opponent</div><div class="opts"><a data-diff="easy">Easy</a><a data-diff="normal" class="on">Normal</a><a data-diff="hard">Hard</a></div>
+      <div class="lbl">Mutators</div><div class="opts small"><a data-mut="goldRush">Gold Rush</a><a data-mut="meteors">Meteor Shower</a><a data-mut="endlessNight">Endless Night</a><a data-mut="glassCannons">Glass Cannons</a><a data-mut="wildfire">Wildfire</a><a data-mut="chaosWeather">Chaos Weather</a><a data-mut="turbo">Turbo</a></div>
+    </div>
+    <div class="sk-maps"><div class="lbl">Map</div><div id="mapgrid"></div></div>
+    <div class="sk-prev"><canvas id="mapprev" width="320" height="320"></canvas><h3 id="mp-name"></h3><p id="mp-desc"></p>
+      <div class="seedrow">Seed <input id="seed"><a id="reseed">&#8635; New seed</a></div></div>
+    <select id="layout" hidden><option value="random">Random</option><option value="strait">The Strait</option><option value="rivers">Crossed Rivers</option><option value="lakes">Lakelands</option><option value="isles">Shattered Isles</option><option value="highlands">Dry Highlands</option></select>
+    <div hidden><div id="lp-icon"></div><div id="gl-icon"></div></div>
+    <a class="back" data-go="main">Back</a><button id="start">Begin</button>
+  </section>
+  <section id="m-settings" class="scr">
+    <div class="mh">SETTINGS<small>How the night looks and sounds</small></div>
+    <div class="sk-left">
+      <div class="lbl">Sound</div><div class="opts"><a data-set="sound=true">On</a><a data-set="sound=false">Off</a></div>
+      <div class="lbl">Announcer voice</div><div class="opts"><a data-set="voice=true">On</a><a data-set="voice=false">Off</a></div>
+      <div class="lbl">Graphics</div><div class="opts"><a data-set="gfx=full">Full effects</a><a data-set="gfx=light">Light effects</a><a data-set="gfx=basic">Basic</a></div>
+      <p class="sdesc">Full effects adds bloom, colour grading and film grain. Light effects keeps the soft lighting, shadows and water without them. Basic draws everything the old way, for very old computers. Graphics changes apply to the next game.</p>
+    </div>
+    <a class="back" data-go="main">Back</a>
+  </section>
 </div>
 <div id="hud">
-  <div id="top">
+  <div id="top"><div id="clock"></div><div id="event"></div></div>
+  <div id="restab">
     <div class="res"><div class="dot" style="background:#9a6a3a"></div><span id="r-t"></span></div>
     <div class="res"><div class="dot" style="background:#3be8b0"></div><span id="r-o"></span></div>
     <div class="res"><span id="r-s"></span></div>
     <div class="res" id="r-tier"></div>
-    <div id="clock"></div><div id="event"></div>
+  </div>
+  <div id="tbtns">
     <button class="tb" id="btn-pause" title="Pause (F10)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
   <div id="herobtn"></div><div id="idlebtn"></div>

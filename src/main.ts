@@ -1,5 +1,6 @@
 // Lanternfall — entry point, UI and input
 import { LAYOUTS } from './map';
+import { setupScreens, SETTINGS } from './menu';
 import { Game, Ent, Mutators } from './game';
 import { Renderer, unitIcon } from './render';
 import { AI } from './ai';
@@ -43,7 +44,9 @@ function tips() { const f = game.players[game.human].faction; while (tipIdx < TI
 
 // ======================================================================= menu
 const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random' };
+function applySettings() { sound.setMuted(!SETTINGS.sound); sound.voiceOn = SETTINGS.voice; const m = document.getElementById('btn-mute'); if (m) m.textContent = sound.muted ? '🔇' : '🔊'; }
 function setupMenu() {
+  setupScreens(applySettings); applySettings();
   document.querySelectorAll<HTMLElement>('[data-faction]').forEach(el => el.onclick = () => { menuState.faction = el.dataset.faction as Faction; document.querySelectorAll('[data-faction]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui_select'); });
   document.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { menuState.difficulty = el.dataset.diff!; document.querySelectorAll('[data-diff]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
   document.querySelectorAll<HTMLElement>('[data-mut]').forEach(el => el.onclick = () => { const k = el.dataset.mut! as keyof Mutators; (menuState.mut as any)[k] = !menuState.mut[k]; el.classList.toggle('on', !!menuState.mut[k]); sound.init(); sound.play('ui'); });
