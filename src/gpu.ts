@@ -132,7 +132,7 @@ export class Gpu {
     // screen effects: bloom on lamps and fire, then the colour grade
     this.fx = !/[?&]nofx\b/.test(location.search);
     this.grade = Filter.from({ gl: { vertex: FILTER_VERT, fragment: GRADE }, resources: { g: new UniformGroup({ uTime: { value: 0, type: 'f32' } }) } });
-    if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.7, bloomScale: 0.5, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
+    if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.8, bloomScale: 0.35, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
     for (const k in glowSprites) this.glowKinds[k] = Texture.from(glowSprites[k]);
     this.makeWorld(window.innerWidth, window.innerHeight);
     this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.dark, this.glows);
