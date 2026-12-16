@@ -84,6 +84,26 @@ Template:
 - **Decided:** new Explore command [E] for any non-worker unit. Drag a box on the map to set the border (click without dragging = whole map). The unit heads for the nearest unexplored ground inside the box, picks a new spot once it's been seen, and wanders inside the box when it's all explored. It doesn't stop to fight. The border shows as a dashed outline while the unit is selected. The Follow button is hidden for solo units like the Lantern Scout.
 - **Shipped:** on main; in a 90 s test a scout uncovered a 20x20 box from 60% to 100% and never left it.
 
+## 2026-12-16: Squad panel, Shift chaining, portraits, hero renamed
+- **Asked:** a panel of squads next to the hero portrait (bearer + its units = a squad, loose army units grouped together), click a square to open it to the right, ▲/▼ arrows to move a unit to the squad above or below; chain commands with Shift and show a line between each queued order; update the portraits; rename the hero to something that fits the style.
+- **Decided:** two mockups (left column vs top right); Damon picked the left column and asked for it higher, so it now starts at the top left with the hero's square first and a "Loose units" square last (always there once you have an army, so a unit can be sent out of its squad). Workers stay on the idle button. Moving a unit into a squad gives it a Follow order on that bearer; moving it to Loose stops it. A hero that can't lead (Mother Murk) takes no units, so no arrows point at her. Shift already queued moves, attacks and building; added gather, repair, patrol (starts from the last queued point), drop-off and joining a bearer, and following a bearer is now replaced rather than queued behind (it never ends). Queued orders draw a dashed line through every stop, coloured by order type; holding Shift shows the line for single orders too. Portraits everywhere (squad panel, selection, build buttons, queues, faction picker) now come from the concept-art sprites the units are drawn with, cropped to head and shoulders, instead of the old drawn icons. Lady Wick is now "Sister Cinder, the Last Flame" (placeholder; internal key stays `wick`). In sandbox mode the panel shifts right of the sandbox tools.
+- **Shipped:** branch `claude/project-thread-ppugb4`, PR below.
+
+## 2026-12-16: Softer Shift order lines
+- **Asked:** make the queued-order lines blend in more.
+- **Decided:** one dotted trail per squad or per group ordered together (averaged), instead of one per unit; muted lamp-lit colours (cool greys for the Taken) at low opacity; waypoints are small glowing rings lying on the ground instead of bright dots.
+- **Shipped:** PR 8.
+
+## 2026-12-16: Units know when they can't reach a spot
+- **Asked:** pathing should be better at realising when a location can't be reached.
+- **Decided:** the map is split into connected areas of land and of water (rebuilt at most once a second, under 1 ms, so falling trees and new buildings count). A move, attack-move or patrol to a spot in another area, or inside rock or forest, is redirected to the closest spot the unit can reach, for the player and the AI. When a search does run out with no way through, the unit stops at the end of its best path instead of retrying forever. The player sees a small pale ping where the units will stop and "Can't reach there, going as close as they can" (at most every 4 s).
+- **Shipped:** PR 8.
+
+## 2026-12-16: Building portraits, production queue cancel and reorder
+- **Asked:** fix the UI in Damon's screenshot (Beacon Hall showed a cartoon castle emoji; the hero's train button name was cut off); let him cancel and reorder what a building is making.
+- **Decided:** building pictures (selection panel, build buttons, multi-select) now come from the concept-art sprites at the building's level, with the old glyph only while art loads. Command-card labels use the short name before the comma ("Sister Cinder"). Queue: click an item to cancel it (refund), drag it onto another slot to reorder; partial progress stays with the item. Clicks used to get lost because the panel is rebuilt four times a second, so the queue now uses mousedown on the panel and pauses rebuilding during a drag.
+- **Shipped:** PR 8.
+
 ## 2026-12-16: Scouts slip through forests
 - **Asked:** should the Scout move through woods? Damon: yes.
 - **Decided:** new `woods` unit flag (Lantern Scout only): its pathing ignores trees, and it moves at half speed on tree tiles so forests aren't a free highway. Other ground units still go round.

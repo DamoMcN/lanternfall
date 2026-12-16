@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
 
 ## Paused
 - Port the game to Unity 6.4 in `unity/` [[unity-port]] (too many tokens; unfinished work on `claude/unity-bearers-port`)
