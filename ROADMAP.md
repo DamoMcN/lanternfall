@@ -6,7 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Pixel-art battle effects (PR 2)
 
 ## Paused
 - Port the game to Unity 6.4 in `unity/` [[unity-port]] (too many tokens; unfinished work on `claude/unity-bearers-port`)
@@ -21,6 +20,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Pixel-art battle effects (PR 2) closed by Damon: didn't fit the smooth PixiJS look and clashed with v0.1
 - v0.1 released (tag `v0.1`): PixiJS renderer, desktop .exe, floating-plates HUD and minimal menus, GPU sprites, storm and fog weather, Lady Wick leads formations
 - Light bearers, formations, Behaviour tab, building upgrades; The Last Watch vs the Taken and snatchers (PRs 3 and 4, merged with v0.1)
 - Design settled (light is territory, two asymmetric factions)
