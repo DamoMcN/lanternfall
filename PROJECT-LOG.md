@@ -98,3 +98,8 @@ Template:
 - **Asked:** pathing should be better at realising when a location can't be reached.
 - **Decided:** the map is split into connected areas of land and of water (rebuilt at most once a second, under 1 ms, so falling trees and new buildings count). A move, attack-move or patrol to a spot in another area, or inside rock or forest, is redirected to the closest spot the unit can reach, for the player and the AI. When a search does run out with no way through, the unit stops at the end of its best path instead of retrying forever. The player sees a small pale ping where the units will stop and "Can't reach there, going as close as they can" (at most every 4 s).
 - **Shipped:** PR 8.
+
+## 2026-12-16: Building portraits, production queue cancel and reorder
+- **Asked:** fix the UI in Damon's screenshot (Beacon Hall showed a cartoon castle emoji; the hero's train button name was cut off); let him cancel and reorder what a building is making.
+- **Decided:** building pictures (selection panel, build buttons, multi-select) now come from the concept-art sprites at the building's level, with the old glyph only while art loads. Command-card labels use the short name before the comma ("Sister Cinder"). Queue: click an item to cancel it (refund), drag it onto another slot to reorder; partial progress stays with the item. Clicks used to get lost because the panel is rebuilt four times a second, so the queue now uses mousedown on the panel and pauses rebuilding during a drag.
+- **Shipped:** PR 8.

@@ -2,7 +2,7 @@
 import { LAYOUTS } from './map';
 import { setupScreens, SETTINGS, startMist } from './menu';
 import { Game, Ent, Mutators } from './game';
-import { Renderer, unitPic, portraitCount } from './render';
+import { Renderer, unitPic, bldgPic, portraitCount } from './render';
 import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
@@ -328,7 +328,7 @@ function cardButtons(): Btn[] {
       }
       const u = UNITS[k]; const locked = u.tier > p.tier;
       const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
-      out.push({ key: keysList[i], label: u.name, tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
+      out.push({ key: keysList[i], label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
     });
     // level, specific upgrades, army research
     const imp = (key: string, hk: string, icon: string, desc: string) => {
@@ -347,7 +347,7 @@ function cardButtons(): Btn[] {
 function refreshCard(force = false) {
   if (!R) return;
   const btns = cardButtons(); const p = game.players[game.human];
-  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier;
+  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
   if (sig === cardSig && !force) return; cardSig = sig;
   const card = $('card'); card.innerHTML = '';
   const f = p.faction;
@@ -355,7 +355,7 @@ function refreshCard(force = false) {
     const el = document.createElement('button'); el.className = 'cb' + (b.dis ? ' dis' : '');
     let icon = '';
     if (b.icon?.startsWith('u:')) icon = `<img src="${unitPic(b.icon.slice(2), f, 44)}">`;
-    else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgGlyph(b.icon.slice(2))}</div>`;
+    else if (b.icon?.startsWith('b:')) icon = `<div class="bico">${bldgImg(b.icon.slice(2), f, 40)}</div>`;
     else icon = `<div class="bico">${({ Attack: '⚔', Stop: '■', Hold: '⛨', Patrol: '⇄', Explore: '⌖', Flare: '☀', Swallow: '☾', FIRE: '☄', Cancel: '✕', Follow: '⚑', Aegis: '◎', Carapace: '◎', Engage: '⚔', 'Hold Light': '☼', 'Hold Dark': '☾', Release: '⤧' } as any)[b.label] || ({ tier: '⬆', lvl: '★', upg: '⚒', res: '⚗' } as any)[b.icon || ''] || '•'}</div>`;
     el.innerHTML = `${icon}<span class="hk">${b.key}</span><span class="lb">${b.label}</span>${b.prog !== undefined ? `<div class="pg" style="height:${(1 - Math.min(1, b.prog)) * 100}%"></div>` : ''}`;
     el.onclick = (ev) => { ev.stopPropagation(); if (!b.dis || b.label === 'FIRE') { b.act(); sound.play('ui'); } else sound.play('error'); };
@@ -365,8 +365,38 @@ function refreshCard(force = false) {
     card.appendChild(el);
   }
 }
+/** Building picture: concept art when it has loaded, a glyph otherwise. */
+function bldgImg(k: string, f: string, size: number, lvl = 1) { const src = bldgPic(k, f, size, lvl); return src ? `<img src="${src}" style="width:${size}px;height:${size}px">` : bldgGlyph(k); }
 function bldgGlyph(k: string) { const m: any = { hq: '🏰', light: '🏮', supply: '⌂', dropoff: '⛁', prod: '⚔', dock: '⚓', air: '🪁', siege: '⚙', tower: '♜', super: '☄' }; const r = BLDGS[k].role; return m[r] || '▣'; }
+// production queue: click an item to cancel it (refund), drag it onto another slot to reorder
+let qDrag: { b: number; i: number; x: number; y: number; moved: boolean; el: HTMLElement } | null = null;
+function setupQueueDrag() {
+  $('selinfo').addEventListener('mousedown', ev => {
+    const qi = (ev.target as HTMLElement).closest('.qi') as HTMLElement | null; if (!qi || ev.button !== 0) return;
+    ev.preventDefault(); qDrag = { b: +qi.dataset.b!, i: +qi.dataset.i!, x: ev.clientX, y: ev.clientY, moved: false, el: qi };
+  });
+  window.addEventListener('mousemove', ev => {
+    if (!qDrag) return;
+    if (!qDrag.moved && Math.hypot(ev.clientX - qDrag.x, ev.clientY - qDrag.y) > 6) { qDrag.moved = true; qDrag.el.classList.add('drag'); }
+    if (qDrag.moved) {
+      qDrag.el.style.transform = `translate(${ev.clientX - qDrag.x}px, 0)`;
+      document.querySelectorAll('#selinfo .qi').forEach(q => q.classList.remove('drop'));
+      const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest('#selinfo .qi') as HTMLElement | null;
+      if (over && over !== qDrag.el) over.classList.add('drop');
+    }
+  });
+  window.addEventListener('mouseup', ev => {
+    if (!qDrag) return; const d = qDrag; qDrag = null;
+    if (!d.moved) { game.cancelTrain(d.b, d.i); sound.play('ui'); }
+    else {
+      d.el.style.visibility = 'hidden'; const over = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest('#selinfo .qi') as HTMLElement | null;
+      if (over) { game.moveTrain(d.b, d.i, +over.dataset.i!); sound.play('ui'); }
+    }
+    updateSelPanel();
+  });
+}
 function updateSelPanel() {
+  if (qDrag) return; // don't rebuild under a drag
   const sel = selected(); const el = $('selinfo');
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
@@ -380,16 +410,15 @@ function updateSelPanel() {
     } else if (e.kind === 'bldg') {
       const b = e.b!;
       let q = '';
-      if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
-      el.innerHTML = `<div class="single"><div class="bigico">${bldgGlyph(e.key)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
-      el.querySelectorAll<HTMLElement>('.qi').forEach(qi => qi.onclick = () => { game.cancelTrain(e.id, +qi.dataset.i!); sound.play('ui'); });
+      if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
+      el.innerHTML = `<div class="single"><div class="bigico">${bldgImg(e.key!, game.players[e.owner]?.faction || f, 72, e.level || 1)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
     } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
     else if (e.kind === 'obj') { const nm: any = { lighthouse: ['Ancient Lighthouse', 'Capture with soldiers (not workers or flyers). Floods a huge area with your light or darkness, grants vision and +1.5 oil/s.'], shrine: ['Ember Shrine', 'Capture with soldiers: +15% damage for all your units while held.'], cache: ['Relic Cache', 'Slay its Hollow guardians, then touch it with any ground unit for a random treasure.'], wreck: ['Sunken Wreck', 'Sail a ship over it to salvage treasure.'] }; const n = nm[e.objKind!]; el.innerHTML = `<div class="single"><div class="bigico">${({ lighthouse: '🗼', shrine: '🔥', cache: '🎁', wreck: '⚓' } as any)[e.objKind!]}</div><div><div class="nm">${n[0]}</div><div class="st">${e.capOwner! >= 0 ? (e.capOwner === game.human ? 'Held by you' : 'Held by the enemy') : ''}</div><div class="ds">${n[1]}</div></div></div>`; }
     return;
   }
   // multi
   const counts: Record<string, Ent[]> = {}; for (const e of sel) (counts[e.key] ||= []).push(e);
-  el.innerHTML = '<div class="multi">' + Object.entries(counts).map(([k, es]) => { const f = game.players[es[0].owner]?.faction || 'L'; const hp = es.reduce((s, e) => s + e.hp / e.maxHp, 0) / es.length; return `<div class="mi" data-k="${k}">${UNITS[k] ? `<img src="${unitPic(k, f, 40)}">` : bldgGlyph(k)}<span>${es.length}</span><div class="hb"><div style="width:${hp * 100}%"></div></div></div>`; }).join('') + '</div>';
+  el.innerHTML = '<div class="multi">' + Object.entries(counts).map(([k, es]) => { const f = game.players[es[0].owner]?.faction || 'L'; const hp = es.reduce((s, e) => s + e.hp / e.maxHp, 0) / es.length; return `<div class="mi" data-k="${k}">${UNITS[k] ? `<img src="${unitPic(k, f, 40)}">` : bldgImg(k, f, 40)}<span>${es.length}</span><div class="hb"><div style="width:${hp * 100}%"></div></div></div>`; }).join('') + '</div>';
   el.querySelectorAll<HTMLElement>('.mi').forEach(m => m.onclick = () => { R.selection = new Set(counts[m.dataset.k!].map(e => e.id)); refreshCard(true); });
 }
 
@@ -607,6 +636,7 @@ function setupInput() {
   $('help').onclick = () => $('help').style.display = 'none';
   $('btn-quit').onclick = () => { if (running && game.winner < 0) { game.players[game.human].alive = false; game.winner = 1; endGame(false); } };
   $('squads').addEventListener('mousedown', squadClick);
+  setupQueueDrag();
   $('squads').addEventListener('contextmenu', e => e.preventDefault());
   $('idlebtn').onclick = () => { const idle = game.list.filter(u => !u.dead && u.owner === game.human && u.u?.worker && u.order!.type === 'idle'); if (idle.length) { selectEnts([idle[0]], false); R.cam.centerOn(idle[0].x, idle[0].y); } };
   $('again').onclick = () => { $('end').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; running = false; };

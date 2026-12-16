@@ -537,6 +537,12 @@ export class Game {
     const q = b.prod!.splice(idx, 1)[0]; const p = this.players[b.owner];
     this.refund(p, this.itemCost(q));
   }
+  /** Reorder a production queue: the item at `from` moves to `to`. Partial progress stays with the item. */
+  moveTrain(bid: number, from: number, to: number) {
+    const b = this.get(bid); if (!b || !b.prod![from]) return;
+    to = Math.max(0, Math.min(b.prod!.length - 1, to)); if (to === from) return;
+    const [it] = b.prod!.splice(from, 1); b.prod!.splice(to, 0, it);
+  }
   cancelBuilding(bid: number) {
     const b = this.get(bid); if (!b || b.built) return;
     this.refund(this.players[b.owner], b.b!.cost, 0.75); this.kill(b, -1, true);

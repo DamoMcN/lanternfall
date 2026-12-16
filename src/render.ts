@@ -1369,6 +1369,21 @@ const iconCache: Record<string, string> = {};
 export let portraitCount = 0;
 // units whose lantern pole or brazier stands well above their head: frame lower down
 const PORTRAIT_BAND: Record<string, number[]> = { porter: [0.3, 0.38, 0.6], brazier: [0.3, 0.36, 0.6] };
+/** A building's picture from its concept art, fitted into a square. Empty string while the art loads. */
+export function bldgPic(key: string, faction: string, size = 56, lvl = 1): string {
+  const k = 'b:' + key + faction + size + ':' + lvl; if (iconCache[k]) return iconCache[k];
+  const f = faction === 'L' || faction === 'G' ? faction : BLDGS[key]?.faction || 'L';
+  const spr = hasArt(f, key) ? sprite(f, key, lvl, 256) : null; if (!spr) return '';
+  let d: Uint8ClampedArray; try { d = spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data; } catch { return ''; }
+  let x0 = spr.width, y0 = spr.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < spr.height; y++) for (let x = 0; x < spr.width; x++) if (d[(y * spr.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return '';
+  const side = Math.max(x1 - x0, y1 - y0) * 1.06, sx = (x0 + x1) / 2 - side / 2, sy = (y0 + y1) / 2 - side / 2;
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;
+  c.imageSmoothingQuality = 'high'; c.filter = 'brightness(1.2)'; c.drawImage(spr, sx, sy, side, side, 0, 0, size, size);
+  portraitCount++;
+  return iconCache[k] = cv.toDataURL();
+}
 /** A unit's portrait from its concept art: head to knees, framed square. Falls back to the drawn icon while the art loads. */
 export function unitPic(key: string, faction: string, size = 56): string {
   const k = 'p:' + key + faction + size; if (iconCache[k]) return iconCache[k];
