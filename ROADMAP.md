@@ -20,6 +20,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Sandbox test mode (Skirmish mutator), smooth unit movement, doubled unit health, softer heroes, shared crowd glow
 - Pixel-art battle effects (PR 2) closed by Damon: didn't fit the smooth PixiJS look and clashed with v0.1
 - v0.1 released (tag `v0.1`): PixiJS renderer, desktop .exe, floating-plates HUD and minimal menus, GPU sprites, storm and fog weather, Lady Wick leads formations
 - Light bearers, formations, Behaviour tab, building upgrades; The Last Watch vs the Taken and snatchers (PRs 3 and 4, merged with v0.1)

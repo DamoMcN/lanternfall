@@ -57,6 +57,38 @@ function setupMenu() {
   $('gl-icon').innerHTML = `<img src="${unitIcon('hero', 'G', 96)}">`;
 }
 
+// ---- Sandbox (test mode): spawn any unit for either side, reveal the map, pause the enemy
+let sbSpawn = '', sbSide = 0, setupSandboxDraw = () => {};
+function setupSandbox() {
+  const el = $('sandbox'); sbSpawn = ''; sbSide = 0;
+  if (!game.mut.sandbox) { el.hidden = true; return; }
+  el.hidden = false;
+  const side = (o: number) => o === 2 ? 'N' : game.players[o].faction;
+  const draw = () => {
+    const f = side(sbSide);
+    const list = Object.values(UNITS).filter(u => u.faction === f || (sbSide === 2 && u.faction === 'N'));
+    el.innerHTML = `<h4>Sandbox</h4>
+      <div class="row">${[0, 1, 2].map(o => `<button data-side="${o}" class="${o === sbSide ? 'on' : ''}">${o === 0 ? 'Mine' : o === 1 ? 'Enemy' : 'Neutral'}</button>`).join('')}</div>
+      <div class="hint">Pick a unit, then click the map to spawn it. Shift-click spawns 5. Right-click or Esc stops.</div>
+      <div class="row">${list.map(u => `<button data-u="${u.key}" class="${u.key === sbSpawn ? 'on' : ''}">${u.name.split(',')[0]}</button>`).join('')}</div>
+      <h4>Tools</h4>
+      <div class="row"><button data-t="reveal" class="${game.reveal ? 'on' : ''}">Reveal map</button><button data-t="ai" class="${ai.off ? 'on' : ''}">Pause enemy AI</button>
+      <button data-t="kill">Kill selected</button><button data-t="heal">Heal selected</button><button data-t="tier">Max tier</button></div>
+      <div class="hint">Your training, building, upgrades and research finish instantly; resources never run out; no supply limit.</div>`;
+  };
+  el.onclick = (ev) => {
+    const b = (ev.target as HTMLElement).closest('button') as HTMLElement | null; if (!b) return;
+    if (b.dataset.side) { sbSide = +b.dataset.side; sbSpawn = ''; }
+    else if (b.dataset.u) sbSpawn = sbSpawn === b.dataset.u ? '' : b.dataset.u;
+    else if (b.dataset.t === 'reveal') { game.reveal = !game.reveal; if (!game.reveal) game.computeVis(); }
+    else if (b.dataset.t === 'ai') ai.off = !ai.off;
+    else if (b.dataset.t === 'kill') { for (const id of R.selection) { const e = game.get(id); if (e) game.damage(e, 1e9, 'magic', -1, 0, true); } }
+    else if (b.dataset.t === 'heal') { for (const id of R.selection) { const e = game.get(id); if (e) e.hp = e.maxHp; } }
+    else if (b.dataset.t === 'tier') { const p = game.players[game.human]; while (p.tier < 3) { p.tier++; game.onEvent('tier', { owner: game.human, tier: p.tier }); } refreshCard(true); }
+    draw();
+  };
+  setupSandboxDraw = draw; draw();
+}
 function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
   game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout });
@@ -66,6 +98,7 @@ function startGame() {
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
   game.onEvent = onGameEvent;
+  setupSandbox();
   speed = menuState.mut.turbo ? 1.5 : 1; paused = false; running = true; tipIdx = 0; slowmo = 0;
   resize(); refreshCard();
   const f = menuState.faction;
@@ -349,8 +382,10 @@ function setupInput() {
   cv.addEventListener('mousedown', e => {
     sound.init(); if (!running) return;
     if (e.button === 1) { mid = { x: e.clientX, y: e.clientY, cx: R.cam.x, cy: R.cam.y }; e.preventDefault(); return; }
+    if (e.button === 2 && sbSpawn) { sbSpawn = ''; setupSandboxDraw(); return; }
     if (e.button === 2) { if (R.targeting) { R.targeting = null; R.fbStart = null; return; } rightClick(e.clientX, e.clientY, e.shiftKey); return; }
     const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
+    if (sbSpawn && game.mut.sandbox) { const n = e.shiftKey ? 5 : 1; for (let i = 0; i < n; i++) game.spawnUnit(sbSide, sbSpawn, wx + (i % 3) * 0.5, wy + Math.floor(i / 3) * 0.5); sound.play('trained'); return; }
     if (R.placing) {
       const p = R.placing; const ws = selected().filter(u => u.u?.worker).map(u => u.id);
       if (p.ok && game.cmdBuild(ws, p.key, p.tx, p.ty, e.shiftKey)) { if (!e.shiftKey) R.placing = null; refreshCard(true); } else if (!p.ok) { announce(game.canPlace(game.human, p.key, p.tx, p.ty).why || 'Cannot build there', false, 'err'); sound.play('error'); }
@@ -429,6 +464,7 @@ function setupInput() {
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);
     if (e.key === 'Escape' && $('behav').style.display === 'block') { toggleBehaviour(); return; }
+    if (e.key === 'Escape' && sbSpawn) { sbSpawn = ''; setupSandboxDraw(); return; }
     if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else { R.selection.clear(); refreshCard(true); } return; }
     if (e.key === 'F10' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
     if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }

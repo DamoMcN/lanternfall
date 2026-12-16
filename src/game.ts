@@ -33,7 +33,7 @@ export interface Player {
 export interface Proj { x: number; y: number; z: number; sx: number; sy: number; tx: number; ty: number; tgt: number; speed: number; t: number; dur: number; atk: AttackDef; owner: number; kind: string; mult: number; src: number }
 export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number }
 export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightning' | 'meteor' | 'shield'; x: number; y: number; r: number; t: number; life: number; owner: number; delay?: number; tick?: number; src?: number }
-export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean }
+export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
 
 export class Game {
   rng: RNG; time = 0; nextId = 1;
@@ -133,6 +133,17 @@ export class Game {
   tileOf(x: number, y: number) { return Math.floor(y) * N + Math.floor(x); }
   inMap(x: number, y: number) { return x >= 0 && y >= 0 && x < N && y < N; }
   hasUpg(e: Ent, k: string) { return !!e.upgs && e.upgs.includes(k); }
+  /** Test mode: endless resources, everything you train, build, upgrade or research finishes at once, the map is revealed. */
+  reveal = true;
+  sandboxTick() {
+    const p = this.players[this.human]; p.res.t = Math.max(p.res.t, 50000); p.res.o = Math.max(p.res.o, 50000);
+    for (const e of this.list) {
+      if (e.dead || e.kind !== 'bldg' || e.owner !== this.human) continue;
+      if (!e.built) { e.progress = 1; e.built = true; e.hp = e.maxHp; this.recalcSupply(); this.onEvent('built', { key: e.key, x: e.x, y: e.y }); }
+      if (e.prod?.length) e.prod[0].t = e.prod[0].total;
+    }
+    if (this.reveal) { this.vis.fill(1); this.explored.fill(1); }
+  }
   bRadMult(e: Ent) { return (1 + 0.15 * ((e.level || 1) - 1)) * (this.hasUpg(e, 'greatlamp') ? 1.4 : 1); }
   rule(e: Ent, key: string): string { if (e.owner < 0 || e.owner > 1 || !e.u) return ''; return this.players[e.owner].rules[catOf(e.u)][key] || ''; }
   bearerRule(owner: number, key: string) { return owner >= 0 && owner < 2 ? this.players[owner].rules.bearers[key] : ''; }
@@ -401,7 +412,7 @@ export class Game {
     }
     if (!this.afford(p, u.cost)) { if (b.owner === this.human) this.onEvent('error', 'Not enough resources'); return false; }
     const pending = this.list.reduce((s, e) => s + (!e.dead && e.kind === 'bldg' && e.owner === b.owner ? e.prod!.reduce((a, q) => a + (UNITS[q.key]?.supply || 0), 0) : 0), 0);
-    if (p.supply + pending + u.supply > p.cap) { if (b.owner === this.human) this.onEvent('error', p.faction === 'L' ? 'Build more Cottages' : 'Grow more Brood Pods'); return false; }
+    if (!(this.mut.sandbox && b.owner === this.human) && p.supply + pending + u.supply > p.cap) { if (b.owner === this.human) this.onEvent('error', p.faction === 'L' ? 'Build more Cottages' : 'Grow more Brood Pods'); return false; }
     this.pay(p, u.cost); b.prod!.push({ key, t: 0, total: u.time }); return true;
   }
   // building levels, building upgrades and army research all go through the production queue
@@ -532,6 +543,7 @@ export class Game {
     this.updateSnatch(dt);
     this.updateEvents(dt);
     this.updateFx(dt);
+    if (this.mut.sandbox) this.sandboxTick();
     this.separate(dt);
     // compact list occasionally
     if (this.list.length > 50 && Math.random() < 0.02) { this.list = this.list.filter(e => !e.dead); }

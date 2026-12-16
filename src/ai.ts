@@ -27,7 +27,9 @@ export class AI {
   }
   get p() { return this.g.players[this.me]; }
   mine(kind: 'unit' | 'bldg') { return this.g.list.filter(e => !e.dead && e.owner === this.me && e.kind === kind); }
+  off = false;
   update(dt: number) {
+    if (this.off) return;
     this.t += dt; if (this.t < this.d.tick) return; this.t = 0;
     const g = this.g; if (!this.p.alive || g.winner >= 0) return;
     const units = this.mine('unit'), bldgs = this.mine('bldg');
