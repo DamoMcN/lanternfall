@@ -42,6 +42,7 @@ export class Renderer {
   targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
   pings: { x: number; y: number; t: number; c: string }[] = [];
   dirtyTex = new Set<number>(); lastLightT = -1;
+  embers: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number }[] = [];
   mainCtx: CanvasRenderingContext2D; gpu: Gpu | null = null; // the graphics-card layer, once it has started
   constructor(public canvas: HTMLCanvasElement, g: Game, miniCanvas: HTMLCanvasElement) {
     this.g = g; this.ctx = this.mainCtx = canvas.getContext('2d')!;
@@ -57,7 +58,10 @@ export class Renderer {
     // start the WebGL layer; until it is up (or if the browser has no WebGL) the canvas draws everything as before
     if (!/[?&]canvas\b/.test(location.search)) {
       const gp = new Gpu();
-      gp.init(canvas, this.tex, this.dark, this.glow, this.glowSprites).then(() => { this.gpu = gp; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
+      const wm = document.createElement('canvas'); wm.width = wm.height = N; const wx = wm.getContext('2d')!; const wi = wx.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) { const t = g.terrain[i]; const v = t === T_WATER ? 255 : t === T_SHALLOW ? 150 : 0; wi.data[i * 4] = wi.data[i * 4 + 1] = wi.data[i * 4 + 2] = v; wi.data[i * 4 + 3] = 255; }
+      wx.putImageData(wi, 0, 0);
+      gp.init(canvas, this.tex, this.dark, this.glow, this.glowSprites, wm).then(() => { this.gpu = gp; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
     }
   }
   makeGlow(kind: string) {
@@ -229,6 +233,7 @@ export class Renderer {
         const z = this.cam.zoom, [bx, by] = this.cam.toScreen(b.x, b.y), lr = Math.max(2.5, (b.u!.light || b.u!.dark || 3) * 0.7) * 32 * z;
         const c = this.ctx; c.save(); c.setLineDash([6 * z, 6 * z]); c.strokeStyle = b.u!.faction === 'G' ? 'rgba(190,140,255,0.55)' : 'rgba(255,200,110,0.55)'; c.lineWidth = 1.5 * z;
         c.beginPath(); c.ellipse(bx, by, lr, lr / 2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } }
+    if (gpu) this.castShadows(gpu, minX, maxX, minY, maxY);
     draws.sort((a, b) => a.d - b.d);
     for (const d of draws) d.f();
     // projectiles
@@ -254,6 +259,7 @@ export class Renderer {
     // emissive pass: lantern glows, fires, eyes
     this.drawEmissive(minX, maxX, minY, maxY);
     this.drawMotes(dt, minX, maxX, minY, maxY);
+    this.drawEmbers(dt, minX, maxX, minY, maxY);
     ctx.globalCompositeOperation = 'source-over';
     this.drawEyes(dt, minX, maxX, minY, maxY);
     for (const f of g.fx) this.drawFx(f, true);
@@ -300,7 +306,50 @@ export class Renderer {
       if (kind === 2) { c.fillStyle = base; c.beginPath(); c.arc(0, -24, 13, 0, Math.PI * 2); c.fill(); c.fillStyle = hi; c.beginPath(); c.arc(-3, -28, 7, 0, Math.PI * 2); c.fill(); }
       else for (let k = 0; k < 3; k++) { const w = 14 - k * 3.5, top = -(18 + k * 10) - 12, bot = -(8 + k * 10); c.fillStyle = k % 2 ? hi : base; c.beginPath(); c.moveTo(0, top); c.lineTo(w, bot); c.lineTo(-w, bot); c.closePath(); c.fill(); }
     });
-    this.blit(sp, px, py, sc);
+    // wind: shear the tree about its base so the crown sways
+    const k = 0.07 * Math.sin(this.t * 1.1 + x * 0.35 + y * 0.22) + 0.025 * Math.sin(this.t * 2.9 + d);
+    const c = this.ctx; c.save(); c.transform(1, 0, -k, 1, px, py); c.drawImage(sp.c, -sp.ax * sc, -sp.ay * sc, sp.w * sc, sp.h * sc); c.restore();
+  }
+  /** Long soft shadows on the ground, cast by trees, buildings and units away from the nearest lamp. */
+  castShadows(gpu: Gpu, minX: number, maxX: number, minY: number, maxY: number) {
+    const g = this.g, z = this.cam.zoom; const lamps: number[] = [];
+    for (const e of g.list) {
+      if (e.dead) continue;
+      if (e.kind === 'bldg' && e.built && e.b!.light && g.players[e.owner].faction === 'L') lamps.push(e.x, e.y, e.b!.light * g.bRadMult(e) * 1.5);
+      else if (e.kind === 'unit' && e.u!.light && e.u!.light >= 3) lamps.push(e.x, e.y, e.u!.light * 1.3);
+      else if (e.kind === 'obj' && e.objKind === 'lighthouse' && e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') lamps.push(e.x, e.y, 10);
+    }
+    if (!lamps.length) return;
+    const cast = (x: number, y: number, size: number, skip = -1) => {
+      let best = 1e9, bi = -1;
+      for (let j = 0; j < lamps.length; j += 3) { if (j === skip) continue; const dx = x - lamps[j], dy = y - lamps[j + 1], d2 = dx * dx + dy * dy; if (d2 < lamps[j + 2] * lamps[j + 2] && d2 / (lamps[j + 2] * lamps[j + 2]) < best) { best = d2 / (lamps[j + 2] * lamps[j + 2]); bi = j; } }
+      if (bi < 0) return;
+      const dx = x - lamps[bi], dy = y - lamps[bi + 1], d = Math.max(0.3, Math.hypot(dx, dy)); const len = (0.7 + Math.min(d, 9) * 0.32) * size;
+      const [ax, ay] = this.cam.toScreen(x, y), [bx, by] = this.cam.toScreen(x + dx / d * len, y + dy / d * len);
+      gpu.shadow(ax, ay, Math.atan2(by - ay, bx - ax), Math.hypot(bx - ax, by - ay), 17 * z * size, 0.95 * (1 - Math.sqrt(best) * 0.5));
+    };
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) { const i = y * N + x; if (g.trees[i] > 0 && g.explored[i]) cast(x + 0.5, y + 0.5, 1); }
+    for (const e of g.list) {
+      if (e.dead || e.x < minX || e.x > maxX || e.y < minY || e.y > maxY) continue;
+      if (e.kind === 'bldg' && g.explored[g.tileOf(e.x, e.y)]) cast(e.x, e.y, 1 + e.size! * 0.7);
+      else if (e.kind === 'unit' && e.u!.domain === 'ground' && (e.owner === g.human || g.vis[g.tileOf(e.x, e.y)])) cast(e.x, e.y, 0.35 + e.u!.size * 0.5);
+    }
+  }
+  /** Embers drifting up from fires and the great lamps. */
+  drawEmbers(dt: number, minX: number, maxX: number, minY: number, maxY: number) {
+    const g = this.g, z = this.cam.zoom;
+    if (this.embers.length < 400) {
+      for (const i of g.burning) { const x = i % N, y = (i / N) | 0; if (x < minX || x > maxX || y < minY || y > maxY || !g.explored[i] || Math.random() > dt * 5) continue; this.embers.push({ x: x + Math.random(), y: y + Math.random(), z: 0.2, vx: 0, vy: 0, vz: 0.6 + Math.random() * 0.8, t: 0, life: 1.5 + Math.random() * 2, s: 2 + Math.random() * 2.5 }); }
+      for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.light && (e.key === 'hearth' || e.key === 'beacon' || e.key === 'foundry' || e.size === 1) && e.x > minX && e.x < maxX && e.y > minY && e.y < maxY && g.players[e.owner].faction === 'L' && Math.random() < dt * 0.9)
+        this.embers.push({ x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + (Math.random() - 0.5) * 0.6, z: e.size === 1 ? 1.2 : e.key === 'beacon' ? 3 : 1.6, vx: 0, vy: 0, vz: 0.3 + Math.random() * 0.4, t: 0, life: 2 + Math.random() * 2, s: 1.5 + Math.random() * 1.5 });
+    }
+    for (let k = this.embers.length - 1; k >= 0; k--) {
+      const p = this.embers[k]; p.t += dt; if (p.t > p.life) { this.embers.splice(k, 1); continue; }
+      p.vx += (Math.sin(this.t * 1.7 + k) * 0.5 + 0.25) * dt; p.vy += (Math.cos(this.t * 1.3 + k * 2) * 0.5 - 0.25) * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const f = Math.min(1, p.t * 3, (p.life - p.t) / 0.8) * (0.7 + 0.3 * Math.sin(this.t * 20 + k));
+      this.glowAt(px, py, p.s, 'fire', f);
+    }
   }
   drawStump(x: number, y: number) { const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5); const z = this.cam.zoom; const c = this.ctx; c.fillStyle = '#2a1e16'; c.fillRect(px - 3 * z, py - 4 * z, 6 * z, 4 * z); c.fillStyle = '#4a3a2a'; c.beginPath(); c.ellipse(px, py - 4 * z, 3 * z, 1.5 * z, 0, 0, Math.PI * 2); c.fill(); }
   drawDecor(x: number, y: number, d: number) {

@@ -1,6 +1,7 @@
 // Graphics-card layer (PixiJS / WebGL). Draws the ground, the canvas-drawn world on top of it,
 // the soft darkness and lamplight, and additive glows. The 2D canvas above it keeps the HUD-in-world.
-import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix } from 'pixi.js';
+import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix, Filter } from 'pixi.js';
+import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
 
 const VERT = `
@@ -45,15 +46,70 @@ void main() {
   finalColor = vec4(col * a2 + glow, a2);
 }`;
 
+const NOISE = `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
+
+// water: moving ripples, lamplight reflected and broken up by the waves, a few sparkles; drawn additively under the world
+const WATER = `
+precision highp float;
+in vec2 vUV; out vec4 finalColor;
+uniform sampler2D uMask; uniform sampler2D uGlow; uniform sampler2D uDark; uniform float uTime; uniform float uN;
+${NOISE}
+void main() {
+  float m = texture(uMask, vUV).r; if (m < 0.02) discard;
+  vec2 p = vUV * uN;
+  float lit = 1.0 - texture(uDark, vUV).a;
+  float w1 = sin(p.x * 2.1 + p.y * 1.3 + uTime * 1.6 + 2.0 * noise(p * 0.7 + uTime * 0.2));
+  float w2 = sin(-p.x * 1.4 + p.y * 2.6 - uTime * 1.1 + 2.0 * noise(p * 0.9 - uTime * 0.15));
+  float rip = (w1 + w2) * 0.25 + 0.5;
+  vec3 refl = texture(uGlow, vUV + vec2((rip - 0.5) * 0.6, (rip - 0.5) * 1.6) / uN).rgb;
+  float spark = pow(noise(p * 3.0 + vec2(uTime * 0.7, -uTime * 0.5)), 7.0);
+  vec3 col = refl * (0.15 + 0.75 * rip) * rip + vec3(0.45, 0.6, 0.7) * spark * lit * 0.9 + vec3(0.03, 0.06, 0.09) * rip * lit;
+  finalColor = vec4(col * m, 0.0);
+}`;
+
+const FILTER_VERT = `
+in vec2 aPosition; out vec2 vTextureCoord;
+uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform vec4 uOutputTexture;
+void main() {
+  vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+  position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
+  position.y = position.y * (2.0 * uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
+  gl_Position = vec4(position, 0.0, 1.0);
+  vTextureCoord = aPosition * (uOutputFrame.zw * uInputSize.zw);
+}`;
+// colour grade: warm and rich in the light, cold, desaturated and grainy in the dark, soft vignette
+const GRADE = `
+precision highp float;
+in vec2 vTextureCoord; out vec4 finalColor;
+uniform sampler2D uTexture; uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform float uTime;
+void main() {
+  vec4 c = texture(uTexture, vTextureCoord);
+  vec2 suv = vTextureCoord * uInputSize.xy / uOutputFrame.zw;
+  float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 warm = mix(vec3(l), c.rgb, 1.18) * vec3(1.07, 1.0, 0.86);
+  vec3 cold = mix(vec3(l), c.rgb, 0.5) * vec3(0.82, 0.92, 1.18);
+  vec3 col = mix(cold, warm, smoothstep(0.06, 0.32, l));
+  float gr = fract(sin(dot(floor(suv * uOutputFrame.zw) + fract(uTime * 7.0) * 113.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  col += gr * 0.045 * (1.0 - smoothstep(0.0, 0.35, l));
+  float v = smoothstep(1.2, 0.4, length((suv - 0.5) * vec2(1.25, 1.0)) * 1.35);
+  col *= mix(0.8, 1.0, v);
+  finalColor = vec4(max(col, 0.0), c.a);
+}`;
+
 export class Gpu {
   app = new Application(); ready = false;
   world = document.createElement('canvas'); worldCtx = this.world.getContext('2d')!;
   ground!: Sprite; worldSprite!: Sprite; dark!: Mesh<MeshGeometry, Shader>; glows = new Container();
   darkTex!: Texture; glowTex!: Texture; groundTex!: Texture; worldTex!: Texture;
   glowKinds: Record<string, Texture> = {}; pool: Sprite[] = []; used = 0;
+  shadows = new Container(); shadowTex!: Texture; spool: Sprite[] = []; sused = 0;
+  water!: Mesh<MeshGeometry, Shader>; maskTex!: Texture; grade!: Filter; fx = true;
   uni = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uN: { value: N, type: 'f32' } });
 
-  async init(host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>) {
+  async init(host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
     const cv = this.app.canvas; cv.style.cssText = 'position:fixed;inset:0;display:block;pointer-events:none';
     host.parentElement!.insertBefore(cv, host);
@@ -64,9 +120,22 @@ export class Gpu {
     const geom = new MeshGeometry({ positions: new Float32Array([0, 0, N, 0, N, N, 0, N]), uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
     const shader = Shader.from({ gl: { vertex: VERT, fragment: FRAG }, resources: { uDark: this.darkTex.source, uGlow: this.glowTex.source, u: this.uni } });
     this.dark = new Mesh({ geometry: geom, shader });
+    // water
+    this.maskTex = Texture.from(waterMask); this.maskTex.source.scaleMode = 'linear';
+    const wshader = Shader.from({ gl: { vertex: VERT, fragment: WATER }, resources: { uMask: this.maskTex.source, uGlow: this.glowTex.source, uDark: this.darkTex.source, u: this.uni } });
+    this.water = new Mesh({ geometry: geom, shader: wshader }); this.water.blendMode = 'add';
+    // a soft shadow blob that starts at its anchor and fades away from it
+    const sc = document.createElement('canvas'); sc.width = 128; sc.height = 32; const x = sc.getContext('2d')!;
+    const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.filter = 'blur(3px)'; x.fillStyle = gr; x.beginPath(); x.ellipse(60, 16, 58, 11, 0, 0, Math.PI * 2); x.fill();
+    this.shadowTex = Texture.from(sc);
+    // screen effects: bloom on lamps and fire, then the colour grade
+    this.fx = !/[?&]nofx\b/.test(location.search);
+    this.grade = Filter.from({ gl: { vertex: FILTER_VERT, fragment: GRADE }, resources: { g: new UniformGroup({ uTime: { value: 0, type: 'f32' } }) } });
+    if (this.fx) { this.app.stage.filters = [new AdvancedBloomFilter({ threshold: 0.62, bloomScale: 0.55, brightness: 1.0, blur: 7, quality: 5 }), this.grade]; this.app.stage.filterArea = this.app.screen; }
     for (const k in glowSprites) this.glowKinds[k] = Texture.from(glowSprites[k]);
     this.makeWorld(window.innerWidth, window.innerHeight);
-    this.app.stage.addChild(this.ground, this.worldSprite, this.dark, this.glows);
+    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.dark, this.glows);
     this.ready = true;
   }
   makeWorld(w: number, h: number) {
@@ -79,7 +148,13 @@ export class Gpu {
   begin(w: number, h: number) {
     if (this.world.width !== w || this.world.height !== h) this.makeWorld(w, h);
     this.worldCtx.setTransform(1, 0, 0, 1, 0, 0); this.worldCtx.clearRect(0, 0, w, h);
-    this.used = 0;
+    this.used = 0; this.sused = 0;
+  }
+  /** A ground shadow from (x, y) pointing at angle rot, len px long and wid px wide. */
+  shadow(x: number, y: number, rot: number, len: number, wid: number, a: number) {
+    let sp = this.spool[this.sused];
+    if (!sp) { sp = new Sprite(this.shadowTex); sp.anchor.set(0.03, 0.5); this.spool.push(sp); this.shadows.addChild(sp); }
+    this.sused++; sp.visible = true; sp.position.set(x, y); sp.rotation = rot; sp.width = len; sp.height = wid; sp.alpha = a;
   }
   glow(x: number, y: number, s: number, kind: string, a: number) {
     let sp = this.pool[this.used];
@@ -90,12 +165,14 @@ export class Gpu {
   /** Draw the frame. tile = the iso transform for one map tile (canvas setTransform order). */
   render(tile: number[], groundDirty: boolean, overlaysDirty: boolean, time: number) {
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
+    for (let i = this.sused; i < this.spool.length; i++) this.spool[i].visible = false;
     if (groundDirty) this.groundTex.source.update();
     if (overlaysDirty) { this.darkTex.source.update(); this.glowTex.source.update(); }
     this.worldTex.source.update();
     const [a, b, c, d, e, f] = tile, k = this.groundTex.width / N;
     this.ground.setFromMatrix(new Matrix(a / k, b / k, c / k, d / k, e, f));
-    this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f));
+    this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f));
+    (this.grade.resources.g as UniformGroup).uniforms.uTime = time;
     this.uni.uniforms.uTime = time;
     this.app.render();
   }
