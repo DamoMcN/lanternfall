@@ -31,4 +31,4 @@ cd desktop && npm install
 npm start                 # run it
 npm run pack:win          # Windows app in desktop/out/Lanternfall-win32-x64 (also pack:mac, pack:linux)
 ```
-F11 toggles fullscreen.
+It starts fullscreen; F11 toggles fullscreen. It runs on the graphics card (PixiJS); tested at 60 fps on an AMD Radeon laptop GPU.
