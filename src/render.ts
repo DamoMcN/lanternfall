@@ -4,6 +4,7 @@ import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRID
 import { PAL, BLDGS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
+import { Gpu } from './gpu';
 preload();
 
 export const TW = 64, TH = 32;
@@ -41,8 +42,9 @@ export class Renderer {
   targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
   pings: { x: number; y: number; t: number; c: string }[] = [];
   dirtyTex = new Set<number>(); lastLightT = -1;
+  mainCtx: CanvasRenderingContext2D; gpu: Gpu | null = null; // the graphics-card layer, once it has started
   constructor(public canvas: HTMLCanvasElement, g: Game, miniCanvas: HTMLCanvasElement) {
-    this.g = g; this.ctx = canvas.getContext('2d')!;
+    this.g = g; this.ctx = this.mainCtx = canvas.getContext('2d')!;
     this.tex = document.createElement('canvas'); this.tex.width = this.tex.height = N * TEX; this.texCtx = this.tex.getContext('2d')!;
     this.dark = document.createElement('canvas'); this.dark.width = this.dark.height = N; this.darkCtx = this.dark.getContext('2d')!; this.darkImg = this.darkCtx.createImageData(N, N);
     this.glow = document.createElement('canvas'); this.glow.width = this.glow.height = N; this.glowCtx = this.glow.getContext('2d')!; this.glowImg = this.glowCtx.createImageData(N, N);
@@ -52,6 +54,11 @@ export class Renderer {
     for (let i = 0; i < 260; i++) this.rain.push({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.6 });
     for (let i = 0; i < 16; i++) this.fogBlobs.push({ x: Math.random() * N, y: Math.random() * N, r: 6 + Math.random() * 10, v: 0.2 + Math.random() * 0.4 });
     for (const k of ['amber', 'violet', 'white', 'red', 'teal', 'fire', 'lure']) this.glowSprites[k] = this.makeGlow(k);
+    // start the WebGL layer; until it is up (or if the browser has no WebGL) the canvas draws everything as before
+    if (!/[?&]canvas\b/.test(location.search)) {
+      const gp = new Gpu();
+      gp.init(canvas, this.tex, this.dark, this.glow, this.glowSprites).then(() => { this.gpu = gp; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
+    }
   }
   makeGlow(kind: string) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
@@ -149,15 +156,20 @@ export class Renderer {
 
   // ---------------------------------------------------------------- main draw
   draw(dt: number) {
-    const g = this.g, ctx = this.ctx, cam = this.cam; this.t += dt;
+    const g = this.g, cam = this.cam, gpu = this.gpu; this.t += dt;
+    const groundDirty = this.dirtyTex.size > 0;
     for (const i of this.dirtyTex) this.repaintTile(i); this.dirtyTex.clear();
+    // with the WebGL layer, the world is drawn to an offscreen canvas that sits between the ground and the darkness
+    if (gpu) { gpu.begin(cam.W, cam.H); this.ctx = gpu.worldCtx; this.mainCtx.setTransform(1, 0, 0, 1, 0, 0); this.mainCtx.clearRect(0, 0, cam.W, cam.H); }
+    else this.ctx = this.mainCtx;
+    let ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#05050c'; ctx.fillRect(0, 0, cam.W, cam.H);
+    if (!gpu) { ctx.fillStyle = '#05050c'; ctx.fillRect(0, 0, cam.W, cam.H); }
     const sh = g.shake; const sx = (Math.random() - 0.5) * sh, sy = (Math.random() - 0.5) * sh;
     const ox = cam.x, oy = cam.y; cam.x += sx; cam.y += sy;
     // terrain
     ctx.imageSmoothingEnabled = false;
-    this.setTileTransform(TEX); ctx.drawImage(this.tex, 0, 0);
+    if (!gpu) { this.setTileTransform(TEX); ctx.drawImage(this.tex, 0, 0); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // visible tile range
     const corners = [cam.toWorld(0, 0), cam.toWorld(cam.W, 0), cam.toWorld(0, cam.H), cam.toWorld(cam.W, cam.H)];
@@ -224,12 +236,20 @@ export class Renderer {
     // fx (ground-level)
     for (const f of g.fx) this.drawFx(f, false);
     // darkness overlay
-    if (this.lastLightT !== g.visVersion) { this.lastLightT = g.visVersion; this.updateOverlays(); }
+    let overlaysDirty = false, tileM: number[] = [];
+    if (this.lastLightT !== g.visVersion) { this.lastLightT = g.visVersion; this.updateOverlays(); overlaysDirty = true; }
     ctx.imageSmoothingEnabled = true;
-    this.setTileTransform(1);
-    ctx.drawImage(this.dark, 0, 0);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(this.glow, 0, 0);
+    if (gpu) {
+      // the darkness is drawn on the graphics card; everything after it goes on the top canvas
+      tileM = [32 * z, 16 * z, -32 * z, 16 * z, cam.W / 2 - cam.x * z, cam.H / 2 - cam.y * z];
+      ctx.globalCompositeOperation = 'source-over'; this.ctx = ctx = this.mainCtx; ctx.imageSmoothingEnabled = true;
+      ctx.globalCompositeOperation = 'lighter';
+    } else {
+      this.setTileTransform(1);
+      ctx.drawImage(this.dark, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(this.glow, 0, 0);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // emissive pass: lantern glows, fires, eyes
     this.drawEmissive(minX, maxX, minY, maxY);
@@ -255,6 +275,7 @@ export class Renderer {
     this.drawWeather(dt);
     if (this.dragBox) { const [x0, y0, x1, y1] = this.dragBox; ctx.strokeStyle = '#9fffa0'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(120,255,140,0.08)'; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
     this.drawMinimap();
+    if (gpu) gpu.render(tileM, groundDirty, overlaysDirty, this.t);
   }
 
   // ---------------------------------------------------------------- world objects
@@ -649,6 +670,7 @@ export class Renderer {
   }
   // emissive -----------------------------------------------------------
   glowAt(x: number, y: number, r: number, kind: string, a = 1) {
+    if (this.gpu && this.ctx === this.mainCtx) { this.gpu.glow(x, y, r * this.cam.zoom, kind, a); return; }
     const c = this.ctx; c.globalAlpha = a; const s = r * this.cam.zoom; c.drawImage(this.glowSprites[kind], x - s, y - s, s * 2, s * 2); c.globalAlpha = 1;
   }
   drawEmissive(minX: number, maxX: number, minY: number, maxY: number) {
