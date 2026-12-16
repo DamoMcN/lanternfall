@@ -20,11 +20,15 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - AI learns to use firebreaks
 - Balance pass: Lamplighters vs Gloam win rates across all three difficulties
 
+## Ideas
+Damon's ideas, collected but not scheduled. Move a card to Next when Damon picks it.
+- Weather effects: rain, storms, fog fronts drawn with PixiJS [[weather]]
+- The Taken become the snatchers and are AI-only, not a playable side [[taken-ai-snatchers]]
+- More light factions on the map (Candle Saints, Soot & Brass) [[more-light-factions]]
+- Dark factions as AI that live in the dark [[dark-ai-factions]]
+- Day/night cycle: nights when the dark grows stronger [[day-night-cycle]]
+
 ## Backlog
-- Idea: weather effects (rain, storms, fog drawn with PixiJS)
-- Idea: the Taken become the snatchers and are AI-only, not a playable side
-- Idea: more light factions on the map (several Watch-style sides)
-- Idea: dark factions as AI that live in the dark
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
