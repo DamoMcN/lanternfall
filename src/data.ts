@@ -62,8 +62,8 @@ addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor
   attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Gyro-fighter. Air superiority.' }));
 addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
   attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
-addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true,
-  attack: { type: 'magic', dmg: 34, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area.' }));
+addU(U({ key: 'wick', name: 'Lady Wick, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
+  attack: { type: 'magic', dmg: 34, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the Gloam and lights the area. Leads formations: right-click her with units selected and they follow inside her light.' }));
 
 addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));

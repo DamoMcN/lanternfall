@@ -360,7 +360,7 @@ function setupInput() {
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
       if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t);
-      else { announce('Click one of your bearers (Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
+      else { announce('Click one of your bearers (Lady Wick, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
     if (R.targeting) {
