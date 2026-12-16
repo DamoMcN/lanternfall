@@ -31,6 +31,11 @@ const A = {
   <path d="M132 124 L152 86 L170 92 L164 102 L150 104 L140 132Z" fill="${c.b}"/>${dot(158,92,1.8,c.gl)}<path d="M62 120 L120 120 L114 150 L68 150Z" fill="${c.ac}" opacity=".85"/>
   <path d="M86 118 L90 80 L106 80 L108 118Z" fill="${c.b2}"/><rect x="88" y="62" width="20" height="20" rx="4" fill="${c.mt}"/><path d="M91 72 h14" stroke="${c.gl}" stroke-width="2"/>
   <path d="M84 112 L66 32" stroke="${c.mt}" stroke-width="4"/><path d="M50 32 h32 l-7 12 h-18z" fill="${c.mt}"/>${fl(66,26,1.25,c,k,40)}`,
+ scout:(c,k)=>`${shadow}<path d="M96 150 l-14 28 M108 150 l14 26" stroke="${c.b}" stroke-width="7" stroke-linecap="round"/>
+  <path d="M90 96 Q82 130 50 158 Q76 156 92 150 L116 152 Q120 124 112 96Z" fill="${c.b}"/><g stroke="${c.b2}" stroke-width="2" fill="none" opacity=".8"><path d="M88 110 Q72 136 46 150"/><path d="M92 124 Q78 144 56 160"/><path d="M30 128 h18 M24 140 h20 M34 152 h12"/></g>
+  <path d="M88 126 h28" stroke="${c.mt}" stroke-width="4"/>${dot(96,126,1.4,c.bo)}${dot(104,126,1.4,c.bo)}<path d="M90 130 L60 166" stroke="${c.mt}" stroke-width="3"/><path d="M84 136 l10 -6" stroke="${c.bo}" stroke-width="4"/>
+  <path d="M84 100 Q82 70 102 66 Q122 70 118 100 Q102 94 84 100Z" fill="${c.b2}"/><ellipse cx="104" cy="88" rx="10" ry="9" fill="#000"/>${halo(106,86,10,k)}${dot(101,86,2.4,'#ff9a3a')}${dot(109,86,2.4,'#ff9a3a')}
+  <path d="M112 108 L124 112" stroke="${c.b}" stroke-width="7" stroke-linecap="round"/><path d="M118 118 L170 40" stroke="${c.mt}" stroke-width="3.5"/>${lan(168,42,1.05,c,k,60)}`,
  porter:(c,k)=>`${shadow}<path d="M92 178 l8 -30 M118 178 l-6 -32" stroke="${c.b}" stroke-width="7"/><path d="M82 150 Q76 112 96 98 L120 104 Q128 130 120 152Z" fill="${c.b}"/>
   <path d="M110 108 L114 30 M150 112 L150 30 M110 30 h40 M112 70 h38" stroke="${c.b2}" stroke-width="4"/>${lan(132,34,1.5,c,k,48)}
   <path d="M86 98 Q86 76 100 74 Q112 76 108 98Z" fill="${c.b2}"/><ellipse cx="96" cy="90" rx="6" ry="7" fill="#000"/>${glint(95,89,c)}<path d="M80 120 L62 178" stroke="${c.mt}" stroke-width="3"/>`,

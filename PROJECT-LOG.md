@@ -73,3 +73,8 @@ Template:
 - **Asked:** units die too fast; heroes hit too hard; bunched Brazier Knights blow out to white; horse and boat movement looks rough (wobble, not the flip); a test version with instant spawns.
 - **Decided:** every unit's health x2 (`UNIT_HP_MULT`), with the light's heal and the dark's drain scaled to match; hero basic attacks cut about 40%. Lamp-carriers near each other share their glow. Units are drawn between 30 Hz sim steps (they froze every other frame at 60 fps); only foot soldiers sway. Sandbox is a Skirmish mutator, not a separate build, so it ships in the normal game: endless resources, no supply cap, instant training/building/upgrades/research for the player, spawn panel for any unit on any side, reveal map, pause enemy AI, kill/heal selected, max tier.
 - **Shipped:** 13ce8ae, cf706a2, bb6b3d3, 379419a, 98b3fc2 and the sandbox commit on main; exe and preview rebuilt. Open question: the Watch lost 10-0 to the Taken in a mid-map test fight.
+
+## 2026-12-16: Lantern Scout
+- **Asked:** Damon drew a new unit, the Lantern Scout: trained at the HQ, fast, big light, cannot be used in squads.
+- **Decided:** tier 1, Beacon Hall, 45 timber / 35 oil, speed 3.6 (fastest Watch foot unit), light 7 and sight 11, weak blade. "No squads" means it can neither lead a formation (not a bearer) nor follow one (new `solo` flag). Art drawn from his sketch: hooded runner, orange eyes, streaming coat, lantern on a long pole, short blade.
+- **Shipped:** on main; exe and preview rebuilt.

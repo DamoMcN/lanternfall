@@ -361,7 +361,7 @@ export class Game {
     if (!L.fmode) L.fmode = (this.bearerRule(L.owner, 'fmode') as any) || 'hold';
     let n = 0;
     for (const id of ids) {
-      const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner) continue;
+      const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner || u.u!.solo) continue;
       if (u.u!.bearer && (u.nFollow || 0) > 0) continue; // leaders stay leaders
       if ((u.u!.domain === 'sea') !== (L.u!.domain === 'sea')) continue;
       this.setOrder(u, { type: 'follow', target: L.id }); n++;
