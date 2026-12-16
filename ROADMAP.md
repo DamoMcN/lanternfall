@@ -21,6 +21,10 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Balance pass: Lamplighters vs Gloam win rates across all three difficulties
 
 ## Backlog
+- Idea: weather effects (rain, storms, fog drawn with PixiJS)
+- Idea: the Taken become the snatchers and are AI-only, not a playable side
+- Idea: more light factions on the map (several Watch-style sides)
+- Idea: dark factions as AI that live in the dark
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
