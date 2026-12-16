@@ -1,7 +1,7 @@
 // Isometric canvas renderer
 import { Game, Ent } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
-import { PAL, BLDGS } from './data';
+import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
 import { Gpu } from './gpu';
@@ -1338,6 +1338,34 @@ function wheel(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: 
 function waterRing(c: CanvasRenderingContext2D, r: number, t: number) { c.strokeStyle = `rgba(180,220,255,${0.3 + 0.2 * Math.sin(t * 3)})`; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 2, r, r * 0.3, 0, 0, Math.PI * 2); c.stroke(); }
 
 const iconCache: Record<string, string> = {};
+/** Number of concept-art portraits made so far (the HUD redraws when it grows, replacing early fallback icons). */
+export let portraitCount = 0;
+// units whose lantern pole or brazier stands well above their head: frame lower down
+const PORTRAIT_BAND: Record<string, number[]> = { porter: [0.3, 0.38, 0.6], brazier: [0.3, 0.36, 0.6] };
+/** A unit's portrait from its concept art: head to knees, framed square. Falls back to the drawn icon while the art loads. */
+export function unitPic(key: string, faction: string, size = 56): string {
+  const k = 'p:' + key + faction + size; if (iconCache[k]) return iconCache[k];
+  const def = UNITS[key]; const f = faction === 'L' || faction === 'G' ? faction : def?.faction || 'L';
+  const spr = hasArt(f, key) ? sprite(f, key, 1, 256) : null;
+  if (!spr) return def ? unitIcon(def.shape, faction, size) : '';
+  let d: Uint8ClampedArray; try { d = spr.getContext('2d')!.getImageData(0, 0, spr.width, spr.height).data; } catch { return def ? unitIcon(def.shape, faction, size) : ''; }
+  let x0 = spr.width, y0 = spr.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < spr.height; y++) for (let x = 0; x < spr.width; x++) if (d[(y * spr.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return def ? unitIcon(def.shape, faction, size) : '';
+  const bw = x1 - x0, bh = y1 - y0, W = spr.width;
+  let side: number, sx: number, sy: number;
+  if (bw > bh * 1.1 || ['boat', 'bigship', 'siege', 'airship', 'colossus'].includes(def?.shape || '')) { side = Math.max(bw, bh) * 1.04; sx = (x0 + x1) / 2 - side / 2; sy = (y0 + y1) / 2 - side / 2; }
+  else { // a figure: head and shoulders down to the waist, centred on the head rather than on a spear or lantern pole
+    const band = PORTRAIT_BAND[key] || [0, 0.08, 0.4]; // [top of crop, head rows from, to] as fractions of the figure's height
+    side = Math.max(bh * (band[0] ? 0.55 : 0.62), 24); let m = 0, n = 0;
+    for (let y = y0 + Math.floor(bh * band[1]); y < y0 + bh * band[2]; y++) for (let x = x0; x <= x1; x++) { const a = d[(y * W + x) * 4 + 3]; if (a > 40) { m += x * a; n += a; } }
+    const hx = n ? m / n : (x0 + x1) / 2; sx = hx - side / 2; sy = y0 + bh * band[0] - side * 0.04;
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;
+  c.imageSmoothingQuality = 'high'; c.filter = 'brightness(1.25) contrast(1.05)'; c.drawImage(spr, sx, sy, side, side, 0, 0, size, size);
+  portraitCount++;
+  return iconCache[k] = cv.toDataURL();
+}
 export function unitIcon(shape: string, faction: string, size = 56): string {
   const k = shape + faction + size; if (iconCache[k]) return iconCache[k];
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d')!;
