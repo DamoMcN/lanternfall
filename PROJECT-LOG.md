@@ -63,3 +63,8 @@ Template:
 - **Asked:** better menu mist (picked mockup C, ground mist); then move units, trees and buildings onto the GPU, then weather. Damon said no day-night cycle.
 - **Decided:** upright world objects became Pixi sprites in depth order (cached art as textures; animated one-offs like beasts and objectives get a small per-frame canvas). Flat things stay on the world canvas; building markers (banner, level pips, scaffolding) moved to the top canvas. Weather upgraded on the existing events rather than adding new ones: storm = GPU rain, splashes, wet grade, wind, lightning flash; fog = world-space fog-bank shader lit by lamps.
 - **Shipped:** ebff71e (mist), 20394db (sprites; draw time about 25% lower with 250 units), 1ce5fab (weather) on `claude/pixi-renderer`; exe and preview rebuilt.
+
+## 2026-12-16: v0.1
+- **Asked:** Lady Wick should lead formations like a light-bearer; then export this build as v0.1 and put it on GitHub.
+- **Decided:** Wick gets the bearer flag (Mother Murk left as is, offered). Version set to 0.1 everywhere (menu, package.json, desktop app). `claude/pixi-renderer` merged into main, tagged `v0.1`.
+- **Shipped:** v0.1 on main, Windows zip `Lanternfall-v0.1-win64.zip` built locally.
