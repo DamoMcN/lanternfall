@@ -462,7 +462,16 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   }
   if (others.length) { game.cmdMoveSquads(others.map(u => u.id), wx, wy, false, shift); }
   if (!tgt || tgt.kind !== 'res') R.pings.push({ x: wx, y: wy, t: 0, c: '#8f8' });
+  if (!tgt) unreachableHint(units, wx, wy);
   sound.play('ui_move');
+}
+let unreachT = 0;
+/** Tell the player when the spot they clicked can't be reached, and show where the units will stop instead. */
+function unreachableHint(units: Ent[], wx: number, wy: number) {
+  const u = units.find(e => e.u!.domain !== 'air'); if (!u) return;
+  const p = game.reachablePoint(u, wx, wy); if (!p.moved) return;
+  R.pings.push({ x: p.x, y: p.y, t: -0.1, c: '#c9b48a' });
+  if (performance.now() - unreachT > 4000) { unreachT = performance.now(); announce("Can't reach there, going as close as they can", false, 'warn'); }
 }
 function modeName(m: string | undefined) { return m === 'engage' ? 'Engage' : game.players[game.human].faction === 'L' ? 'Hold the Light' : 'Hold the Dark'; }
 function joinFormation(ids: number[], leader: Ent, queued = false) {

@@ -93,3 +93,8 @@ Template:
 - **Asked:** make the queued-order lines blend in more.
 - **Decided:** one dotted trail per squad or per group ordered together (averaged), instead of one per unit; muted lamp-lit colours (cool greys for the Taken) at low opacity; waypoints are small glowing rings lying on the ground instead of bright dots.
 - **Shipped:** PR 8.
+
+## 2026-12-16: Units know when they can't reach a spot
+- **Asked:** pathing should be better at realising when a location can't be reached.
+- **Decided:** the map is split into connected areas of land and of water (rebuilt at most once a second, under 1 ms, so falling trees and new buildings count). A move, attack-move or patrol to a spot in another area, or inside rock or forest, is redirected to the closest spot the unit can reach, for the player and the AI. When a search does run out with no way through, the unit stops at the end of its best path instead of retrying forever. The player sees a small pale ping where the units will stop and "Can't reach there, going as close as they can" (at most every 4 s).
+- **Shipped:** PR 8.
