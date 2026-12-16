@@ -356,12 +356,12 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   const workers = units.filter(u => u.u!.worker), others = units.filter(u => !u.u!.worker);
   const ti = game.tileOf(wx, wy);
   if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
-  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt); return; }
+  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
   if (workers.length) {
-    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
-    else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
-    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id);
-    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }); else game.cmdMove([w.id], wx, wy, false, shift); } }
+    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
+    else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id, shift);
+    else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }, shift); else game.cmdMove([w.id], wx, wy, false, shift); } }
     else game.cmdMove(workers.map(w => w.id), wx, wy, false, shift);
   }
   if (others.length) { game.cmdMoveSquads(others.map(u => u.id), wx, wy, false, shift); }
@@ -369,8 +369,8 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   sound.play('ui_move');
 }
 function modeName(m: string | undefined) { return m === 'engage' ? 'Engage' : game.players[game.human].faction === 'L' ? 'Hold the Light' : 'Hold the Dark'; }
-function joinFormation(ids: number[], leader: Ent) {
-  const n = game.cmdFollow(ids, leader.id);
+function joinFormation(ids: number[], leader: Ent, queued = false) {
+  const n = game.cmdFollow(ids, leader.id, queued);
   if (n) { R.pings.push({ x: leader.x, y: leader.y, t: 0, c: '#ffe08a' }); sound.play('ui_move'); announce(n + (n === 1 ? ' unit follows ' : ' units follow ') + leader.u!.name + ' (' + modeName(leader.fmode) + ')'); }
   else { announce('No units could join that formation', false, 'err'); sound.play('error'); }
 }
@@ -394,7 +394,7 @@ function setupInput() {
     if (R.targeting === 'firebreak') { R.fbStart = [wx, wy]; return; }
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
-      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t);
+      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
       else { announce('Click one of your bearers (Lady Wick, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
@@ -408,7 +408,7 @@ function setupInput() {
       const ids = selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id);
       const tgt = pickAt(e.clientX, e.clientY);
       if (amoveMode) { if (tgt && game.isEnemy(game.human, tgt.owner) && tgt.kind !== 'res' && tgt.kind !== 'obj') game.cmdAttack(ids, tgt.id, e.shiftKey); else game.cmdMoveSquads(ids, wx, wy, true, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); }
-      else { game.cmdPatrol(ids, wx, wy); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
+      else { game.cmdPatrol(ids, wx, wy, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#8cf' }); }
       if (!e.shiftKey) amoveMode = patrolMode = false; return;
     }
     drag = { x: e.clientX, y: e.clientY, on: false };
@@ -459,7 +459,10 @@ function setupInput() {
   mini.addEventListener('mousedown', e => { if (!running) return; const [x, y] = miniGo(e); if (e.button === 2) { commandAt(x, y, null, e.shiftKey); return; } miniDrag = true; R.cam.centerOn(x, y); });
   window.addEventListener('mousemove', e => { if (miniDrag) { const [x, y] = miniGo(e); R.cam.centerOn(x, y); } });
   window.addEventListener('mouseup', () => miniDrag = false);
+  window.addEventListener('keyup', e => { if (e.key === 'Shift' && R) R.shiftHeld = false; });
+  window.addEventListener('blur', () => { if (R) R.shiftHeld = false; });
   window.addEventListener('keydown', e => {
+    if (e.key === 'Shift' && R) R.shiftHeld = true;
     if (!running) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);

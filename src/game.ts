@@ -349,13 +349,24 @@ export class Game {
   cmdAttack(ids: number[], target: number, queued = false) {
     for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit' || !u.u!.attack) { if (u && u.kind === 'unit') { const t = this.get(target); if (t) this.setOrder(u, { type: 'move', x: t.x, y: t.y }, queued); } continue; } this.setOrder(u, { type: 'attack', target }, queued); }
   }
-  cmdGather(ids: number[], target: number, tile: number) {
-    for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }); }
+  cmdGather(ids: number[], target: number, tile: number, queued = false) {
+    for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }, queued); }
   }
   cmdStop(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'idle' }; u.queue = []; u.path = undefined; u.tgt = undefined; } } }
   cmdHold(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'hold' }; u.queue = []; u.path = undefined; } } }
-  cmdPatrol(ids: number[], x: number, y: number) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') this.setOrder(u, { type: 'patrol', x, y, x2: u.x, y2: u.y }); } }
-  cmdFollow(ids: number[], leaderId: number): number {
+  cmdPatrol(ids: number[], x: number, y: number, queued = false) {
+    for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit') continue; const from = (queued && this.queueEnd(u)) || { x: u.x, y: u.y }; this.setOrder(u, { type: 'patrol', x, y, x2: from.x, y2: from.y }, queued); }
+  }
+  /** Where an order sends its unit, for drawing the Shift-queue line (null for orders with no place). */
+  orderPoint(o: Order): { x: number; y: number } | null {
+    if (o.type === 'move' || o.type === 'amove' || o.type === 'patrol') return { x: o.x!, y: o.y! };
+    if (o.type === 'gather' && !o.target && o.tile) return { x: o.tile % N + 0.5, y: ((o.tile / N) | 0) + 0.5 };
+    if (o.type === 'attack' || o.type === 'build' || o.type === 'gather' || o.type === 'follow') { const t = this.get(o.target); return t && !t.dead ? { x: t.x, y: t.y } : null; }
+    return null;
+  }
+  /** The last place a unit's current orders take it: a new Shift-queued order starts from here. */
+  queueEnd(u: Ent) { for (const o of [...u.queue!].reverse()) { const p = this.orderPoint(o); if (p) return p; } return u.order ? this.orderPoint(u.order) : null; }
+  cmdFollow(ids: number[], leaderId: number, queued = false): number {
     const L = this.get(leaderId); if (!L || L.kind !== 'unit' || !L.u!.bearer) return 0;
     if (L.order!.type === 'follow') this.setOrder(L, { type: 'idle' }); // a leader never follows
     if (!L.fmode) L.fmode = (this.bearerRule(L.owner, 'fmode') as any) || 'hold';
@@ -364,7 +375,7 @@ export class Game {
       const u = this.get(id); if (!u || u.kind !== 'unit' || u.id === L.id || u.owner !== L.owner) continue;
       if (u.u!.bearer && (u.nFollow || 0) > 0) continue; // leaders stay leaders
       if ((u.u!.domain === 'sea') !== (L.u!.domain === 'sea')) continue;
-      this.setOrder(u, { type: 'follow', target: L.id }); n++;
+      this.setOrder(u, { type: 'follow', target: L.id }, queued); n++;
     }
     this.formationTick();
     return n;
@@ -387,9 +398,10 @@ export class Game {
     if (owner === this.human) this.onEvent('sfx', { name: 'place', x: e.x, y: e.y });
     return true;
   }
-  cmdRepair(ids: number[], target: number) { for (const id of ids) { const u = this.get(id); if (u && u.u?.worker) this.setOrder(u, { type: 'build', target }); } }
+  cmdRepair(ids: number[], target: number, queued = false) { for (const id of ids) { const u = this.get(id); if (u && u.u?.worker) this.setOrder(u, { type: 'build', target }, queued); } }
   setOrder(u: Ent, o: Order, queued = false) {
-    if (queued && u.order!.type !== 'idle' && u.order!.type !== 'hold') { u.queue!.push(o); return; }
+    // Shift-queue: add after the current orders. Following a bearer never ends, so a queued order replaces it.
+    if (queued && u.order!.type !== 'idle' && u.order!.type !== 'hold' && u.order!.type !== 'follow') { u.queue!.push(o); return; }
     u.order = o; u.queue = []; u.path = undefined; u.tgt = undefined; u.stuckT = 0; u.anchor = undefined; u.fGoal = undefined;
     if (o.type === 'patrol' && o.x2 === undefined) { o.x2 = u.x; o.y2 = u.y; }
   }

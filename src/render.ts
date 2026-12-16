@@ -43,6 +43,7 @@ export class Renderer {
   placing: { key: string; tx: number; ty: number; ok: boolean } | null = null;
   targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
   pings: { x: number; y: number; t: number; c: string }[] = [];
+  shiftHeld = false; // Shift shows every selected unit's order line
   dirtyTex = new Set<number>(); lastLightT = -1;
   embers: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number }[] = [];
   mainCtx: CanvasRenderingContext2D; gpu: Gpu | null = null; // the graphics-card layer, once it has started
@@ -277,6 +278,7 @@ export class Renderer {
       if (e.kind === 'unit' && e.rank) this.drawRank(e);
     }
     this.drawRally();
+    this.drawQueues();
     if (this.placing) this.drawGhost();
     for (let i = this.pings.length - 1; i >= 0; i--) { const p = this.pings[i]; p.t += dt; if (p.t > 0.6) { this.pings.splice(i, 1); continue; } const [px, py] = cam.toScreen(p.x, p.y); ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, (1 - p.t / 0.6) * 18 * z, (1 - p.t / 0.6) * 9 * z, 0, 0, Math.PI * 2); ctx.stroke(); }
     if (this.targeting) this.drawTargeting();
@@ -706,6 +708,27 @@ export class Renderer {
     const top = gy - ((e.u!.domain === 'air' ? 48 : 0) + e.u!.size * 60 + 28) * z;
     c.fillStyle = '#ffd700';
     for (let k = 0; k < e.rank!; k++) { const x = gx - (e.rank! - 1) * 4 + k * 8; c.beginPath(); c.moveTo(x - 3, top); c.lineTo(x, top - 3); c.lineTo(x + 3, top); c.lineTo(x, top - 1.5); c.fill(); }
+  }
+  /** Shift-queued orders: a line from each selected unit through every order it still has, with a dot at each stop. */
+  drawQueues() {
+    const c = this.ctx, g = this.g, cam = this.cam;
+    const col: Record<string, string> = { move: '120,255,140', amove: '255,110,70', attack: '255,80,80', patrol: '130,200,255', gather: '90,235,190', build: '255,210,90', return: '90,235,190', follow: '255,224,138' };
+    const ids = [...this.selection]; if (ids.length > 60) ids.length = 60;
+    c.save(); c.lineWidth = 1.5; c.setLineDash([5, 4]);
+    for (const id of ids) {
+      const e = g.get(id); if (!e || e.kind !== 'unit' || e.owner !== g.human || !e.order) continue;
+      const orders = [e.order, ...(e.queue || [])]; if (orders.length < 2 && !this.shiftHeld) continue; // one order: only while Shift is down
+      let [px, py] = cam.toScreen(e.x, e.y);
+      for (const o of orders) {
+        const pt = g.orderPoint(o); if (!pt) continue; const rgb = col[o.type] || '200,200,200';
+        const [x, y] = cam.toScreen(pt.x, pt.y);
+        c.strokeStyle = `rgba(${rgb},0.65)`; c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke();
+        if (o.type === 'patrol' && o.x2 !== undefined) { const [bx, by] = cam.toScreen(o.x2, o.y2!); c.strokeStyle = `rgba(${rgb},0.35)`; c.beginPath(); c.moveTo(x, y); c.lineTo(bx, by); c.stroke(); }
+        c.fillStyle = `rgb(${rgb})`; c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill();
+        px = x; py = y;
+      }
+    }
+    c.restore();
   }
   drawRally() {
     const c = this.ctx; for (const id of this.selection) { const b = this.g.get(id); if (!b || b.kind !== 'bldg' || !b.rally || b.owner !== this.g.human) continue; const [x0, y0] = this.cam.toScreen(b.x, b.y); const [x1, y1] = this.cam.toScreen(b.rally.x, b.rally.y); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(160,255,160,0.6)'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]); c.fillStyle = '#8f8'; c.fillRect(x1, y1 - 14, 2, 14); c.fillRect(x1 + 2, y1 - 14, 8, 5); }
