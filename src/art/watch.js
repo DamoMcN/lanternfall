@@ -36,10 +36,10 @@ const A = {
   <path d="M88 98 Q80 130 50 158 Q76 156 92 150 L116 152 Q120 124 112 98Z" fill="${c.b}"/><g stroke="${c.b2}" stroke-width="2" fill="none" opacity=".8"><path d="M88 112 Q72 136 46 150"/><path d="M92 124 Q78 144 56 160"/><path d="M30 128 h18 M24 140 h20 M34 152 h12"/></g>
   <path d="M80 104 L114 124 M80 120 L112 104" stroke="${c.mt}" stroke-width="2.5"/>
   <path d="M88 126 h28" stroke="${c.mt}" stroke-width="4"/>${dot(96,126,1.4,c.bo)}${dot(104,126,1.4,c.bo)}<path d="M90 130 L60 166" stroke="${c.mt}" stroke-width="3"/><path d="M84 136 l10 -6" stroke="${c.bo}" stroke-width="4"/>
-  <path d="M78 110 Q72 84 84 68 Q92 52 70 46 Q96 44 110 58 Q124 70 122 92 Q120 106 110 110Z" fill="${c.b2}"/><path d="M84 68 Q92 52 70 46" stroke="${c.b}" stroke-width="1.5" fill="none" opacity=".6"/>
-  <ellipse cx="111" cy="86" rx="8" ry="10" fill="#000"/>${halo(108,86,9,k)}${dot(106,88,2.4,'#ff9a3a')}
-  <path d="M104 106 Q118 104 122 92" stroke="${c.b}" stroke-width="7" stroke-linecap="round" fill="none"/>
-  <path d="M112 82 L142 76 L143 86 L113 90Z" fill="#a8823e"/><path d="M122 80 v8 M132 78 v8" stroke="${c.mt}" stroke-width="2"/><rect x="140" y="74" width="5" height="14" rx="1.5" fill="${c.mt}"/>${dot(145,81,1.6,c.gl,.8)}`,
+  <path d="M90 106 Q86 88 92 78 Q95 70 86 64 Q101 62 109 70 Q118 78 117 92 Q116 102 110 106Z" fill="${c.b2}"/><path d="M92 78 Q95 70 86 64" stroke="${c.b}" stroke-width="1.5" fill="none" opacity=".6"/>
+  <ellipse cx="109" cy="88" rx="6" ry="8" fill="#000"/>${halo(107,88,8,k)}${dot(106,90,2.2,'#ff9a3a')}
+  <path d="M104 106 Q116 104 120 90" stroke="${c.b}" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M111 84 L140 78 L141 88 L112 92Z" fill="#a8823e"/><path d="M121 82 v8 M131 80 v8" stroke="${c.mt}" stroke-width="2"/><rect x="138" y="76" width="5" height="14" rx="1.5" fill="${c.mt}"/>${dot(143,83,1.6,c.gl,.8)}`,
  porter:(c,k)=>`${shadow}<path d="M92 178 l8 -30 M118 178 l-6 -32" stroke="${c.b}" stroke-width="7"/><path d="M82 150 Q76 112 96 98 L120 104 Q128 130 120 152Z" fill="${c.b}"/>
   <path d="M110 108 L114 30 M150 112 L150 30 M110 30 h40 M112 70 h38" stroke="${c.b2}" stroke-width="4"/>${lan(132,34,1.5,c,k,48)}
   <path d="M86 98 Q86 76 100 74 Q112 76 108 98Z" fill="${c.b2}"/><ellipse cx="96" cy="90" rx="6" ry="7" fill="#000"/>${glint(95,89,c)}<path d="M80 120 L62 178" stroke="${c.mt}" stroke-width="3"/>`,
