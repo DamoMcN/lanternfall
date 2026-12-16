@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
 
