@@ -27,6 +27,7 @@ Damon's ideas, collected but not scheduled. Move a card to Next when Damon picks
 - More light factions on the map (Candle Saints, Soot & Brass) [[more-light-factions]]
 - Dark factions as AI that live in the dark [[dark-ai-factions]]
 - Day/night cycle: nights when the dark grows stronger [[day-night-cycle]]
+- Multiplayer on a shared world map: claim regions, diplomacy or war when players meet [[multiplayer-world-map]]
 
 ## Backlog
 - Campaign: one persistent map across ~4 regions [[campaign]]
