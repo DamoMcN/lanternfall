@@ -44,3 +44,8 @@ Template:
 - **Asked:** "go ham" with what PixiJS can do.
 - **Decided:** did the visible wins first (bloom, colour grade, lamp shadows, water, wind, embers) rather than moving units/trees/buildings onto the GPU, because that move changes nothing on screen and costs the most tokens; it stays next on the board for performance. Shadows point away from the nearest Watch lamp (beacons, lamp posts, bearers, captured lighthouses). `?nofx` turns off bloom and grade; `?canvas` turns off the GPU layer.
 - **Shipped:** 4b92a57 on `claude/pixi-renderer`.
+
+## 2026-12-16: Desktop game build
+- **Asked:** make it an actual game rather than a webpage; do it now rather than at the end.
+- **Decided:** use the Electron wrapper that already existed in `desktop/` (added on the PR 3 branch) instead of a new one. It now starts fullscreen, plays sound without a click and ignores the GPU blocklist. Steam hooks, signing and an installer are left for near the end. Also: glow brightness went back and forth with Damon; he wants the hero and beacon bright, so big glows sit between the first and second passes.
+- **Shipped:** 49a74a6 on `claude/pixi-renderer`. The packaged exe ran at 60 fps with every effect on Damon's AMD Radeon laptop GPU.

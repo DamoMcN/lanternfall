@@ -16,6 +16,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
+- Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
 - Balance pass: Lamplighters vs Gloam win rates across all three difficulties
 
@@ -28,3 +29,4 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Firebreaks (key G)
 - Renamed to Lanternfall
 - Project log, roadmap and brain files
+- Desktop .exe (Electron, fullscreen, GPU) on `claude/pixi-renderer`
