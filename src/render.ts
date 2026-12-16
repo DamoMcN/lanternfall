@@ -669,9 +669,9 @@ export class Renderer {
       if (e.flipS === undefined) e.flipS = flip;
       const want = Math.abs(sdx) > 0.3 ? flip : Math.sign(e.flipS) || 1; e.flipS += Math.max(-1, Math.min(1, (want - e.flipS))) * Math.min(1, this.dt * 9);
       const fs = Math.abs(e.flipS) < 0.15 ? Math.sign(e.flipS || 1) * 0.15 : e.flipS, dir = Math.sign(fs);
-      // mounts gallop with a gentle bob and pitch; people walk with a small sway
-      const mount = u.shape === 'knight' || u.shape === 'colossus', ph = (this.t + e.id) * (mount ? 7 : 9);
-      const bobY = e.moving ? (mount ? Math.abs(Math.sin(ph)) * 2.2 : Math.abs(Math.sin(ph)) * 1.2) * z : 0, rot = e.moving ? (mount ? Math.sin(ph * 2) * 0.025 : Math.sin(ph) * 0.045) : 0;
+      // people walk with a small sway; mounts, machines, boats and fliers glide without wobbling
+      const steady = u.domain !== 'ground' || ['knight', 'colossus', 'siege', 'boat', 'bigship'].includes(u.shape), ph = (this.t + e.id) * 9;
+      const bobY = e.moving && !steady ? Math.abs(Math.sin(ph)) * 1.2 * z : 0, rot = e.moving && !steady ? Math.sin(ph) * 0.045 : 0;
       this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot, 0, 1, e.hitFlash! > 0); return;
     }
     c.save(); c.translate(px, py); c.scale(flip * z, z);
