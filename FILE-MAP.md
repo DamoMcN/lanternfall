@@ -43,6 +43,79 @@ Last checked: 2026-12-17, against `main` at commit `4b95a35` (PR #12).
 | `index.html` | **The whole game in one self-contained file** (~900 KB). Open it in a browser to play. Rebuild with `node build.mjs` after changing `src/`. |
 | `dbg.html` | Old unminified debug build (still titled "Lanternfall: Wild"), used by `tools/prof.mjs` and `tools/rprof.mjs` for profiling. **Stale**; nothing regenerates it. |
 
+## How the game's files fit together
+
+### Who imports whom
+An arrow means "uses". Files lower down never import files higher up: `data.ts` and `map.ts` sit at the bottom and import nothing from the game.
+
+```mermaid
+graph TD
+  main[main.ts<br/>HUD, input, game loop] --> menu[menu.ts<br/>title, Skirmish, Settings]
+  main --> game[game.ts<br/>simulation]
+  main --> ai[ai.ts<br/>rival AI]
+  main --> render[render.ts<br/>drawing]
+  main --> audio[audio.ts<br/>sound]
+  main --> behaviour
+  main --> data
+  main --> map
+
+  ai --> game
+  ai --> data
+  game --> dark[dark.ts<br/>swarm + Taken]
+  game --> behaviour[behaviour.ts<br/>unit rules]
+  game --> path[path.ts<br/>A*]
+  game --> data[data.ts<br/>stats]
+  game --> map[map.ts<br/>map gen, N]
+  dark -.types.-> game
+  dark --> map
+
+  render --> game
+  render --> gpu[gpu.ts<br/>PixiJS / WebGL]
+  render --> sprites[sprites.ts]
+  render --> gloam[gloam.ts<br/>Angler art]
+  render --> data
+  render --> map
+  render --> menu
+  sprites --> watch[art/watch.js]
+  sprites --> taken[art/taken.js]
+  gpu --> pixi[(pixi.js +<br/>pixi-filters)]
+  gpu --> menu
+  menu --> map
+  path --> map
+  behaviour --> data
+```
+(GitHub draws this as a diagram. In a plain text editor, read each `A --> B` line as "A uses B".)
+
+### The three layers
+1. **Rules and data** (no game state): `data.ts` (what every unit and building is), `map.ts` (what the world looks like, and the global map size `N`), `behaviour.ts` (default unit habits).
+2. **Simulation** (the game state, no drawing): `game.ts` owns everything that exists in a match. It creates and runs `dark.ts` (the neutral monsters) and calls `path.ts` for routes. `ai.ts` sits beside it and plays the rival side by giving the same orders a player would.
+3. **Presentation** (reads the state, never changes the rules): `render.ts` draws a frame from `game.ts`; `gpu.ts` puts it on the graphics card; `sprites.ts` + `art/*.js` + `gloam.ts` supply the pictures; `audio.ts` makes sound; `main.ts` and `menu.ts` are the screens and controls.
+
+### One frame of play (`main.ts` → `frame()`)
+1. The browser calls `frame()` about 60 times a second.
+2. `main.ts` advances the simulation in fixed 1/30 s steps: `game.update(step)` then `ai.update(step)`. Inside `game.update`, `dark.update` runs the swarm and Taken, and units ask `path.ts` for routes.
+3. `R.draw(dt)` (render.ts) draws the world into an offscreen canvas, then `gpu.ts` adds ground, darkness and glow on the GPU. The HUD canvas goes on top.
+4. Mouse and keys (in `main.ts`) turn into orders on `game.ts` (move, attack, build...).
+
+### How the simulation talks back
+`game.ts` never touches the screen or speakers. It calls `game.onEvent(type, data)`, and `main.ts` handles it in `onGameEvent`: it plays a sound (`audio.ts`), shows a banner or message, adds a minimap ping (`render.ts`) or refreshes the command card. Examples: `built`, `trained`, `attacked`, `tier`, `eventstart` (Blood Moon, storm...), `swarmraid`, `tallone`, `snatched`, `sfx`. To add a new alert, fire an event in `game.ts`/`dark.ts` and handle it there.
+
+### Where to make common changes
+| You want to... | Change | Also touches |
+|---|---|---|
+| Rebalance a unit or building | `data.ts` | nothing else, usually |
+| Add a new unit | `data.ts` (stats), `art/watch.js` or `taken.js` (look), the building's `trains` list in `data.ts` | `behaviour.ts` if it's a new category |
+| Change how units fight, move or gather | `game.ts` | `behaviour.ts` for automatic decisions |
+| Change the rival's strategy | `ai.ts` | |
+| Change monsters, caves, Blood Moon | `dark.ts` | event timing is in `game.ts` |
+| Change map shapes or sizes | `map.ts` | `menu.ts` (previews, size buttons) |
+| Change how things look | `render.ts`, `gpu.ts` (light/dark/glow), `art/*.js` | |
+| Change HUD, hotkeys, panels | `main.ts` and `index.html` (markup/CSS) | |
+| Change menus | `menu.ts` and `index.html` | |
+
+### Build and ship chain
+`src/*.ts` → `build.mjs` (esbuild) → inlined into `index.html` template → **`dist/index.html`** → copied by `desktop/prep.mjs` → Electron app in `desktop/out/`. Test scripts in `tools/` open `dist/index.html` and reach into the game through `window.__lw` (set in `main.ts`).
+
 ## `src/`: the browser game (TypeScript, ~6,000 lines)
 Everything is drawn in code (no image files) and all sound is synthesised. The simulation and the drawing are kept apart.
 

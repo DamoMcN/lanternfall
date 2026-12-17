@@ -133,3 +133,8 @@ Template:
 - **Asked:** map out all the files so other AIs can find their way around.
 - **Decided:** a new `FILE-MAP.md` in the repo root (linked from BRAIN.md) covering every folder and file, its status (live, paused, stale), the factions' code names vs design names, and which branches still hold unmerged work. Flagged stale bits rather than fixing them: `tools/` hard-code the old `/home/user/lw` path and some assume 128 maps; `dist/dbg.html` is an old debug build. The project's shared files folder (outside the repo) got its own map at `notes/file-map.md` there.
 - **Shipped:** this commit.
+
+## 2026-12-17: File map, part 2: how the files connect
+- **Asked:** describe what the files do and the relationships between them too.
+- **Decided:** added a "How the game's files fit together" section to FILE-MAP.md, built from the actual imports: a Mermaid import diagram (GitHub renders it), the three layers (data, simulation, presentation), what happens in one frame, how `game.onEvent` carries alerts to the UI and sound, a "where to change what" table, and the build-to-desktop chain.
+- **Shipped:** this commit (same PR).
