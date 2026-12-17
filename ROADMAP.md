@@ -27,6 +27,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- File map for other AIs (FILE-MAP.md)
 - Dark threats: swarm caves and holes (Angler placeholder), 3-minute Blood Moon, Taken as a small AI faction in pits, snatchers that follow light, Kitelight decoys, Candle Saints stand-in rival, flare spares light factions
 - Explore command with a drag-a-box border
 - Lantern Scout: fast HQ unit with a big light, works alone (from Damon's sketch)

@@ -7,6 +7,7 @@ Read this first, then follow the links you need.
 - [PROJECT-LOG.md](PROJECT-LOG.md): append-only history of every session: what was asked, what was decided and why, what shipped. Read the last few entries before starting work.
 - [ROADMAP.md](ROADMAP.md): the board. Headings are columns, bullets are cards, `[[name]]` opens the full brief in `briefs/name.md`.
 - [README.md](README.md): how to build and where the source lives.
+- [FILE-MAP.md](FILE-MAP.md): every file and folder, what it is, and whether it's current. Start here if you're new.
 
 ## Standing rules
 1. **Before a session ends, append to PROJECT-LOG.md.** Use the template at the top of that file. Never edit or delete earlier entries; if something was wrong, add a new entry that corrects it.
