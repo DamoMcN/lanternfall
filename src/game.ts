@@ -903,7 +903,7 @@ export class Game {
       // pause while the followers fight, but never stall for long (enemies may be out of reach)
       if (foe && (e.haltT || 0) < 10) {
         e.haltT = (e.haltT || 0) + dt; e.path = undefined;
-        if (u.attack && e.cd! <= 0) { const t = this.findTarget(e, u.attack.range + 0.3); if (t) { e.facing = Math.atan2(t.y - e.y, t.x - e.x); this.attack(e, t, u.attack); } }
+        if (u.attack && e.cd! <= 0) { const t = this.findTarget(e, u.attack.range + 0.3, c => this.lineOfFire(e, c, u.attack!)); if (t) { e.facing = Math.atan2(t.y - e.y, t.x - e.x); this.attack(e, t, u.attack); } }
         return;
       }
       if (!foe) e.haltT = Math.max(0, (e.haltT || 0) - dt * 2); else if ((e.haltT || 0) < 16) e.haltT = (e.haltT || 0) + dt; else e.haltT = 0;
@@ -1052,8 +1052,9 @@ export class Game {
       if (alt && alt.id !== t.id) { e.tgt = alt.id; if (e.order!.type === 'attack') { e.order!.target = alt.id; } return; }
       e.path = undefined; e.facing = Math.atan2(t.y - e.y, t.x - e.x); return;
     }
-    if (inRange && !this.lineOfFire(e, t, atk)) { // blocked shot: step closer for a clear line
+    if (inRange && e.cd! <= 0 && !this.lineOfFire(e, t, atk)) { // blocked shot: step closer for a clear line, or pick a target we can see
       if (chase) { if (!e.path) e.lastPos = [t.x, t.y]; this.moveTo(e, t.x, t.y, dt); }
+      else { const alt = this.findTarget(e, atk.range + 0.3, c => this.lineOfFire(e, c, atk)); e.tgt = alt ? alt.id : undefined; }
       return;
     }
     if (inRange) {
@@ -1074,13 +1075,14 @@ export class Game {
     if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame') return true;
     const x0 = e.x, y0 = e.y, x1 = t.x, y1 = t.y; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
     const ex = this.tileOf(x0, y0), tx = this.tileOf(x1, y1);
-    let thick = 0;
+    let thick = 0, last = -1;
     for (let k = 1; k < n; k++) {
       const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; const i = this.tileOf(x, y);
+      if (i === last) continue; last = i; // samples every half tile, so count each tile once
       if (i === ex || i === tx) continue;
       if (this.terrain[i] === T_ROCK) return false;
       const o = this.occ[i]; if (o) { const b = this.ents.get(o); if (b && b.kind === 'bldg' && b !== t) return false; }
-      if (this.trees[i] > 0 && ++thick >= 2) return false; // one tree tile is thin cover, two in a row is a wall
+      if (this.trees[i] > 0) { if (++thick >= 2) return false; } else thick = 0; // one tree tile is thin cover, two in a row is a wall
     }
     return true;
   }
@@ -1092,11 +1094,11 @@ export class Game {
   }
   attack(e: Ent, t: Ent, atk: AttackDef) {
     let mult = 1 + (e.rank || 0) * 0.12 + this.players[e.owner]?.dmgBonus || 0;
-    const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
     if (e.owner < 2 && this.players[e.owner].faction === 'G') { const i = this.tileOf(e.x, e.y); if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) mult += 0.15; if (this.event?.kind === 'eclipse') mult += 0.25; }
     if (e.owner < 2 && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
     if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
     if (this.mut.glassCannons) mult *= 2;
+    const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
     e.cd = atk.cd; e.atkAnim = 0.25;
     if (atk.proj) {
       const dist = Math.hypot(t.x - e.x, t.y - e.y);
