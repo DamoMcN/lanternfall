@@ -222,3 +222,7 @@ Template:
 ## 2026-12-20 11:50 · Ink & Ember art for the new systems buildings
 - Asked: Damon approved the new-building mockups (https://claude.ai/artifact/SNEeEY6ukF241o8RywY6xW) "for now"; he expects to redo them later.
 - Shipped: hand art for Stables, Infirmary, Lantern Farm, Hearth Tavern, Lamp Chapel and Hearth Hall in src/art/ink.js (from concept-art/ink-ember/bld.part.js). The metal vein drawing exists on the sheet only; resource nodes still use their old drawing.
+### 2026-12-20 Command card tabs, train from anywhere, small-window HUD
+- Asked (Damon): category tabs for the buildings, a way to train units without selecting the building, and a HUD that fits small windows (his screenshot showed the card's 4th row cut off).
+- Decided: tabs on the command card: Orders / Economy / Military / Defence / Support (workers only) and Train (no selection or units selected). Categories come from building role. Train picks the producer with the shortest queue. The bottom HUD scales down with the window (zoom, min 0.55).
+- Shipped: branch claude/systems-ui-tabs, stacked on claude/systems-sanity.
