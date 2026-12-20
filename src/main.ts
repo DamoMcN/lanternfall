@@ -243,7 +243,7 @@ function updateSquads() {
       const shown = all.slice(0, 14);
       tray = '<div class="tray">' + shown.map(u => {
         const lead = u === r.leader;
-        const into = (j: number) => !lead && j >= 0 && j < rows.length && (u.u!.solo ? !rows[j].leader : !rows[j].hero || !!rows[j].leader?.u!.bearer); // solo units (scouts) never join; a hero that can't lead takes no units
+        const into = (j: number) => !lead && j >= 0 && j < rows.length && (u.u!.solo ? !rows[j].leader : !rows[j].hero || !!(rows[j].leader?.u!.bearer || rows[j].leader?.officer)); // solo units (scouts) never join; a hero that can't lead takes no units
         const up = into(i - 1), dn = into(i + 1);
         return `<div class="ch${lead ? ' lead' : ''}${R.selection.has(u.id) ? ' act' : ''}" data-u="${u.id}" title="${u.u!.name}${lead ? ' (leads this squad)' : ''}"><img src="${unitPic(u.key!, f, 38)}">${hb(u)}${up ? `<span class="ar up" data-mv="${u.id}" data-to="${i - 1}">▲</span>` : ''}${dn ? `<span class="ar dn" data-mv="${u.id}" data-to="${i + 1}">▼</span>` : ''}</div>`;
       }).join('') + (all.length > shown.length ? `<div class="more">+${all.length - shown.length}</div>` : '') + '</div>';
@@ -303,8 +303,8 @@ function cardButtons(): Btn[] {
       out.push({ key: 'G', label: 'Firebreak', tip: `<b>Firebreak</b> (${best.u!.name})<br>Click and drag to lay a line of cold water-light up to ${sp.len} tiles long. Fire can't spread across it for 3 minutes.<br>Fliers lay longer lines and recharge faster (${sp.cd}s).${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / sp.cd : undefined, act: () => { R.targeting = 'firebreak'; R.fbStart = null; amoveMode = patrolMode = false; } });
     }
     // bearers & formations
-    const bearers = units.filter(u => u.u!.bearer), shielders = bearers.filter(u => u.u!.ability === 'shield');
-    const nonLeaders = units.filter(u => !u.u!.solo && !(u.u!.bearer && (u.nFollow || 0) > 0));
+    const bearers = units.filter(u => u.u!.bearer || u.officer), shielders = bearers.filter(u => u.u!.ability === 'shield');
+    const nonLeaders = units.filter(u => !u.u!.solo && !((u.u!.bearer || u.officer) && (u.nFollow || 0) > 0));
     if (nonLeaders.length && !(units.length === 1 && bearers.length === 1)) out.push({ key: 'J', label: 'Follow', tip: '<b>Follow a bearer</b><br>Click one of your bearers: these units ring up inside its light and move with it. Shortcut: right-click the bearer.', act: () => { R.targeting = 'follow'; amoveMode = patrolMode = false; } });
     if (shielders.length) {
       const best = shielders.reduce((a, b) => ((a.shieldCd || 0) <= (b.shieldCd || 0) ? a : b)); const cd = Math.max(0, best.shieldCd || 0);
@@ -404,16 +404,19 @@ function setupQueueDrag() {
 }
 function updateSelPanel() {
   if (qDrag) return; // don't rebuild under a drag
-  const sel = selected(); const el = $('selinfo');
+  const sel = selected(); const el = $('selinfo'); const prevH = el.dataset.h; el.dataset.h = '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
     const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
-      el.innerHTML = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>
+      const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
       <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
+      if (prevH !== html) el.innerHTML = html; el.dataset.h = html;
+      const rb = document.getElementById('renameBtn'); if (rb) rb.onclick = () => { const n = window.prompt('Name this person', e.name || ''); if (n) { game.renameUnit(e.id, n); updateSelPanel(); } };
+      const pb = document.getElementById('promoteBtn'); if (pb) pb.onclick = () => { if (game.promote(e.id)) updateSelPanel(); };
     } else if (e.kind === 'bldg') {
       const b = e.b!;
       let q = '';
@@ -488,7 +491,7 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   const workers = units.filter(u => u.u!.worker), others = units.filter(u => !u.u!.worker);
   const ti = game.tileOf(wx, wy);
   if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
-  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
+  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && (tgt.u!.bearer || tgt.officer) && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
   if (workers.length) {
     if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
     else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
@@ -535,7 +538,7 @@ function setupInput() {
     if (R.targeting === 'firebreak' || R.targeting === 'explore') { R.fbStart = [wx, wy]; return; }
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
-      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
+      if (t && t.kind === 'unit' && t.owner === game.human && (t.u!.bearer || t.officer)) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
       else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
