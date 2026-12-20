@@ -6,7 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Ink & Ember art style, first pass (Settings > Art style): 4 units + modular Beacon Hall redrawn, ink-hatched darkness, paper grain
+- Ink & Ember for the whole roster: everything without a hand-drawn version is inked automatically (Watch, Candle Saints in wax red, Taken)
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
@@ -16,7 +16,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
-- Ink & Ember: redraw the rest of the Watch and Taken rosters and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
+- Ink & Ember: hand-redraw more units one by one (proportions, faces); modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
 - Balance pass: Watch vs Candle Saints win rates and swarm pressure across all three difficulties
@@ -29,6 +29,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Ink & Ember art style, first pass (PR 14): Settings > Art style, 4 units + modular Beacon Hall hand-inked, ink-hatched darkness, paper grain
 - Dark threats: swarm caves and holes (Angler placeholder), 3-minute Blood Moon, Taken as a small AI faction in pits, snatchers that follow light, Kitelight decoys, Candle Saints stand-in rival, flare spares light factions
 - Explore command with a drag-a-box border
 - Lantern Scout: fast HQ unit with a big light, works alone (from Damon's sketch)

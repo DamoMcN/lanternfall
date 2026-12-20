@@ -17,10 +17,27 @@ const cache = new Map<string, HTMLCanvasElement | null>();
 
 // test build: the Candle Saints are drawn as the Watch in wax-red and bone until they get their own art
 const SAINTS_PAL = { ...WATCH_PAL, bg: '#080606', g1: '#100c0b', g2: '#1a1312', b: '#241918', b2: '#4a1c1a', gl: '#ffd9a0', ac: '#7e1a16', bo: '#e6dccb', mt: '#4e4440' };
+// Ink & Ember palettes for drawings that are inked automatically (outline, wobble, hatching on the shadow side)
+const INKW_PAL = { ...WATCH_PAL, b: '#3a2e24', b2: '#7a5636', mt: '#7a7e86', ac: '#b8452c', bo: '#e6d9b8', gl: '#f2a541' };
+const INKT_PAL = { ...TAKEN_PAL, b: '#121010', b2: '#26221f' };
+const INKS_PAL = { ...INKW_PAL, b: '#3a2a26', b2: '#8a2a22', ac: '#e6dccb', bo: '#efe6d4', mt: '#8a7a70', gl: '#ffd9a0' };
+const AUTO_DEFS = `<filter id="sil"><feComponentTransfer in="SourceAlpha"><feFuncA type="discrete" tableValues="0 0 0 1 1"/></feComponentTransfer><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>`
+  + `<filter id="inkAuto" x="-10%" y="-10%" width="120%" height="120%"><feComponentTransfer in="SourceAlpha" result="th"><feFuncA type="discrete" tableValues="0 0 0 1 1"/></feComponentTransfer><feMorphology in="th" operator="dilate" radius="1.7" result="dil"/><feFlood flood-color="#15100c"/><feComposite in2="dil" operator="in" result="ol"/><feMerge result="m"><feMergeNode in="ol"/><feMergeNode in="SourceGraphic"/></feMerge><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="m" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>`
+  + `<filter id="inkAutoT" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="turbulence" baseFrequency="0.09" numOctaves="2" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G"/></filter>`
+  + `<style>.ik [fill]:not([stroke]):not([fill^="url"]):not([fill="none"]):not(circle){stroke:#15100c;stroke-width:1.6;stroke-linejoin:round}</style>`;
+/** Wraps a classic concept drawing so it reads as Ink & Ember. */
+function autoInk(body: string, taken: boolean) {
+  if (taken) return `<g filter="url(#inkAutoT)">${body}</g>`;
+  return `<defs><mask id="silm" maskUnits="userSpaceOnUse" x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}"><g filter="url(#sil)">${body}</g></mask></defs>`
+    + `<g filter="url(#inkAuto)"><g class="ik">${body}</g><g mask="url(#silm)"><rect x="104" y="${VB.y}" width="${VB.x + VB.w - 104}" height="${VB.h}" fill="url(#hatch)" opacity=".55"/></g></g>`;
+}
 function artFor(f: string, key: string): any {
-  if (SETTINGS.style === 'ink' && f !== 'S') { // Ink & Ember: hand-inked drawings where they exist
-    const ink: any = f === 'L' ? INK_L : INK_G; const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
+  if (SETTINGS.style === 'ink') { // Ink & Ember: hand-inked drawings where they exist, the classic ones inked automatically otherwise
+    const ink: any = f === 'L' ? INK_L : f === 'G' ? INK_G : {}; const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
     if (ink[k]) return { fn: ink[k], k, pal: f === 'L' ? WATCH_PAL : TAKEN_PAL, defs: INK_DEFS, K: 'I', ink: true };
+    const set: any = f === 'G' ? TAKEN : WATCH;
+    if (set[k]) { const fn = set[k], pal = f === 'G' ? INKT_PAL : f === 'S' ? INKS_PAL : INKW_PAL, K = f === 'G' ? 'B' : 'A';
+      return { fn: (c: any, _k: string, l: number) => autoInk(fn(pal, K, l), f === 'G'), k, pal, defs: (f === 'G' ? TAKEN_DEFS : WATCH_DEFS) + INK_DEFS + AUTO_DEFS, K, auto: true }; }
   }
   if (f === 'S') { const a = artFor('L', key); return a && { ...a, pal: SAINTS_PAL }; }
   const set: any = f === 'L' ? WATCH : TAKEN;
@@ -34,7 +51,7 @@ export function sprite(f: string, key: string, lvl = 1, px = 200, mods = ''): HT
   const a = artFor(f, key); if (!a) return null;
   const L = LEVELLED.has(a.k) || (a.ink && a.k === 'beacon') ? Math.max(1, Math.min(3, lvl)) : 1;
   if (!a.ink) mods = '';
-  const id = f + ':' + a.k + ':' + L + ':' + px + ':' + (a.ink ? 'i' : '') + mods;
+  const id = f + ':' + a.k + ':' + L + ':' + px + ':' + (a.ink ? 'i' : a.auto ? 'a' : '') + mods;
   if (cache.has(id)) return cache.get(id)!;
   cache.set(id, null);
   const body = a.fn(a.pal, a.K, L, mods);
