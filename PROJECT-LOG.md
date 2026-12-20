@@ -237,3 +237,8 @@ Template:
 - Asked (Damon): why so many workers struggled with sanity; suggested the HQ gets comfort slots with a weaker built-in comfort building. Later idea (not built): comfort buildings get a capacity, military units prefer some types, workers accept any (recorded in ideas.md).
 - Decided: Beacon Hall has a built-in Common Room (1.0 sanity, 10 tiles) and a Hearth Annex add-on (1.6, 13 tiles). Sanity numbers kept soft: the harsh numbers still gave 350 to 430 breakdowns per 30-minute match even with the Common Room.
 - Shipped: on claude/systems-tuning (PR 26). Art for the Common Room/Annex on the hall is not drawn yet.
+
+### 2026-12-20 Building windows (Stellaris-style)
+- Asked (Damon): each building's UI should open as its own window on screen, like Stellaris, instead of everything sitting in the bottom panel. Mockups first.
+- Decided: three layouts mocked up (https://claude.ai/artifact/YQh2m7Ty6c2XfKXrhoNPKB): docked left, floating windows, tabbed side drawer. Damon picked **floating windows**. Clicking one of your buildings opens its window (Train / Upgrades / Info tabs, queue at the bottom); drag by the title bar; several can be open; minimise to a tray under the resources; double-click the title bar to jump to the building; Esc closes the top window; a window remembers its spot per building type. The bottom info panel only shows for units and things you inspect (enemy buildings, resources, map objects). Resources moved to a bar at the top left. Building hotkeys go to the top window only while no units are selected, so unit keys never train by surprise.
+- Shipped: branch claude/project-thread-wrbltz, stacked on claude/systems-tuning (PR 26).

@@ -119,6 +119,7 @@ body[data-faction=G] #top{border:0}
 .qi.drop{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
 #tip{right:14px;bottom:262px;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge);border-radius:8px;color:var(--ink)}
 #modehint{bottom:262px}
+
 #msgs{top:70px}
 #squads{position:fixed;left:22px;top:70px;max-height:calc(100vh - 360px);z-index:7;display:flex;flex-direction:column;gap:10px;user-select:none}
 body.sandbox #squads{left:280px}
@@ -197,6 +198,37 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
 #sandbox button{background:rgba(255,255,255,.05);border:1px solid #4a3a2a;color:#e6d7b8;border-radius:6px;padding:4px 7px;font:12px Georgia,serif;cursor:pointer;min-height:26px}
 #sandbox button.on{border-color:#f0b070;color:#ffe2b0;background:rgba(240,170,90,.16)}
 #sandbox .hint{font-size:11px;color:#9a8a70;margin:2px 0 8px}
+
+/* ===== building windows (floating, draggable; Damon picked layout B 2026-12-20) */
+#restab{left:16px;top:10px;bottom:auto;border:2px solid var(--edge);border-radius:8px;padding:5px 18px;font-size:17px}
+#top{top:54px}#msgs{top:104px}
+#card{grid-template-rows:auto}
+#selinfo{border-radius:10px}
+#squads{top:64px;max-height:calc(100vh - 380px)}
+body.wtray #squads{top:104px}
+#wtray{position:fixed;left:16px;top:58px;display:none;gap:6px;z-index:7;zoom:var(--ui,1);max-width:calc(50vw - 140px)}
+#wtray .wt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:14px Georgia,serif;padding:5px 12px;background:linear-gradient(var(--pl1),var(--pl2));border:1px solid var(--edge2);color:var(--soft);border-radius:6px;cursor:pointer}
+#wtray .wt:hover{border-color:var(--acc);color:var(--ink)}#wtray .wt.on{color:var(--gold);border-color:var(--acc)}#wtray .wt.min{opacity:.7;font-style:italic}
+#wins{position:fixed;inset:0;pointer-events:none;z-index:8;zoom:var(--ui,1)}
+.bwin{position:absolute;width:440px;pointer-events:auto;display:flex;flex-direction:column;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge2);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.85),inset 0 1px 0 var(--hi);color:var(--ink);font-size:13px}
+.bwin.min{display:none}
+#wins>.bwin:last-child{border-color:var(--edge)}
+.bwin.sel{box-shadow:0 12px 40px rgba(0,0,0,.85),0 0 0 1px var(--acc),inset 0 1px 0 var(--hi)}
+.bw-bar{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--edge2);cursor:move;user-select:none}
+.bw-grip{color:var(--soft);font-size:14px}.bw-t{flex:1;font-size:15px;color:var(--soft)}
+#wins>.bwin:last-child .bw-t{color:var(--gold)}
+.bw-btn{width:28px;height:26px;padding:0;background:transparent;border:1px solid var(--edge2);border-radius:4px;color:var(--soft);font-size:14px;cursor:pointer}
+.bw-btn:hover{border-color:var(--acc);color:var(--ink)}
+.bw-head{display:flex;gap:12px;align-items:center;padding:10px 12px 8px}
+.bw-head .bigico{width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--edge2);border-radius:6px;font-size:34px}
+.bw-hi{flex:1;min-width:0}.bw-hi .nm{font-size:18px}.bw-hi .st{color:var(--soft);font-size:12px}
+.bw-hp{height:6px;width:200px;max-width:100%;background:#2a1d10;border-radius:3px;margin:4px 0 2px}.bw-hp div{height:100%;border-radius:3px}
+.bw-tabs{display:flex;gap:4px;padding:0 12px 8px}.bw-tabs .ctab{flex:none;padding:4px 14px;font-size:13px}
+.bw-body{padding:0 12px 10px;max-height:300px;overflow-y:auto}
+.bw-body.grid{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:70px;gap:6px}
+.bw-body .ds{color:var(--soft);font-style:italic;margin-bottom:6px}.bw-body .st{color:var(--soft);margin-top:4px}
+.bw-q:empty{display:none}.bw-q{padding:8px 12px 10px;border-top:1px solid var(--edge2)}.bw-q .queue{margin:0}
+#tip{z-index:30}
 </style></head><body>
 <canvas id="game"></canvas><div id="vig"></div>
 <div id="menu">
@@ -246,6 +278,7 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
   <div id="tbtns">
     <button class="tb" id="btn-pause" title="Pause (F10)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
+  <div id="wtray"></div><div id="wins"></div>
   <div id="squads"></div><div id="idlebtn"></div>
   <div id="msgs"></div><div id="banner"></div><div id="modehint"></div>
   <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
@@ -258,7 +291,8 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
     <p><b>Squads:</b> the squares at the top left are your squads, one per bearer with units, with your hero first and loose army units last. Click a square to select that squad and open it; double-click to jump to it. Use the ▲ ▼ arrows on a unit to move it to the squad above or below.</p>
     <p><b>Keys:</b> A attack-move · S stop · H hold · P patrol · F hero ability / fire superweapon · G firebreak (hero or flier: drag a line that fire can't cross) · Ctrl+1-9 make group, 1-9 recall (double-tap to jump) · F1 or ` select hero · F2 select army · . idle worker · Space jump to last alert · Home jump to base · Shift queues orders (each queued order is joined by a line) or places several buildings · Click an item in a building's queue to cancel it, drag it to reorder · Esc cancel · F10 pause.</p>
     <p><b>Bearers & formations:</b> Lantern Porters and Lightbearers (Gloom Carriers and Shroudbearers for the Gloam) carry light or darkness; at sea the Lantern Skiff (Eelrider) does the same for ships. Select units and right-click a bearer (or press J) and they follow it in a ring, staying inside its light. M switches a formation between <i>Hold the Light</i> (fight only from inside) and <i>Engage</i>. U releases followers. D raises the tier 2 bearer's shield dome. B opens the Behaviour tab, where you choose what units do on their own.</p>
-    <p><b>Upgrades:</b> select a building: L raises its level (I to III), K/J buy its own upgrades, and at the barracks or den X/C/V research army-wide attack, armour and speed.</p>
+    <p><b>Building windows:</b> click one of your buildings and its window opens: Train, Upgrades and Info tabs, with its queue at the bottom. Drag a window by its title bar, keep several open, minimise them to the tray under the resources, double-click a title bar to jump there, Esc closes the top one. Hotkeys go to the window on top while no units are selected.</p>
+    <p><b>Upgrades:</b> in a building's Upgrades tab: L raises its level (I to III), K/J buy its own upgrades, and at the barracks or den X/C/V research army-wide attack, armour and speed.</p>
     <p><b>Light & dark:</b> Lamplighters build only in their light and slowly lose health in darkness. The Gloam build only in their darkness, heal in shadow, deal +20% damage there and burn in strong light. Burning forests, flares and lightning create light. Kitelights and Murkmoths carry light or darkness with them.</p>
     <table><tr><th>Attack \ Armour</th><th>Light</th><th>Heavy</th><th>Air</th><th>Naval</th><th>Building</th></tr>
     <tr><td>Blade</td><td>130%</td><td>60%</td><td>can't hit</td><td>70%</td><td>35%</td></tr>
