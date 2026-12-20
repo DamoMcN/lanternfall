@@ -404,7 +404,7 @@ function setupQueueDrag() {
 }
 function updateSelPanel() {
   if (qDrag) return; // don't rebuild under a drag
-  const sel = selected(); const el = $('selinfo');
+  const sel = selected(); const el = $('selinfo'); const prevH = el.dataset.h; el.dataset.h = '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
     const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
@@ -414,11 +414,10 @@ function updateSelPanel() {
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
       <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
-      if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+      if (prevH !== html) el.innerHTML = html; el.dataset.h = html;
       const rb = document.getElementById('renameBtn'); if (rb) rb.onclick = () => { const n = window.prompt('Name this person', e.name || ''); if (n) { game.renameUnit(e.id, n); updateSelPanel(); } };
       const pb = document.getElementById('promoteBtn'); if (pb) pb.onclick = () => { if (game.promote(e.id)) updateSelPanel(); };
     } else if (e.kind === 'bldg') {
-      el.dataset.h = '';
       const b = e.b!;
       let q = '';
       if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';

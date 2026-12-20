@@ -118,7 +118,7 @@ export class Game {
   spawnUnit(owner: number, key: string, x: number, y: number): Ent {
     const u = UNITS[key];
     const e = this.addEnt({ kind: 'unit', owner, key, u, x, y, hp: u.hp, maxHp: u.hp, order: { type: 'idle' }, queue: [], cd: 0, xp: 0, rank: 0, facing: 0, z: u.domain === 'air' ? 1 : 0, acquireT: Math.random() * 0.5 });
-    if (owner < 2 && !u.hero) e.name = this.makeName();
+    if (owner === this.human && !u.hero) e.name = this.makeName();
     if (u.hero && owner < 2) this.players[owner].heroId = e.id;
     if (owner < 2) this.players[owner].supply += u.supply;
     return e;
@@ -347,7 +347,8 @@ export class Game {
    *  staying inside the bearer's light. Several squads can be ordered at once and each keeps its own bearer. */
   cmdMoveSquads(ids: number[], x: number, y: number, amove = false, queued = false) {
     const units = ids.map(i => this.get(i)).filter(e => e && e.kind === 'unit' && !e.u!.worker) as Ent[];
-    const bearers = units.filter(u => this.isBearer(u));
+    const lead0 = units.filter(u => this.isBearer(u));
+    const bearers = lead0.some(b => !b.officer) ? lead0.filter(b => !b.officer) : lead0; // officers only lead when no bearer is selected
     if (!bearers.length) { for (const u of units) u.squad = undefined; this.cmdMove(ids, x, y, amove, queued); return; }
     // leaders: bearers already leading someone in this selection, plus fresh ground bearers;
     // a flying bearer (kitelight, moth) only leads when nothing else can, otherwise it escorts a squad
@@ -1080,7 +1081,7 @@ export class Game {
   /** Promotion to officer: the player's choice, only open to people who earned rank 3. Officers can lead a squad on their own or beside a bearer. */
   promote(id: number): boolean {
     const e = this.get(id); if (!e || e.owner !== this.human || !this.canPromote(e)) return false;
-    e.officer = true; e.maxHp *= 1.2; e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2);
+    e.officer = true; const d = e.maxHp * 0.2; e.maxHp += d; e.hp += d;
     this.fx.push({ kind: 'rankup', x: e.x, y: e.y, t: 0, life: 1.5, z: e.z }); this.onEvent('sfx', { name: 'rankup', x: e.x, y: e.y }); return true;
   }
   /** An officer leading a squad makes its followers hit a little harder. */
