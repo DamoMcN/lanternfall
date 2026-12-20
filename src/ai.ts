@@ -54,6 +54,8 @@ export class AI {
     const want: [string, number, number][] = [ // role, count, min time
       ['prod', 1, 60], ['light', 1, 90], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
     ];
+    want.push(['farm', 2, 200], ['comfort', 1, 420], ['farm', 4, 700], ['comfort2', 1, 800]);
+    if (tier >= 2) want.push(['comfort3', 1, 0]);
     if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
     if (!broke) for (const [role, n, tmin] of want) {

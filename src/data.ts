@@ -153,6 +153,10 @@ addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, co
 addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'lightbearer'], desc: 'Trains infantry, archers and bearers. Knights now come from the Stables.' }));
 addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
 addB(B({ key: 'infirmary', name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
+addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));
+addB(B({ key: 'tavern', name: 'Hearth Tavern', faction: 'L', size: 3, hp: 900, cost: { t: 150, o: 20 }, time: 30, light: 4, role: 'comfort', desc: 'Warmth and company: restores sanity (+1.5/s) to people within 9 tiles. Comfort only helps people nearby.' }));
+addB(B({ key: 'chapel', name: 'Lamp Chapel', faction: 'L', size: 2, hp: 700, cost: { t: 110, o: 40 }, time: 26, light: 3.5, role: 'comfort2', desc: 'A quiet shrine of lamps: restores sanity (+1.0/s) within 7 tiles and steadies nerves.' }));
+addB(B({ key: 'hearthhall', name: 'Hearth Hall', faction: 'L', size: 3, hp: 1100, cost: { t: 260, o: 80 }, time: 40, tier: 2, light: 5, role: 'comfort3', desc: 'A great communal hall: restores sanity (+2.2/s) within 12 tiles. Tier 2.' }));
 addB(B({ key: 'dockyard', name: 'Dockyard', faction: 'L', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, light: 3, role: 'dock', shore: true, dropoff: true, trains: ['skiff', 'ironclad'], desc: 'Shipyard. Must touch water.' }));
 addB(B({ key: 'aerie', name: 'Kite Aerie', faction: 'L', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, light: 3, role: 'air', trains: ['kitelight', 'flarewing', 'dawnbringer'], desc: 'Launches kites, gyros and zeppelins.' }));
 addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 4, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
@@ -177,7 +181,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'tavern', 'chapel', 'hearthhall'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;

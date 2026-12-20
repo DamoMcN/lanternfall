@@ -175,6 +175,7 @@ function updateHud() {
   $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
   $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
   $('r-m').textContent = 'Metal ' + Math.floor(p.res.m); ($('r-m').parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; // the Gloam have no lines yet
+  const fe = $('r-f'); fe.textContent = 'Food ' + Math.floor(p.food) + ' (' + (p.foodRate >= 0 ? '+' : '') + p.foodRate.toFixed(1) + '/s) · Mood ' + Math.round(p.mood); (fe.parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; fe.style.color = p.food <= 0 ? '#ff7a6a' : p.mood < 40 ? '#ffb347' : '';
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
@@ -336,7 +337,7 @@ function cardButtons(): Btn[] {
       if (bearers.some(b => (b.nFollow || 0) > 0)) out.push({ key: 'U', label: 'Release', tip: 'Release all followers of the selected bearers.', act: () => { for (const b of bearers) game.cmdRelease(b.id); refreshCard(true); } });
     }
     if (units.some(u => u.u!.worker)) {
-      const keysList = 'QWERTYUIOZPN';
+      const keysList = 'QWERTYUIOZPNMXVC';
       BUILD_LIST[f].forEach((k, i) => {
         const b = BLDGS[k]; const locked = b.tier > p.tier;
         out.push({ key: keysList[i], label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
@@ -345,7 +346,7 @@ function cardButtons(): Btn[] {
   } else {
     const b = sel[0];
     if (!b.built) { out.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return out; }
-    const keysList = 'QWERTYUIOZPN';
+    const keysList = 'QWERTYUIOZPNMXVC';
     (b.b!.trains || []).forEach((k, i) => {
       if (k.startsWith('tier')) {
         const need = k === 'tier2' ? 1 : 2; if (p.tier !== need) return; const c = TIER_COST[k];
@@ -431,7 +432,7 @@ function updateSelPanel() {
       const u = e.u!; const a = u.attack;
       const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
-      ${e.down ? `<div class="st enemy">Down${e.inInfirmary ? ' · being treated' : e.carriedBy ? ' · being carried' : ' · ' + Math.ceil(e.downT || 0) + 's left'}</div>` : ''}${own && game.hasLantern(e) ? `<div class="st">Lantern ${e.lmode || 'open'}</div>` : ''}${own && e.morale !== undefined ? `<div class="st">Morale ${Math.round(game.moraleOf(e))}${e.routT! > 0 ? ' · routing' : game.moraleOf(e) < 25 ? ' · shaken' : ''}</div>` : ''}
+      ${e.down ? `<div class="st enemy">Down${e.inInfirmary ? ' · being treated' : e.carriedBy ? ' · being carried' : ' · ' + Math.ceil(e.downT || 0) + 's left'}</div>` : ''}${own && e.san !== undefined ? `<div class="st">Sanity ${Math.round(e.san)}${e.brokeT! > 0 ? ' · ' + (e.brokeKind === 'freeze' ? 'frozen' : e.brokeKind === 'wander' ? 'wandering' : 'fleeing') : e.san < 25 ? ' · fraying' : ''}${(e.traits || []).length ? ' · ' + e.traits!.map(t => t === 'fearsDark' ? 'fears the dark' : t).join(', ') : ''}</div>` : ''}${own && game.hasLantern(e) ? `<div class="st">Lantern ${e.lmode || 'open'}</div>` : ''}${own && e.morale !== undefined ? `<div class="st">Morale ${Math.round(game.moraleOf(e))}${e.routT! > 0 ? ' · routing' : game.moraleOf(e) < 25 ? ' · shaken' : ''}</div>` : ''}
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
       <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${e.carryType === 'm' ? 'Metal' : RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
       if (prevH !== html) el.innerHTML = html; el.dataset.h = html;
