@@ -134,7 +134,7 @@ export class Game {
   }
   recalcSupply() {
     for (const p of this.players) p.cap = 0;
-    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && e.owner < 2) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 6 : 0);
+    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && e.owner < 2) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
     for (const p of this.players) p.cap = Math.min(200, p.cap);
   }
   isEnemy(a: number, b: number) { return a !== b && a >= 0 && b >= 0; }
@@ -522,6 +522,7 @@ export class Game {
   improveInfo(b: Ent, key: string): { cost: Cost; time: number; tier: number; name: string; ok: boolean; why?: string } | null {
     const p = this.players[b.owner]; const f = p.faction;
     if (key === 'lvl') {
+      if (b.b!.role === 'hq') return null; // the HQ's level IS the tier: raised with the Advance button
       const lvl = (b.level || 1) + 1 + b.prod!.filter(q => q.key === 'lvl').length;
       if (lvl > 3) return { cost: { t: 0, o: 0 }, time: 0, tier: 0, name: 'Max level', ok: false, why: 'Already level III' };
       const tier = LEVEL_TIER[lvl];
@@ -1607,6 +1608,7 @@ export class Game {
         if (item.key === 'lvl' || item.key.startsWith('upg:') || item.key.startsWith('res:')) { q.shift(); this.finishImprove(b, item.key); }
         else if (item.key.startsWith('tier')) {
           p.tier = item.key === 'tier2' ? 2 : 3; q.shift();
+          if ((b.level || 1) < p.tier) { b.level = p.tier; b.maxHp *= 1.25; b.hp *= 1.25; } // HQ level = tier
           this.onEvent('tier', { owner: b.owner, tier: p.tier });
           this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#c8ccd4' });
         } else {

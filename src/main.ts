@@ -328,7 +328,7 @@ function cardButtons(): Btn[] {
       if (bearers.some(b => (b.nFollow || 0) > 0)) out.push({ key: 'U', label: 'Release', tip: 'Release all followers of the selected bearers.', act: () => { for (const b of bearers) game.cmdRelease(b.id); refreshCard(true); } });
     }
     if (units.some(u => u.u!.worker)) {
-      const keysList = 'QWERTYUIOZP';
+      const keysList = 'QWERTYUIOZPN';
       BUILD_LIST[f].forEach((k, i) => {
         const b = BLDGS[k]; const locked = b.tier > p.tier;
         out.push({ key: keysList[i], label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
@@ -337,11 +337,11 @@ function cardButtons(): Btn[] {
   } else {
     const b = sel[0];
     if (!b.built) { out.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return out; }
-    const keysList = 'QWERTYUIOZP';
+    const keysList = 'QWERTYUIOZPN';
     (b.b!.trains || []).forEach((k, i) => {
       if (k.startsWith('tier')) {
         const need = k === 'tier2' ? 1 : 2; if (p.tier !== need) return; const c = TIER_COST[k];
-        out.push({ key: keysList[i], label: 'Advance: ' + TIER_NAMES[f][need + 1], tip: `<b>Advance to tier ${need + 1}</b> — ${costStr(c)}<br>Unlocks new units and buildings.`, cost: c, dis: !game.afford(p, c) || b.prod!.some(q => q.key.startsWith('tier')), icon: 'tier', act: () => { game.train(b.id, k); refreshCard(true); } });
+        out.push({ key: keysList[i], label: 'Level ' + ['', 'I', 'II', 'III'][need + 1] + ': ' + TIER_NAMES[f][need + 1], tip: `<b>Raise the HQ to level ${['', 'I', 'II', 'III'][need + 1]} (${TIER_NAMES[f][need + 1]})</b> — ${costStr(c)}<br>Unlocks new buildings and stronger barracks lines. The HQ's level is your tier.`, cost: c, dis: !game.afford(p, c) || b.prod!.some(q => q.key.startsWith('tier')), icon: 'tier', act: () => { game.train(b.id, k); refreshCard(true); } });
         return;
       }
       const u = UNITS[k]; const locked = u.tier > p.tier;
