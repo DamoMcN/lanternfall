@@ -143,3 +143,8 @@ Template:
 - **Asked:** "just do all of the Watch's units and buildings for now" (hand-drawn, not just the automatic inking).
 - **Decided:** one shared spindly Watch figure (slouch hat, hood or bucket helm) reused across units so the roster reads as one people; mustard oilskins, red hat bands, slate roofs, timber and dark stone; every light source is an amber cage lantern or flame. Lamp Post and Watchtower I-III each look clearly different. The Taken and Candle Saints keep the automatic inking for now.
 - **Shipped:** 12 units (Wickling, Glassbow, Brazier Knight, Lantern Scout, Porter, Sunmortar, Colossus, Dawnbringer, Skiff, Ironclad, Kitelight, Flarewing) and 9 buildings (Lamp Post I-III, Watchtower I-III, Barracks, Cottage, Cistern, Dockyard, Aerie, Foundry, Sunforge) in `src/art/ink.js` (generated from concept-art/ink-ember/watch2.mjs in the project files). PR 15.
+
+## 2026-12-20 02:15 · Ink & Ember: Watch hero + defensive watchtowers
+- Asked: Damon said Sister Cinder no longer looked like part of the Watch, and that watchtowers should look bigger and like real (not too advanced) defences.
+- Decided: Cinder redrawn in Watch kit (mustard oilskin, slouch hat with red band and a candle in it, crimson stole with amber stitching, iron pauldron, sword, tall lantern staff) instead of the dark candle-crowned robe that read as Candle Saints. Watchtowers redrawn: I = timber frame with ladder, merlon parapet and stake rows; II = plank-clad tower with arrow slits, hoarding, slate roof and palisade flanks; III = stone base with gate, timber upper, bigger roof, banner and a mounted crossbow. Drawn 40% larger in ink mode (render.ts drawBldgArt).
+- Shipped: on PR #15 (concept-art/ink-ember/watch2.mjs regenerated into src/art/ink.js).

@@ -181,6 +181,19 @@ scout: ()=>`${halo(156,58,40)}${shadow(34)}<g filter="url(#ink)">
  <path d="M92 92 Q72 92 60 84 Q70 104 92 102Z" fill="${C.red}" ${S(2.2)}/>
  <g transform="rotate(10 96 184)">${fig(96,184,.92,{hat:'hood',coat:C.coat,stride:6})}</g>
  <path d="M108 120 Q138 70 156 40" fill="none" ${S(3.5)}/>${arm(104,102,112,116,C.coat,7)}${cage(157,40,.9)}</g>`,
+wick: ()=>`${halo(138,40,58)}${halo(100,110,40)}${shadow(44)}<g filter="url(#ink)">
+ <path d="M58 186 Q62 150 72 118 L90 112 L80 186Z" fill="${C.red}" ${S(3)}/>${hatchP('M58 186 Q62 150 72 118 L78 116 L70 186Z',.5)}
+ <path d="M140 186 L140 36" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M140 186 L140 36" stroke="${C.wood2}" stroke-width="2.4"/>
+ <path d="M140 40 Q150 30 140 22" fill="none" ${S(3)}/>
+ ${fig(100,186,1.12,{coat:C.coat})}
+ <path d="M93 90 L90 168 L98 162 L99 92Z M107 92 L108 162 L116 168 L111 90Z" fill="${C.red}" ${S(2.4)}/>
+ ${[110,124,138,152].map(y=>`<path d="M91 ${y} h7 M108 ${y} h7" stroke="${C.amb}" stroke-width="2"/>`).join('')}
+ <path d="M76 98 Q80 84 96 86 L92 104 Q82 108 76 98Z" fill="${C.iron}" ${S(2.6)}/>${hatchP('M86 88 L96 86 L92 104 L86 104Z',.6)}
+ <path d="M90 88 Q100 94 112 88" stroke="${C.iron2}" stroke-width="5" fill="none"/><path d="M90 88 Q100 94 112 88" stroke="${K}" stroke-width="1.2" fill="none"/>
+ ${arm(112,96,138,112,C.coat,8)}
+ ${arm(86,100,80,132,C.coat,8)}<path d="M80 132 L76 156" stroke="${C.iron}" stroke-width="4"/><path d="M80 132 L76 156" stroke="${K}" stroke-width="1" />
+ <rect x="80" y="33" width="5" height="12" fill="${C.bone}" ${S(1.6)}/>${flame(82.5,32,.5)}
+ ${cage(140,24,1.35)}</g>`,
 porter: ()=>`${halo(104,46,46)}${shadow(34)}<g filter="url(#ink)">
  <path d="M70 156 L74 98 M84 158 L82 100 M70 120 H84 M70 140 H84" ${S(3)} fill="none"/>
  <path d="M76 100 L76 26 L104 26" fill="none" ${S(4)}/><path d="M76 44 L94 26" ${S(2.5)}/>
@@ -241,14 +254,50 @@ lamppost: (c,k,l=1)=>{ const h=[0,100,120,138][l];
  <path d="M98 182 L${l>=2?99:96} ${180-h} Q${l>=2?100:97} ${170-h} ${l>=2?116:112} ${172-h}" fill="none" ${S(l>=2?4.5:4)}/>${l===1?`<path d="M96 172 l-6 -8 M97 150 l5 -6" stroke="${K}" stroke-width="2"/>`:''}
  ${cage(l>=2?116:112,172-h+4,.8)}${l>=2?`<path d="M99 ${190-h} Q98 ${180-h} 84 ${182-h}" fill="none" ${S(4)}/>${cage(84,186-h,.7)}`:''}
  ${l>=3?`<path d="M86 ${170-h} L100 ${150-h} L114 ${170-h}Z" fill="${C.roof}" ${S(2.6)}/>${crow(98,150-h)}`:''}</g>`; },
-watchtower: (c,k,l=1)=>{ const t=[0,70,52,40][l];
- return `${halo(100,t+14,44+l*12)}<ellipse cx="100" cy="180" rx="${30+l*4}" ry="7" fill="url(#hatch)" opacity=".85"/><g filter="url(#ink)">
- ${l===1?`<path d="M80 182 L90 ${t+30} M120 182 L110 ${t+30} M82 160 L118 140 M118 160 L82 140 M86 120 L114 104" ${S(4)} fill="none"/>`
-  :`<path d="M${80-l*2} 182 L88 ${t+30} L112 ${t+30} L${120+l*2} 182Z" fill="${C.wood}" ${S(3)}/>${planks([88,96,104,112],t+34,180)}${hatchP(`M100 ${t+30} L112 ${t+30} L${120+l*2} 182 L100 182Z`,.7)}<path d="M94 182 L95 160 Q100 152 105 160 L106 182Z" fill="#1b130c" ${S(2.4)}/>`}
- ${l>=3?`<path d="M${74} 182 L76 140 H124 L126 182Z" fill="${C.stone}" ${S(2.6)}/>${[150,162,174].map(y=>`<path d="M77 ${y} H123" stroke="${K}" stroke-width="1.3"/>`).join('')}<path d="M94 182 L95 160 Q100 152 105 160 L106 182Z" fill="#1b130c" ${S(2.4)}/>`:''}
- <path d="M80 ${t+30} H120 L118 ${t+8} H82Z" fill="${C.amb}" ${S(3)}/>${flame(100,t+24,.9+l*.12)}<path d="M90 ${t+8} V${t+30} M110 ${t+8} V${t+30}" stroke="${K}" stroke-width="2.6"/><path d="M76 ${t+31} H124" ${S(4.5)}/>
- ${l>=2?`<path d="M72 ${t+9} L100 ${t-20} L128 ${t+9}Z" fill="${C.roof}" ${S(3)}/>${hatchP(`M100 ${t-20} L128 ${t+9} L100 ${t+9}Z`,.6)}`:`<path d="M80 ${t+8} H120" ${S(4)}/>`}
- ${l>=3?`<path d="M100 ${t-20} V${t-40}" ${S(2.4)}/><path d="M100 ${t-40} l18 5 l-18 6z" fill="${C.red}" ${S(1.8)}/>`:''}</g>`; },
+watchtower: (c,k,l=1)=>{ const fy=[0,60,42,28][l], py=fy-24, pl=[0,62,56,48][l], pr=200-pl;
+ const beam=(x1,y1,x2,y2,w=7)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${K}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${C.wood}" stroke-width="${w-3.5}" stroke-linecap="round"/>`;
+ const stakes=(x0,x1,y,n)=>{ let o=''; for(let i=0;i<n;i++){ const x=x0+(x1-x0)*i/(n-1), lean=(x<100?-1:1)*4; o+=`<path d="M${x-3} ${y+4} L${x-2+lean*.5} ${y-12} L${x+1+lean} ${y-20} L${x+3+lean*.5} ${y-12} L${x+3} ${y+4}Z" fill="${C.wood2}" ${S(1.8)}/>`; } return o+`<path d="M${x0-2} ${y-5} H${x1+2}" stroke="${K}" stroke-width="2"/>`; };
+ const logs=(x0,x1,y,h)=>{ let o=''; for(let x=x0;x<x1;x+=8) o+=`<path d="M${x} ${y} V${y-h+6} L${x+4} ${y-h} L${x+8} ${y-h+6} V${y}Z" fill="${C.wood}" ${S(1.8)}/>`; return o+`<path d="M${x0} ${y-h*.45} H${x1}" stroke="${K}" stroke-width="2.4"/><path d="M${x0} ${y-h*.45} H${x1}" stroke="${C.wood2}" stroke-width="1"/>`; };
+ const slit=(x,y,h=12)=>`<path d="M${x-1.8} ${y} V${y+h} H${x+1.8} V${y}Z" fill="#1b130c" ${S(1.4)}/>`;
+ const xl=y=>64+(76-64)*(184-y)/(184-fy), xr=y=>200-xl(y);
+ let o=`${halo(100,py-6,52+l*12)}<ellipse cx="100" cy="182" rx="${54+l*10}" ry="9" fill="url(#hatch)" opacity=".85"/><g filter="url(#ink)">`;
+ // flank defences
+ if (l===1) o+=stakes(28,60,184,5)+stakes(140,172,184,5);
+ else o+=logs(l===3?14:22,62,186,l===3?40:32)+logs(138,l===3?186:178,186,l===3?40:32)+hatchP(`M138 186 V${186-(l===3?40:32)} H${l===3?186:178} V186Z`,.55);
+ // body
+ if (l===1) {
+  o+=beam(70,184,82,fy,5)+beam(130,184,118,fy,5); // back legs
+  const m=(184+fy)/2; o+=beam(xl(184)+4,178,xr(m)-2,m,4.5)+beam(xr(184)-4,178,xl(m)+2,m,4.5)+beam(xl(m)+2,m,xr(fy+4)-2,fy+4,4.5)+beam(xr(m)-2,m,xl(fy+4)+2,fy+4,4.5)+beam(xl(m),m,xr(m),m,4.5);
+  o+=beam(64,184,76,fy,8)+beam(136,184,124,fy,8);
+  o+=`<path d="M94 184 L95 ${fy} M106 184 L105 ${fy}" ${S(2.6)}/>`; for(let y=176;y>fy+4;y-=12) o+=`<path d="M94.5 ${y} H105.5" ${S(2.2)}/>`;
+ } else {
+  if (l===3) { const mid=112; o+=`<path d="M52 186 L60 ${mid} L140 ${mid} L148 186Z" fill="${C.stone}" ${S(3)}/>`;
+   for(const y of [124,136,148,160,172]) o+=`<path d="M${56+(186-y)*0.05} ${y} H${144-(186-y)*0.05}" stroke="${K}" stroke-width="1.3"/>`;
+   for(const [y,a] of [[124,70],[136,82],[148,66],[160,90],[172,74]]) o+=`<path d="M${a} ${y} v12 M${a+26} ${y} v12 M${a+52} ${y} v12" stroke="${K}" stroke-width="1.1"/>`;
+   o+=hatchP(`M100 ${mid} L140 ${mid} L148 186 L100 186Z`,.65)+slit(72,132)+slit(128,132)+`<path d="M90 186 L91 160 Q100 150 109 160 L110 186Z" fill="#1b130c" ${S(2.6)}/>`+`<path d="M90 186 L91 160 Q100 150 109 160 L110 186" fill="none" stroke="${C.iron2}" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+   o+=`<path d="M62 ${mid} L76 ${fy} L124 ${fy} L138 ${mid}Z" fill="${C.wood}" ${S(3)}/>${planks([78,88,98,108,118],fy+4,mid-2)}${hatchP(`M100 ${fy} L124 ${fy} L138 ${mid} L100 ${mid}Z`,.7)}${slit(84,74)}${slit(116,74)}`;
+  } else {
+   o+=`<path d="M62 186 L76 ${fy} L124 ${fy} L138 186Z" fill="${C.wood}" ${S(3)}/>${planks([76,86,96,106,116,126],fy+4,184)}${hatchP(`M100 ${fy} L124 ${fy} L138 186 L100 186Z`,.7)}`;
+   o+=`<path d="M64 ${(fy+186)/2} H136" stroke="${K}" stroke-width="3"/>`+slit(84,76)+slit(116,76)+slit(80,130)+slit(120,130)+`<path d="M91 186 L92 162 Q100 154 108 162 L109 186Z" fill="#1b130c" ${S(2.6)}/>`;
+  }
+ }
+ // platform + brackets
+ o+=beam(76,fy+16,pl+6,fy+2,5)+beam(124,fy+16,pr-6,fy+2,5);
+ o+=`<rect x="${pl}" y="${py+8}" width="${pr-pl}" height="${fy-py-8}" fill="${C.amb}" ${S(2.4)}/>`;
+ for(let x=pl;x<pr-4;x+=12) o+=`<path d="M${x} ${fy} V${py+2} L${x+4} ${py-2} L${x+8} ${py+2} V${fy}Z" fill="${C.wood}" ${S(2)}/>`;
+ o+=hatchP(`M${pl+(pr-pl)*.62} ${py-2} H${pr} V${fy} H${pl+(pr-pl)*.62}Z`,.6)+`<path d="M${pl-4} ${fy} H${pr+4}" ${S(5)}/>`;
+ if (l>=2) o+=`<path d="M${pl} ${fy+5} H${pr}" stroke="${K}" stroke-width="1.6" stroke-dasharray="2 6"/>`;
+ // tops
+ if (l===1) o+=`<path d="M${pl+4} ${fy} V${py-26}" ${S(3)}/>${cage(pl+4,py-30,.95)}<path d="M${pr-4} ${fy} V${py-22}" ${S(2.6)}/><path d="M${pr-4} ${py-22} l16 4 l-16 5z" fill="${C.red}" ${S(1.6)}/>`;
+ else { const ap=py-(l===3?62:44), e=l===3?12:8;
+  o+=`<path d="M${pl+6} ${py} V${py-12} M${pr-6} ${py} V${py-12}" ${S(3)}/>`;
+  o+=`<path d="M${pl-e} ${py-10} L100 ${ap} L${pr+e} ${py-10} Q100 ${py-16} ${pl-e} ${py-10}Z" fill="${C.roof}" ${S(3)}/>${hatchP(`M100 ${ap} L${pr+e} ${py-10} Q118 ${py-15} 100 ${py-14}Z`,.6)}`;
+  o+=`<path d="M${(pl+100)/2} ${(py+ap)/2} L${(pl-e+100)/2+6} ${py-12} M100 ${ap+8} V${py-14} M${(pr+100)/2} ${(py+ap)/2} L${(pr+e+100)/2-6} ${py-12}" stroke="${K}" stroke-width="1.1" opacity=".6"/>`;
+  o+=cage(100,py-12,l===3?.95:.8);
+  if (l===3) o+=`<path d="M100 ${ap} V${ap-14}" ${S(2.4)}/><path d="M100 ${ap-14} l20 5 l-20 7z" fill="${C.red}" ${S(1.8)}/>`
+   +`<path d="M${pr-2} ${py+10} L${pr+32} ${py+6}" ${S(3)}/><path d="M${pr+18} ${py-6} Q${pr+26} ${py+8} ${pr+18} ${py+22}" fill="none" stroke="${K}" stroke-width="4.5"/><path d="M${pr+18} ${py-6} Q${pr+26} ${py+8} ${pr+18} ${py+22}" fill="none" stroke="${C.wood2}" stroke-width="2"/><path d="M${pr+18} ${py-6} L${pr+10} ${py+9} L${pr+18} ${py+22}" fill="none" stroke="${K}" stroke-width="1"/><path d="M${pr+32} ${py+6} l6 -1 l-5 -3z" fill="${C.iron}" ${S(1.2)}/>`;
+ }
+ return o+'</g>'; },
 barracks: ()=>`${halo(70,104,30)}${bsh()}<g filter="url(#ink)">
  <path d="M20 180 L24 104 L176 98 L180 180Z" fill="${C.wood}" ${S(3)}/>${planks([36,50,64,78,122,136,150,164],104,178)}${hatchP('M120 100 L176 98 L180 180 L122 180Z',.7)}
  <path d="M8 108 L60 58 L150 52 L192 100 L176 102 L146 66 L64 72 L24 110Z" fill="${C.roof}" ${S(3)}/><path d="M24 110 L64 72 L146 66 L176 102Z" fill="${C.roof}" ${S(2.4)}/>${hatchP('M24 110 L64 72 L146 66 L176 102Z',.6)}
@@ -366,6 +415,6 @@ return { hall };
 })();
 // the Beacon Hall drawing is 300 wide with its ground at y=262; fit it to the 200 concept box
 const beacon = (c, k, l = 1, mods = '') => `<g transform="translate(100 182) scale(0.6) translate(-150 -262)">${MOD.hall(l, mods ? mods.split(',') : [])}</g>`;
-export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, wick: ART.wick, beacon };
+export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;
