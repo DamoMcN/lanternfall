@@ -450,7 +450,7 @@ function pickAt(sx: number, sy: number): Ent | null {
   for (const e of game.list) {
     if (e.dead) continue; const ti = game.tileOf(e.x, e.y);
     if (e.kind === 'unit') {
-      if (e.owner !== game.human && !game.vis[ti]) continue;
+      if (e.owner !== game.human && (!game.vis[ti] || e.hid)) continue;
       const air = e.u!.domain === 'air';
       const [px, py] = R.cam.toScreen(e.x, e.y); const cy = py - (air ? 48 : 0) * R.cam.zoom - e.u!.size * 30 * R.cam.zoom;
       const r = Math.max(14, e.u!.size * 40) * R.cam.zoom; const d = Math.hypot(sx - px, sy - cy);

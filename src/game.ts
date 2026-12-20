@@ -1170,7 +1170,7 @@ export class Game {
   setLantern(ids: number[], mode: 'open' | 'hooded' | 'out') { let n = 0; for (const id of ids) { const e = this.get(id); if (e && e.owner === this.human && this.hasLantern(e)) { e.lmode = mode; n++; } } if (n) { this.lightTimer = 0; } return n; }
   /** Stealth: in any light you can be seen by anyone whose sight reaches. In the dark you are only spotted within 3 tiles (scouts 4.5), or for a few seconds after you attack. */
   spotRange(e: Ent) { return e.key === 'scout' ? 4.5 : 3; }
-  inDarkHidden(t: Ent): boolean { return t.kind === 'unit' && t.owner < 2 && t.u!.domain !== 'air' && this.eff[this.tileOf(t.x, t.y)] < 0.25 && !(t.revealT! > 0); }
+  inDarkHidden(t: Ent): boolean { return t.kind === 'unit' && t.owner < 2 && this.players[t.owner].faction === 'L' && t.u!.domain !== 'air' && this.eff[this.tileOf(t.x, t.y)] < 0.25 && !(t.revealT! > 0); }
   /** Can observer e pick out t (unit of another side) at all? */
   spots(e: Ent, t: Ent): boolean { if (!this.inDarkHidden(t)) return true; return Math.hypot(e.x - t.x, e.y - t.y) <= this.spotRange(e); }
   contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
