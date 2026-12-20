@@ -174,7 +174,7 @@ function updateHud() {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
   $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
-  $('r-m').textContent = 'Metal ' + Math.floor(p.res.m);
+  $('r-m').textContent = 'Metal ' + Math.floor(p.res.m); ($('r-m').parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; // the Gloam have no lines yet
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
@@ -283,6 +283,7 @@ function moveToSquad(id: number, to: SquadRow | undefined) {
 let cardSig = '';
 function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
 interface Btn { key: string; label: string; icon?: string; tip: string; act: () => void; dis?: boolean; cost?: { t: number; o: number }; prog?: number }
+type Cost2 = { t: number; o: number; m?: number };
 function cardButtons(): Btn[] {
   const sel = selected().filter(e => e.owner === game.human);
   if (!sel.length) return [];
@@ -296,12 +297,11 @@ function cardButtons(): Btn[] {
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
     if (units.some(u => !u.u!.worker)) out.push({ key: 'E', label: 'Explore', tip: '<b>Explore</b> [E]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
-    const upg = units.filter(u => u.u!.upTo);
+    const upKey = units.find(u => u.u!.upTo)?.key; const upg = upKey ? units.filter(u => u.key === upKey) : []; // one kind at a time, so the price is exact
     if (upg.length) {
       const info = game.canUpgradeUnit(upg[0]); const ok = upg.filter(u => game.canUpgradeUnit(u).ok); const to = UNITS[upg[0].u!.upTo!]; const c = upg[0].u!.upCost!;
-      const total = { t: c.t * ok.length, o: c.o * ok.length, m: (c.m || 0) * ok.length };
-      out.push({ key: 'T', label: 'Upgrade: ' + to.name, tip: `<b>Upgrade to ${to.name}</b> — ${costStr(c)} each${ok.length > 1 ? ` (${ok.length} units)` : ''}<br>${to.desc}<br>They keep their name and rank.${!info.ok && info.why ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !ok.length || !game.afford(p, { t: c.t, o: c.o, m: c.m || 0 }), cost: c, act: () => { game.upgradeUnits(ok.map(u => u.id)); refreshCard(true); } });
-      void total;
+      const total: Cost2 = { t: c.t * ok.length, o: c.o * ok.length, m: (c.m || 0) * ok.length };
+      out.push({ key: 'T', label: 'Upgrade: ' + to.name + (ok.length > 1 ? ' ×' + ok.length : ''), tip: `<b>Upgrade to ${to.name}</b> — ${costStr(c)} each${ok.length > 1 ? `<br>${ok.length} units: ${costStr(total)}` : ''}<br>${to.desc}<br>They keep their name and rank.${!info.ok && info.why ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !ok.length || !game.afford(p, total), cost: total, act: () => { game.upgradeUnits(ok.map(u => u.id)); refreshCard(true); } });
     }
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
@@ -364,7 +364,7 @@ function cardButtons(): Btn[] {
       out.push({ key: hk, label: info.name, icon, cost: info.cost, tip: `<b>${info.name}</b> — ${costStr(info.cost)} · ${info.time}s<br>${desc}${!info.ok ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !info.ok || !game.afford(p, info.cost), prog: q ? q.t / q.total : undefined, act: () => { game.train(b.id, key); refreshCard(true); } });
     };
     imp('lvl', 'L', 'lvl', `Raise this ${b.b!.name} to the next level: +25% health, +15% ${f === 'L' ? 'light' : 'darkness'} radius, +20% production speed${b.b!.attack ? ', +20% damage, +0.5 range' : ''}.`);
-    (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJ'[i], 'upg', u.desc));
+    (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJG'[i], 'upg', u.desc));
     if (b.b!.role === 'prod') RESEARCH.forEach((r, i) => imp('res:' + r.key, 'XCV'[i], 'res', r.desc + ` (army-wide, level ${game.players[game.human].research[r.key] + 1} of ${r.max})`));
     if (b.b!.super) out.push({ key: 'F', label: 'FIRE', tip: `<b>${b.b!.name}</b><br>${b.charge! >= SUPER_CHARGE ? 'Ready! Click a target.' : 'Charging: ' + Math.floor(b.charge! / SUPER_CHARGE * 100) + '%'}`, dis: b.charge! < SUPER_CHARGE, prog: b.charge! / SUPER_CHARGE, act: () => { R.targeting = b.b!.super!; } });
   }
@@ -433,7 +433,7 @@ function updateSelPanel() {
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
       ${e.down ? `<div class="st enemy">Down${e.inInfirmary ? ' · being treated' : e.carriedBy ? ' · being carried' : ' · ' + Math.ceil(e.downT || 0) + 's left'}</div>` : ''}${own && game.hasLantern(e) ? `<div class="st">Lantern ${e.lmode || 'open'}</div>` : ''}${own && e.morale !== undefined ? `<div class="st">Morale ${Math.round(game.moraleOf(e))}${e.routT! > 0 ? ' · routing' : game.moraleOf(e) < 25 ? ' · shaken' : ''}</div>` : ''}
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
-      <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
+      <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${e.carryType === 'm' ? 'Metal' : RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
       if (prevH !== html) el.innerHTML = html; el.dataset.h = html;
       const rb = document.getElementById('renameBtn'); if (rb) rb.onclick = () => { const n = window.prompt('Name this person', e.name || ''); if (n) { game.renameUnit(e.id, n); updateSelPanel(); } };
       const pb = document.getElementById('promoteBtn'); if (pb) pb.onclick = () => { if (game.promote(e.id)) updateSelPanel(); };

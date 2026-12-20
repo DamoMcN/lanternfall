@@ -32,7 +32,7 @@ function autoInk(body: string, taken: boolean) {
     + `<g filter="url(#inkAuto)"><g class="ik">${body}</g><g mask="url(#silm)"><rect x="104" y="${VB.y}" width="${VB.x + VB.w - 104}" height="${VB.h}" fill="url(#hatch)" opacity=".55"/></g></g>`;
 }
 // level 2 and 3 forms reuse the base unit's drawing until they get their own
-const UP_ART: Record<string, string> = { warden: 'lampguard', lanternknight: 'brazier', lensbow: 'glassbow', arbalester: 'glassbow', wickrunner: 'porter', hearthporter: 'porter', lighthold: 'lightbearer', lampfather: 'lightbearer', medic: 'wickling' };
+const UP_ART: Record<string, string> = { warden: 'lampguard', witchbreaker: 'lampguard', lensbow: 'glassbow', arbalester: 'glassbow', wickrunner: 'porter', hearthporter: 'porter', lighthold: 'lightbearer', lampfather: 'lightbearer', medic: 'wickling' };
 function artFor(f: string, key: string): any {
   if (f !== 'G' && UP_ART[key]) key = UP_ART[key];
   if (SETTINGS.style === 'ink') { // Ink & Ember: hand-inked drawings where they exist, the classic ones inked automatically otherwise
