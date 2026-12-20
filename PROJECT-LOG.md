@@ -201,3 +201,4 @@ Template:
 
 ## 2026-12-20: Metal PR review fixes
 - The level 3 Lampguard form is named Witchbreaker (key `witchbreaker`), not Lantern Knight: the art thread decided the Watch are crude witch hunters, not knights. It reuses the Lampguard drawing for now. Barracks upgrade hotkeys are K, J and G; a worker carrying metal reads "Metal"; the Upgrade button handles one unit kind at a time and shows the summed price; the Metal counter is hidden for the Gloam.
+- Metal veins: each base's vein is now chosen only if a land route (not crossing water or rock) leads to the HQ, and that route is cleared of trees. A test on 12 small and 8 large random maps found no vein workers could not reach (before this, about 1 in 6 small maps had a vein cut off by water).

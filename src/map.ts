@@ -160,12 +160,31 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
     const p = (dx: number, dy: number) => ({ x: s.x + dx * sign, y: s.y + dy * sign });
     for (const [dx, dy] of [[7, -2], [-2, 8], [9, 7]]) { const q = p(dx, dy); clearArea(terrain, trees, q.x, q.y, 1.5, true); objs.push({ kind: 'seep', x: q.x, y: q.y, data: { amount: 2500 } }); }
     for (const [dx, dy] of [[-8, 2], [3, -9], [-7, -7]]) { const q = p(dx, dy); grove(terrain, trees, q.x, q.y, 3.5, rng); }
-    { // a metal vein near every base, on the first candidate spot that is open ground (not hemmed in by rock or water)
+    { // a metal vein near every base, on open ground that workers can really walk to
       const open = (q: { x: number; y: number }) => { let n = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.round(q.x) + dx, y = Math.round(q.y) + dy; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue; const t = terrain[y * N + x]; if (t !== T_WATER && t !== T_ROCK) n++; } return n; };
-      let best = p(9, -9), bn = -1; for (const [dx, dy] of [[9, -9], [-9, -9], [-10, 8], [10, 10], [0, -12], [-12, 0]]) { const q = p(dx, dy); const n = open(q); if (n > bn) { bn = n; best = q; if (n >= 45) break; } }
+      // land route from the vein to the base (trees are fine, water and rock are not); returns the tiles of the route
+      const route = (q: { x: number; y: number }) => {
+        const sx = Math.round(s.x), sy = Math.round(s.y), qx = Math.round(q.x), qy = Math.round(q.y); const R = 34;
+        const x0 = Math.max(1, Math.min(sx, qx) - R), x1 = Math.min(N - 2, Math.max(sx, qx) + R), y0 = Math.max(1, Math.min(sy, qy) - R), y1 = Math.min(N - 2, Math.max(sy, qy) + R);
+        const par = new Map<number, number>(); const start = qy * N + qx; par.set(start, -1); const queue = [start];
+        for (let h = 0; h < queue.length; h++) {
+          const cur = queue[h]; const cx = cur % N, cy = (cur / N) | 0;
+          if (Math.hypot(cx - sx, cy - sy) <= 8) { const out: number[] = []; for (let c = cur; c !== -1; c = par.get(c)!) out.push(c); return out; }
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+            const nx = cx + dx, ny = cy + dy; if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue; const ni = ny * N + nx; if (par.has(ni)) continue;
+            const t = terrain[ni]; if (t === T_WATER || t === T_ROCK) continue; par.set(ni, cur); queue.push(ni);
+          }
+        }
+        return null;
+      };
+      let best: { x: number; y: number } | null = null, bestRoute: number[] | null = null, bn = -1;
+      for (const [dx, dy] of [[9, -9], [-9, -9], [-10, 8], [10, 10], [0, -12], [-12, 0], [12, 0], [0, 13], [-6, 12], [13, -5]]) {
+        const q = p(dx, dy); if (q.x < 3 || q.y < 3 || q.x > N - 4 || q.y > N - 4) continue; const n = open(q); if (n <= bn || n < 25) continue;
+        const r = route(q); if (!r) continue; best = q; bestRoute = r; bn = n; if (n >= 45) break;
+      }
+      if (!best) { best = p(9, -9); bestRoute = null; }
       clearArea(terrain, trees, best.x, best.y, 2.2, true); objs.push({ kind: 'ore', x: best.x, y: best.y, data: { amount: 1800 } });
-      // a cleared walkway from the vein back to the base, so a grove can never wall the workers out
-      const L = Math.hypot(s.x - best.x, s.y - best.y); for (let d = 0; d < L - 8; d += 1.5) clearArea(terrain, trees, best.x + (s.x - best.x) * d / L, best.y + (s.y - best.y) * d / L, 1.3, true);
+      if (bestRoute) for (const c of bestRoute) clearArea(terrain, trees, c % N, (c / N) | 0, 1.2, true); // trees never wall the workers out
     }
   };
   baseFeatures(starts[0], 1); baseFeatures(starts[1], -1);
