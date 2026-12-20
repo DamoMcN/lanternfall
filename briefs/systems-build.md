@@ -5,6 +5,6 @@ One PR per step, never merged by the builder; the coordinator reviews, then Damo
 2. People basics: names (renameable), ranks to 3, promotion to officer at rank 3, officers lead squads with or without a bearer.  (done, PR open)
 3. Per-squad morale, varied routing, slow recovery + officer Rally.  (done, PR open)
 4. Lantern modes Open/Hooded/Out + stealth spotting rules.  (done, PR open)
-5. Wounded, medics, infirmary (usually downed, sometimes killed).
+5. Wounded, medics, infirmary (usually downed, sometimes killed).  (done, PR open)
 6. Economy: metal, farms, cottages +5 supply, tiers become HQ levels, barracks upgrade lines, Brazier Knight to a Stables.
 7. Sanity and comfort buildings (per faction, nearby only).

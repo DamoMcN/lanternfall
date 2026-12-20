@@ -226,6 +226,7 @@ export class Renderer {
       const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') {
         if (e.owner !== g.human && (!g.vis[ti] || e.hid)) continue;
+        if (e.inInfirmary || e.carriedBy) continue; // inside the Infirmary or on a medic's back
         const air = e.u!.domain === 'air';
         const own = (e.owner === 0 || e.owner === 1) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
         draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
@@ -724,9 +725,9 @@ export class Renderer {
       // people walk with a small sway; mounts, machines, boats and fliers glide without wobbling
       const steady = u.domain !== 'ground' || ['knight', 'colossus', 'siege', 'boat', 'bigship'].includes(u.shape), ph = (this.t + e.id) * 9;
       const bobY = e.moving && !steady ? Math.abs(Math.sin(ph)) * 1.2 * z : 0, rot = e.moving && !steady ? Math.sin(ph) * 0.045 : 0;
-      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot, 0, 1, e.hitFlash! > 0); return;
+      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot + (e.down ? 1.45 * dir : 0), 0, e.down ? 0.7 : 1, e.hitFlash! > 0); return;
     }
-    c.save(); c.translate(px, py); c.scale(flip * z, z);
+    c.save(); c.translate(px, py); c.scale(flip * z, z); if (e.down) { c.rotate(1.45); c.globalAlpha = 0.7; }
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
     const atk = (e.atkAnim || 0) > 0 ? 1 : 0;
     drawShape(c, u.shape, f, pal, this.t + e.id, atk, e);

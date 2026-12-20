@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean; artAs?: string;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean; artAs?: string; medic?: boolean;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -46,6 +46,8 @@ addU(U({ key: 'wickling', name: 'Wickling', faction: 'L', hp: 50, speed: 2.3, co
   attack: { type: 'blade', dmg: 4, range: 0.8, cd: 1.2, targets: G }, sight: 6, desc: 'Worker. Gathers timber and oil, builds lanterns and halls.' }));
 addU(U({ key: 'lampguard', name: 'Lampguard', faction: 'L', hp: 120, speed: 2.1, cost: { t: 60, o: 20 }, time: 14, shape: 'infantry',
   attack: { type: 'blade', dmg: 11, range: 0.9, cd: 1.0, targets: G }, desc: 'Blade infantry. Strong vs light units.' }));
+addU(U({ key: 'medic', name: 'Lamp Medic', faction: 'L', hp: 70, speed: 2.7, cost: { t: 40, o: 30 }, time: 12, shape: 'worker', medic: true, sight: 7,
+  desc: 'Carries the wounded to the Infirmary. Does nothing else: no attack. Fetches downed soldiers by itself.' }));
 addU(U({ key: 'glassbow', name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
@@ -132,6 +134,7 @@ addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cos
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, light: 2.5, role: 'supply', desc: '+10 supply.' }));
 addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
 addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'brazier', 'lightbearer'], desc: 'Trains infantry and knights.' }));
+addB(B({ key: 'infirmary', name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
 addB(B({ key: 'dockyard', name: 'Dockyard', faction: 'L', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, light: 3, role: 'dock', shore: true, dropoff: true, trains: ['skiff', 'ironclad'], desc: 'Shipyard. Must touch water.' }));
 addB(B({ key: 'aerie', name: 'Kite Aerie', faction: 'L', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, light: 3, role: 'air', trains: ['kitelight', 'flarewing', 'dawnbringer'], desc: 'Launches kites, gyros and zeppelins.' }));
 addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 4, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
@@ -156,7 +159,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;
