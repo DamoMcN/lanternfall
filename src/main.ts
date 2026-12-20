@@ -285,14 +285,51 @@ let cardSig = '';
 function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
 interface Btn { key: string; label: string; icon?: string; tip: string; act: () => void; dis?: boolean; cost?: { t: number; o: number }; prog?: number }
 type Cost2 = { t: number; o: number; m?: number };
+type CardTab = 'orders' | 'eco' | 'mil' | 'def' | 'sup' | 'train';
+const TAB_NAMES: Record<CardTab, string> = { orders: 'Orders', eco: 'Economy', mil: 'Military', def: 'Defence', sup: 'Support', train: 'Train' };
+const ROLE_TAB: Record<string, CardTab> = { dropoff: 'eco', supply: 'eco', farm: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
+let cardTab: CardTab = 'orders'; let tabCtx = '';
+/** Which tabs the command card offers for the current selection. Training from anywhere is always there. */
+function cardTabs(): CardTab[] {
+  const sel = selected().filter(e => e.owner === game.human); const units = sel.filter(e => e.kind === 'unit');
+  const t: CardTab[] = [];
+  if (units.length) t.push('orders');
+  if (units.some(u => u.u!.worker)) t.push('eco', 'mil', 'def', 'sup');
+  if (!sel.length || units.length) t.push('train');
+  return t;
+}
+function syncTab() {
+  const tabs = cardTabs(); if (!tabs.length) { cardTab = 'orders'; tabCtx = ''; return; }
+  const ctx = tabs.join(); if (ctx !== tabCtx) { cardTab = tabs[0]; tabCtx = ctx; }
+  if (!tabs.includes(cardTab)) cardTab = tabs[0];
+}
+/** Train a unit at the producer with the shortest queue, without selecting the building. */
+function trainAnywhere(k: string) {
+  const prods = game.list.filter(e => !e.dead && e.kind === 'bldg' && e.owner === game.human && e.built && e.b!.trains?.includes(k));
+  if (!prods.length) return; prods.sort((a, b) => a.prod!.length - b.prod!.length); game.train(prods[0].id, k);
+}
 function cardButtons(): Btn[] {
   const sel = selected().filter(e => e.owner === game.human);
-  if (!sel.length) return [];
+  syncTab();
+  if (!sel.length && cardTab !== 'train') return [];
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   const out: Btn[] = [];
   const units = sel.filter(e => e.kind === 'unit');
   const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
-  if (units.length) {
+  if (cardTab === 'train') {
+    const keys = 'QWERTYUIOZPNMXVC'; const seen = new Set<string>();
+    for (const b of game.list) {
+      if (b.dead || b.kind !== 'bldg' || b.owner !== game.human || !b.built) continue;
+      for (const k of b.b!.trains || []) {
+        if (k.startsWith('tier') || seen.has(k) || !UNITS[k]) continue; seen.add(k);
+        const u = UNITS[k]; const locked = u.tier > p.tier; const n = game.list.filter(e => !e.dead && e.kind === 'bldg' && e.owner === game.human && e.built && e.b!.trains?.includes(k)).length;
+        const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
+        out.push({ key: keys[out.length] || '', label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}<br>Trained at your ${b.b!.name}${n > 1 ? ' with the shortest queue (' + n + ' built)' : ''}.${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => trainAnywhere(k) });
+      }
+    }
+    return out;
+  }
+  if (units.length && cardTab === 'orders') {
     out.push({ key: 'A', label: 'Attack', tip: 'Attack-move: fight anything on the way [A]', act: () => { amoveMode = true; patrolMode = false; } });
     out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
@@ -336,14 +373,16 @@ function cardButtons(): Btn[] {
       out.push({ key: 'M', label: engage ? 'Engage' : f === 'L' ? 'Hold Light' : 'Hold Dark', tip: `<b>Formation mode: ${modeName(engage ? 'engage' : 'hold')}</b><br>${engage ? `Followers chase enemies a little way out of the ${lt}, then come back.` : `Followers only fight from inside the ${lt}, so the ${f === 'L' ? 'dark' : 'light'} can't hurt them.`}<br>Click to switch.`, act: () => { game.setFormationMode(bearers.map(b => b.id), engage ? 'hold' : 'engage'); refreshCard(true); } });
       if (bearers.some(b => (b.nFollow || 0) > 0)) out.push({ key: 'U', label: 'Release', tip: 'Release all followers of the selected bearers.', act: () => { for (const b of bearers) game.cmdRelease(b.id); refreshCard(true); } });
     }
-    if (units.some(u => u.u!.worker)) {
-      const keysList = 'QWERTYUIOZPNMXVC';
-      BUILD_LIST[f].forEach((k, i) => {
-        const b = BLDGS[k]; const locked = b.tier > p.tier;
-        out.push({ key: keysList[i], label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
-      });
-    }
-  } else {
+  }
+  if (units.length && cardTab !== 'orders' && units.some(u => u.u!.worker)) {
+    const keysList = 'QWERTYUIOZPNMXVC'; let n = 0;
+    BUILD_LIST[f].forEach(k => {
+      const b = BLDGS[k]; if ((ROLE_TAB[b.role] || 'sup') !== cardTab) return;
+      const locked = b.tier > p.tier;
+      out.push({ key: keysList[n++] || '', label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
+    });
+  }
+  if (units.length) { /* orders and builds done above */ } else {
     const b = sel[0];
     if (!b.built) { out.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return out; }
     const keysList = 'QWERTYUIOZPNMXVC';
@@ -373,11 +412,16 @@ function cardButtons(): Btn[] {
 }
 function refreshCard(force = false) {
   if (!R) return;
-  const btns = cardButtons(); const p = game.players[game.human];
-  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
+  const btns = cardButtons(); const p = game.players[game.human]; const tabs = cardTabs();
+  const sig = cardTab + tabs.join() + '>' + btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
   if (sig === cardSig && !force) return; cardSig = sig;
   const card = $('card'); card.innerHTML = '';
   const f = p.faction;
+  if (tabs.length > 1 || (tabs.length === 1 && tabs[0] === 'train')) {
+    const bar = document.createElement('div'); bar.className = 'ctabs';
+    for (const t of tabs) { const tb = document.createElement('button'); tb.className = 'ctab' + (t === cardTab ? ' on' : ''); tb.textContent = TAB_NAMES[t]; tb.onclick = ev => { ev.stopPropagation(); cardTab = t; sound.play('ui'); refreshCard(true); }; bar.appendChild(tb); }
+    card.appendChild(bar);
+  }
   for (const b of btns) {
     const el = document.createElement('button'); el.className = 'cb' + (b.dis ? ' dis' : '');
     let icon = '';
@@ -692,7 +736,7 @@ function loadRules() {
     for (const c of CATS) for (const r of c.rules) { const v = saved?.[c.key]?.[r.key]; if (r.opts.some(o => o[0] === v)) rules[c.key][r.key] = v; } } catch { /* ignore */ }
 }
 function togglePause() { paused = !paused; $('btn-pause').textContent = paused ? '▶' : '⏸'; }
-function resize() { const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
+function resize() { document.documentElement.style.setProperty('--ui', String(Math.max(0.55, Math.min(1, window.innerHeight / 780, window.innerWidth / 1280)).toFixed(2))); const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
 
 // ======================================================================= end screen
 function endGame(win: boolean) {

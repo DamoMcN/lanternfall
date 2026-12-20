@@ -213,3 +213,8 @@ Template:
 - Asked: coordinator review of step 7.
 - Decided: breakdowns save and restore the person's order and queue; frozen people take no player orders; comfort buildings and farms are counted once per sanity tick; AI food floor removed (the AI builds farms); new drains for base under attack (raidT, 8s after a building or worker is hit) and for low oil (<25, stands in for lamps going out; there is no lamp fuel system yet); drain already scales with population.
 - Shipped: fixes on claude/systems-sanity.
+
+### 2026-12-20 Command card tabs, train from anywhere, small-window HUD
+- Asked (Damon): category tabs for the buildings, a way to train units without selecting the building, and a HUD that fits small windows (his screenshot showed the card's 4th row cut off).
+- Decided: tabs on the command card: Orders / Economy / Military / Defence / Support (workers only) and Train (no selection or units selected). Categories come from building role. Train picks the producer with the shortest queue. The bottom HUD scales down with the window (zoom, min 0.55).
+- Shipped: branch claude/systems-ui-tabs, stacked on claude/systems-sanity.
