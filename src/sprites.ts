@@ -4,6 +4,9 @@
 import { WATCH, WATCH_PAL, WATCH_DEFS } from './art/watch.js';
 // @ts-ignore
 import { TAKEN, TAKEN_PAL, TAKEN_DEFS } from './art/taken.js';
+// @ts-ignore
+import { INK_L, INK_G, INK_DEFS } from './art/ink.js';
+import { SETTINGS } from './menu';
 
 const VB = { x: -40, y: -70, w: 280, h: 280 }; // margin around the 200x200 concept box (lanterns and heads poke out)
 const UNIT_KEYS: Record<string, string> = { shroudbearer: 'bearer', murk: 'hero' };
@@ -14,7 +17,11 @@ const cache = new Map<string, HTMLCanvasElement | null>();
 
 // test build: the Candle Saints are drawn as the Watch in wax-red and bone until they get their own art
 const SAINTS_PAL = { ...WATCH_PAL, bg: '#080606', g1: '#100c0b', g2: '#1a1312', b: '#241918', b2: '#4a1c1a', gl: '#ffd9a0', ac: '#7e1a16', bo: '#e6dccb', mt: '#4e4440' };
-function artFor(f: string, key: string) {
+function artFor(f: string, key: string): any {
+  if (SETTINGS.style === 'ink' && f !== 'S') { // Ink & Ember: hand-inked drawings where they exist
+    const ink: any = f === 'L' ? INK_L : INK_G; const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
+    if (ink[k]) return { fn: ink[k], k, pal: f === 'L' ? WATCH_PAL : TAKEN_PAL, defs: INK_DEFS, K: 'I', ink: true };
+  }
   if (f === 'S') { const a = artFor('L', key); return a && { ...a, pal: SAINTS_PAL }; }
   const set: any = f === 'L' ? WATCH : TAKEN;
   const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
@@ -23,13 +30,14 @@ function artFor(f: string, key: string) {
 export function hasArt(f: string, key: string) { return (f === 'L' || f === 'G' || f === 'S') && !!artFor(f, key); }
 
 /** Returns the rasterised sprite, or null while it is still loading (callers fall back to their old drawing). */
-export function sprite(f: string, key: string, lvl = 1, px = 200): HTMLCanvasElement | null {
+export function sprite(f: string, key: string, lvl = 1, px = 200, mods = ''): HTMLCanvasElement | null {
   const a = artFor(f, key); if (!a) return null;
-  const L = LEVELLED.has(a.k) ? Math.max(1, Math.min(3, lvl)) : 1;
-  const id = f + ':' + a.k + ':' + L + ':' + px;
+  const L = LEVELLED.has(a.k) || (a.ink && a.k === 'beacon') ? Math.max(1, Math.min(3, lvl)) : 1;
+  if (!a.ink) mods = '';
+  const id = f + ':' + a.k + ':' + L + ':' + px + ':' + (a.ink ? 'i' : '') + mods;
   if (cache.has(id)) return cache.get(id)!;
   cache.set(id, null);
-  const body = a.fn(a.pal, a.K, L);
+  const body = a.fn(a.pal, a.K, L, mods);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" width="${px}" height="${px}"><defs>${a.defs}</defs>${body}</svg>`;
   const img = new Image();
   img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = px; const cx = cv.getContext('2d')!; if (f === 'G' && DIM_G.has(a.k)) cx.filter = 'brightness(0.72) saturate(0.8)'; if (f === 'S') cx.filter = 'hue-rotate(-10deg) saturate(0.85)'; cx.drawImage(img, 0, 0, px, px); cache.set(id, cv); };
