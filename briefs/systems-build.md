@@ -3,7 +3,7 @@ Source of truth: Claude Doc "Lanternfall systems and tactics design" https://cla
 One PR per step, never merged by the builder; the coordinator reviews, then Damon.
 1. Tactics core: flanking, melee cap ~4, line of fire. (done, PR open)
 2. People basics: names (renameable), ranks to 3, promotion to officer at rank 3, officers lead squads with or without a bearer.  (done, PR open)
-3. Per-squad morale, varied routing, slow recovery + officer Rally.
+3. Per-squad morale, varied routing, slow recovery + officer Rally.  (done, PR open)
 4. Lantern modes Open/Hooded/Out + stealth spotting rules.
 5. Wounded, medics, infirmary (usually downed, sometimes killed).
 6. Economy: metal, farms, cottages +5 supply, tiers become HQ levels, barracks upgrade lines, Brazier Knight to a Stables.
