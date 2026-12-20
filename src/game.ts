@@ -132,6 +132,8 @@ export class Game {
     if (complete) this.recalcSupply();
     return e;
   }
+  /** An HQ's level always equals its player's tier: each level gained is +25% HP, also for a rebuilt HQ. */
+  syncHqLevel(b: Ent) { if (b.b!.role !== 'hq') return; const t = this.players[b.owner].tier; while ((b.level || 1) < t) { b.level = (b.level || 1) + 1; b.maxHp *= 1.25; b.hp *= 1.25; } }
   recalcSupply() {
     for (const p of this.players) p.cap = 0;
     for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && e.owner < 2) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
@@ -1545,7 +1547,7 @@ export class Game {
       b.progress! += inc; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.9 * inc);
       if (Math.random() < dt * 2) this.onEvent('sfx', { name: 'hammer', x: b.x, y: b.y });
       if (b.progress! >= 1) {
-        b.progress = 1; b.built = true; this.recalcSupply(); this.players[b.owner].stats.built++;
+        b.progress = 1; b.built = true; this.syncHqLevel(b); this.recalcSupply(); this.players[b.owner].stats.built++;
         this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.8, r: b.size!, c: this.players[b.owner].faction === 'L' ? '#ffd27a' : '#c8ccd4' });
         if (b.owner === this.human) this.onEvent('built', { key: b.key, x: b.x, y: b.y });
         if (b.b!.super && b.owner !== this.human) this.onEvent('enemysuper', { key: b.key });
@@ -1608,7 +1610,7 @@ export class Game {
         if (item.key === 'lvl' || item.key.startsWith('upg:') || item.key.startsWith('res:')) { q.shift(); this.finishImprove(b, item.key); }
         else if (item.key.startsWith('tier')) {
           p.tier = item.key === 'tier2' ? 2 : 3; q.shift();
-          if ((b.level || 1) < p.tier) { b.level = p.tier; b.maxHp *= 1.25; b.hp *= 1.25; } // HQ level = tier
+          this.syncHqLevel(b); // HQ level = tier
           this.onEvent('tier', { owner: b.owner, tier: p.tier });
           this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 1.5, r: 8, c: p.faction === 'L' ? '#ffd27a' : '#c8ccd4' });
         } else {
