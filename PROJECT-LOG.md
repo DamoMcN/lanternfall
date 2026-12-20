@@ -186,3 +186,9 @@ Template:
 
 ## 2026-12-20: Wounded review fixes
 - Attackers drop a downed target for an upright one if any is in reach; damage and splash skip units that are being carried or healing; a patient whose Infirmary is destroyed comes out beside the ruins at 30% HP; any order to a medic cancels its errand and drops the patient.
+
+## 2026-12-20: HQ levels, cottage housing, Stables (systems build, step 6a of 7)
+- **Asked:** tiers become HQ levels, cottages house half (+5), the Brazier Knight leaves the barracks for a Stables. (Metal, barracks upgrade lines and farms follow in 6b / 7.)
+- **Decided:** `player.tier` stays the single progression number everywhere (building and unit gates), but it is now the HQ's level: the old Advance button is "Level II: Kindled" / "Level III: Radiant", finishing it sets the HQ's building level to match (and the same +25% HP a level gives), and the HQ's separate Level button is gone, so there is one upgrade path (Beacon Hall art already shows levels I-III). Cottage +10 supply becomes +5 and its Hearthfire upgrade +6 becomes +3 (same ratio). New Lamplighter building Stables (tier 2, 180 timber 40 oil) trains the Brazier Knight; barracks no longer do. The AI builds a Stables at tier 2. Gloam side unchanged (the Brute stays in the Den) until Damon says otherwise.
+- **Not done:** metal, barracks upgrade lines (6b); farms and food (with sanity, step 7); Stables has no art yet.
+- **Shipped:** PR on `claude/systems-economy` (stacked on the wounded PR). Scripted: HQ level goes 1 to 2 with the tier, cottage gives 5 supply, HQ Level button hidden; 14-min AI-vs-AI sim: AI builds Stables and reaches tier 2, no errors.
