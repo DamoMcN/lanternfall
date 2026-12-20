@@ -31,7 +31,10 @@ function autoInk(body: string, taken: boolean) {
   return `<defs><mask id="silm" maskUnits="userSpaceOnUse" x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}"><g filter="url(#sil)">${body}</g></mask></defs>`
     + `<g filter="url(#inkAuto)"><g class="ik">${body}</g><g mask="url(#silm)"><rect x="104" y="${VB.y}" width="${VB.x + VB.w - 104}" height="${VB.h}" fill="url(#hatch)" opacity=".55"/></g></g>`;
 }
+// level 2 and 3 forms reuse the base unit's drawing until they get their own
+const UP_ART: Record<string, string> = { warden: 'lampguard', lanternknight: 'brazier', lensbow: 'glassbow', arbalester: 'glassbow', wickrunner: 'porter', hearthporter: 'porter', lighthold: 'lightbearer', lampfather: 'lightbearer', medic: 'wickling' };
 function artFor(f: string, key: string): any {
+  if (f !== 'G' && UP_ART[key]) key = UP_ART[key];
   if (SETTINGS.style === 'ink') { // Ink & Ember: hand-inked drawings where they exist, the classic ones inked automatically otherwise
     const ink: any = f === 'L' ? INK_L : f === 'G' ? INK_G : {}; const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
     if (ink[k]) return { fn: ink[k], k, pal: f === 'L' ? WATCH_PAL : TAKEN_PAL, defs: INK_DEFS, K: 'I', ink: true };

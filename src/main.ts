@@ -174,6 +174,7 @@ function updateHud() {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
   $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
+  $('r-m').textContent = 'Metal ' + Math.floor(p.res.m);
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
@@ -288,13 +289,20 @@ function cardButtons(): Btn[] {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   const out: Btn[] = [];
   const units = sel.filter(e => e.kind === 'unit');
-  const costStr = (c: { t: number; o: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '');
+  const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
   if (units.length) {
     out.push({ key: 'A', label: 'Attack', tip: 'Attack-move: fight anything on the way [A]', act: () => { amoveMode = true; patrolMode = false; } });
     out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
     if (units.some(u => !u.u!.worker)) out.push({ key: 'E', label: 'Explore', tip: '<b>Explore</b> [E]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
+    const upg = units.filter(u => u.u!.upTo);
+    if (upg.length) {
+      const info = game.canUpgradeUnit(upg[0]); const ok = upg.filter(u => game.canUpgradeUnit(u).ok); const to = UNITS[upg[0].u!.upTo!]; const c = upg[0].u!.upCost!;
+      const total = { t: c.t * ok.length, o: c.o * ok.length, m: (c.m || 0) * ok.length };
+      out.push({ key: 'T', label: 'Upgrade: ' + to.name, tip: `<b>Upgrade to ${to.name}</b> — ${costStr(c)} each${ok.length > 1 ? ` (${ok.length} units)` : ''}<br>${to.desc}<br>They keep their name and rank.${!info.ok && info.why ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !ok.length || !game.afford(p, { t: c.t, o: c.o, m: c.m || 0 }), cost: c, act: () => { game.upgradeUnits(ok.map(u => u.id)); refreshCard(true); } });
+      void total;
+    }
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
     const fbs = units.filter(u => game.fbSpec(u));
@@ -434,7 +442,7 @@ function updateSelPanel() {
       let q = '';
       if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
       el.innerHTML = `<div class="single"><div class="bigico">${bldgImg(e.key!, game.players[e.owner]?.faction || f, 72, e.level || 1)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
-    } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
+    } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : e.key === 'ore' ? '⬡' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : e.key === 'ore' ? 'Metal Vein' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
     else if (e.kind === 'obj') { const nm: any = { lighthouse: ['Ancient Lighthouse', 'Capture with soldiers (not workers or flyers). Floods a huge area with your light or darkness, grants vision and +1.5 oil/s.'], shrine: ['Ember Shrine', 'Capture with soldiers: +15% damage for all your units while held.'], cache: ['Relic Cache', 'Slay its Hollow guardians, then touch it with any ground unit for a random treasure.'], wreck: ['Sunken Wreck', 'Sail a ship over it to salvage treasure.'] }; const n = nm[e.objKind!]; el.innerHTML = `<div class="single"><div class="bigico">${({ lighthouse: '🗼', shrine: '🔥', cache: '🎁', wreck: '⚓' } as any)[e.objKind!]}</div><div><div class="nm">${n[0]}</div><div class="st">${e.capOwner! >= 0 ? (e.capOwner === game.human ? 'Held by you' : 'Held by the enemy') : ''}</div><div class="ds">${n[1]}</div></div></div>`; }
     return;
   }
@@ -505,7 +513,7 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
   if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && (tgt.u!.bearer || tgt.officer) && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
   if (workers.length) {
-    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
+    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: tgt.key === 'ore' ? '#b8c2d8' : '#3be8b0' }); }
     else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
     else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id, shift);
     else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }, shift); else game.cmdMove([w.id], wx, wy, false, shift); } }

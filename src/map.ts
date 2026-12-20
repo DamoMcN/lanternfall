@@ -160,6 +160,13 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
     const p = (dx: number, dy: number) => ({ x: s.x + dx * sign, y: s.y + dy * sign });
     for (const [dx, dy] of [[7, -2], [-2, 8], [9, 7]]) { const q = p(dx, dy); clearArea(terrain, trees, q.x, q.y, 1.5, true); objs.push({ kind: 'seep', x: q.x, y: q.y, data: { amount: 2500 } }); }
     for (const [dx, dy] of [[-8, 2], [3, -9], [-7, -7]]) { const q = p(dx, dy); grove(terrain, trees, q.x, q.y, 3.5, rng); }
+    { // a metal vein near every base, on the first candidate spot that is open ground (not hemmed in by rock or water)
+      const open = (q: { x: number; y: number }) => { let n = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.round(q.x) + dx, y = Math.round(q.y) + dy; if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue; const t = terrain[y * N + x]; if (t !== T_WATER && t !== T_ROCK) n++; } return n; };
+      let best = p(9, -9), bn = -1; for (const [dx, dy] of [[9, -9], [-9, -9], [-10, 8], [10, 10], [0, -12], [-12, 0]]) { const q = p(dx, dy); const n = open(q); if (n > bn) { bn = n; best = q; if (n >= 45) break; } }
+      clearArea(terrain, trees, best.x, best.y, 2.2, true); objs.push({ kind: 'ore', x: best.x, y: best.y, data: { amount: 1800 } });
+      // a cleared walkway from the vein back to the base, so a grove can never wall the workers out
+      const L = Math.hypot(s.x - best.x, s.y - best.y); for (let d = 0; d < L - 8; d += 1.5) clearArea(terrain, trees, best.x + (s.x - best.x) * d / L, best.y + (s.y - best.y) * d / L, 1.3, true);
+    }
   };
   baseFeatures(starts[0], 1); baseFeatures(starts[1], -1);
   // every base needs open water for docks: carve a channel to the biggest body of water
@@ -214,9 +221,18 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
       pair(kind, x, y, data); break;
     }
   }
+  { // more veins out on the map, placed with their own random stream so existing seeds keep their layouts
+    const orng = new RNG(seed ^ 0x0e0e5eed); const nOre = SCALE > 1 ? 2 + Math.round(SCALE * 1.5) : 2;
+    for (let k = 0, tries = 0; k < nOre && tries < 80; tries++) {
+      const x = orng.range(14, N - 14), y = orng.range(14, N - 14);
+      if (x + y > N - 12 || distBase(x, y) < 24 || objs.some(o => Math.hypot(o.x - x, o.y - y) < 14)) continue;
+      const q = findTile(terrain, x, y, false, 6, starts); if (!q) continue;
+      objs.push({ kind: 'ore', x: q.x, y: q.y, data: { amount: 2500 } }); objs.push({ kind: 'ore', x: N - 1 - q.x, y: N - 1 - q.y, data: { amount: 2500 } }); k++;
+    }
+  }
   for (const o of objs) {
     if (o.kind === 'wreck') ensureWater(terrain, trees, o.x, o.y);
-    else if (o.kind !== 'lighthouse' || (o.x !== mid)) clearArea(terrain, trees, o.x, o.y, o.kind === 'seep' ? 1.5 : 3, true);
+    else if (o.kind !== 'lighthouse' || (o.x !== mid)) clearArea(terrain, trees, o.x, o.y, o.kind === 'seep' || o.kind === 'ore' ? 1.5 : 3, true);
   }
   // bridges: walk a few routes between the bases; short water crossings get a bridge, long ones a ford
   const routes: [number, number][] = [[mid, mid], [mid - rng.range(18, 34) * SCALE, mid + rng.range(18, 34) * SCALE], [mid + rng.range(18, 34) * SCALE, mid - rng.range(18, 34) * SCALE]];
