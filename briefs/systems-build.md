@@ -7,4 +7,4 @@ One PR per step, never merged by the builder; the coordinator reviews, then Damo
 4. Lantern modes Open/Hooded/Out + stealth spotting rules.  (done, PR open)
 5. Wounded, medics, infirmary (usually downed, sometimes killed).  (done, PR open)
 6. Economy: metal, farms, cottages +5 supply, tiers become HQ levels, barracks upgrade lines, Brazier Knight to a Stables.  (6a HQ levels, cottage, Stables and 6b metal, barracks lines: done, PRs open; farms move to step 7)
-7. Sanity and comfort buildings (per faction, nearby only).
+7. Sanity and comfort buildings (per faction, nearby only).  (done, PR open: all 7 steps built)

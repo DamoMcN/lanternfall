@@ -16,7 +16,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -27,7 +27,7 @@ export interface Ent {
 }
 export interface Player {
   id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
-  heroId: number; heroCd: number; heroDeadT: number; dmgBonus: number; gatherMult: number; alive: boolean;
+  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; dmgBonus: number; gatherMult: number; alive: boolean;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
@@ -68,7 +68,7 @@ export class Game {
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
-    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
+    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
       gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(2, 'L', false)];
     this.players[2].alive = false;
@@ -119,6 +119,7 @@ export class Game {
     const u = UNITS[key];
     const e = this.addEnt({ kind: 'unit', owner, key, u, x, y, hp: u.hp, maxHp: u.hp, order: { type: 'idle' }, queue: [], cd: 0, xp: 0, rank: 0, facing: 0, z: u.domain === 'air' ? 1 : 0, acquireT: Math.random() * 0.5 });
     if (owner === this.human && !u.hero) e.name = this.makeName();
+    if (owner < 2 && !u.hero && !u.medic) e.san = 80;
     if (owner < 2 && !u.worker) { e.morale = 70; e.nerve = 0.75 + ((e.id * 2654435761) % 1000) / 2000; } // nerve 0.75-1.25: how hard bad news hits this person
     if (u.hero && owner < 2) this.players[owner].heroId = e.id;
     if (owner < 2) this.players[owner].supply += u.supply;
@@ -293,11 +294,12 @@ export class Game {
         const k = Math.min(1, s.t / 1.1); e.x = s.sx + (s.tx - s.sx) * k; e.y = s.sy + (s.ty - s.sy) * k; e.snatchT = 1.1 - s.t;
         if (k >= 1) {
           e.snatchT = 0; s.phase = 'gone';
-          if (e.u!.worker) { this.kill(e, -1); this.onEvent('snatched', { owner: e.owner, x: e.x, y: e.y, key: e.key, died: true }); }
+          if (e.u!.worker) { this.sanityShock(e.x, e.y, e.owner, 5); this.kill(e, -1); this.onEvent('snatched', { owner: e.owner, x: e.x, y: e.y, key: e.key, died: true }); }
           else {
             // veterans and higher-tier units fight free with less harm
             const frac = e.u!.hero ? 0.12 : Math.max(0.12, 0.5 - (e.rank || 0) * 0.1 - (e.u!.tier - 1) * 0.08);
             this.damage(e, e.maxHp * frac, 'dark', -1, 0, true);
+            this.sanityShock(e.x, e.y, e.owner, 5); // watching a friend get dragged off
             this.onEvent('snatched', { owner: e.owner, x: e.x, y: e.y, key: e.key, died: e.dead });
           }
         }
@@ -746,7 +748,7 @@ export class Game {
   slowTick(dt: number) {
     this.formationTick();
     this.ruleTick(dt);
-    this.moraleTick(dt);
+    this.moraleTick(dt); this.sanityTick(dt);
     for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
@@ -1270,6 +1272,69 @@ export class Game {
     if (n) this.onEvent('sfx', { name: 'rankup', x: 0, y: 0 });
     return n;
   }
+  // ------------------------------------------------------------ sanity, food and comfort
+  hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
+  /** Where a person stands: comfort buildings (tavern, chapel, hall, infirmary) restore sanity, but only to people near them. */
+  comfortAt(e: Ent): number {
+    let c = 0;
+    for (const b of this.list) {
+      if (b.dead || b.kind !== 'bldg' || !b.built || b.owner !== e.owner) continue;
+      const r = b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : b.key === 'infirmary' ? [6, 0.8] : null;
+      if (r && Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
+    }
+    return Math.min(c, 3.2);
+  }
+  /** Runs every 0.5s. Everyone has sanity; the base drains it (crowding, hunger, dark, deaths) in proportion to its size, comfort buildings near a person restore it. */
+  sanityTick(dt: number) {
+    for (const p of this.players) {
+      if (p.faction !== 'L') continue;
+      const pop = p.supply; let farms = 0;
+      for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === p.id && b.built && b.key === 'farm') farms++;
+      p.foodRate = farms * 0.45 - pop * 0.03; if (p.ai) p.food = Math.max(p.food, 50) + Math.max(0, -p.foodRate) * dt * 0.7; // the AI is not asked to farm yet: it gets two thirds of its keep for free
+      p.food = Math.max(0, p.food + p.foodRate * dt);
+    }
+    const sums = [0, 0], cnts = [0, 0];
+    const taken: Ent[] = this.list.filter(t => !t.dead && t.owner === 2 && t.key.startsWith('tk'));
+    for (const e of this.list) {
+      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.san === undefined || e.down || e.inInfirmary || e.carriedBy) continue;
+      const p = this.players[e.owner]; if (p.faction !== 'L') continue;
+      if (e.brokeT! > 0) { e.brokeT! -= dt; if (e.brokeT! <= 0) { e.brokeT = 0; e.brokeKind = undefined; this.setOrder(e, { type: 'idle' }); } else if (e.brokeKind === 'wander' && e.order!.type === 'idle') this.setOrder(e, { type: 'move', x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8 }); continue; }
+      const scale = 1 + p.supply / 60; // the drain grows with the size of the base
+      let d = 0; const ti = this.tileOf(e.x, e.y); const dark = this.eff[ti] < 0.2;
+      if (p.cap > 0 && p.supply / p.cap > 0.92) d -= 0.03 * scale;               // crowding
+      if (p.food <= 0 && p.supply > 0) d -= 0.35;                                   // hunger
+      if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? 0.12 : 0.3) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
+      else if (this.eff[ti] < 0.45 && e.u!.worker) d -= 0.08;                       // working at the edge of the light
+      if (this.event?.kind === 'eclipse') d -= 0.12;                                // the Blood Moon
+      for (const t of taken) if (Math.hypot(t.x - e.x, t.y - e.y) < 8) { d -= 0.8; break; } // near the Taken
+      const cf = this.comfortAt(e); d += cf;
+      if (this.hasTrait(e, 'jumpy')) d *= d < 0 ? 1.2 : 1;
+      if (d) e.san = Math.max(0, Math.min(100, e.san + d * dt * (d < 0 ? scale : 1)));
+      sums[e.owner] += e.san; cnts[e.owner]++;
+      if (e.san <= 0) this.breakdown(e);
+    }
+    for (let i = 0; i < 2; i++) if (cnts[i]) this.players[i].mood = sums[i] / cnts[i];
+  }
+  /** Zero sanity: a breakdown (freeze, wander or flee to light), usually with a lasting scar; rarely lost to the dark. No healthy person snaps: this only fires at zero. */
+  breakdown(e: Ent) {
+    const had = (e.traits || []).length; const r = this.rng.next();
+    const lost = r < (had >= 2 ? 0.35 : 0.1) && !e.u!.hero;
+    if (lost) {
+      this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.6, text: 'Lost to the dark', c: '#c9b8ff', z: 1 });
+      if (r < (had >= 2 ? 0.17 : 0.05)) { const t = this.spawnUnit(2, 'tkhusk', e.x, e.y); t.order = { type: 'amove', x: e.x, y: e.y }; this.onEvent('turned', { owner: e.owner, x: e.x, y: e.y }); }
+      if (e.owner === this.human) this.onEvent('lostdark', { x: e.x, y: e.y });
+      this.kill(e, -1, true); return;
+    }
+    const kinds = ['freeze', 'wander', 'flee']; const k = kinds[this.rng.int(0, 2)];
+    e.brokeKind = k; e.brokeT = 12; e.san = 35;
+    if (k === 'flee') { const h = this.homeLight(e); if (h) this.setOrder(e, { type: 'move', x: h.x, y: h.y }); else this.setOrder(e, { type: 'idle' }); } else this.setOrder(e, { type: 'idle' });
+    e.tgt = undefined; e.queue = [];
+    if (this.rng.next() < 0.6) { const pool = ['fearsDark', 'jumpy']; const tr = pool[this.rng.int(0, 1)]; e.traits = [...(e.traits || []).filter(t => t !== tr), tr]; if (tr === 'jumpy' && e.nerve) e.nerve *= 1.25; }
+    this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.4, text: k === 'freeze' ? 'Frozen' : k === 'wander' ? 'Wandering' : 'Breakdown', c: '#c9b8ff', z: 1 });
+    if (e.owner === this.human) this.onEvent('breakdown', { x: e.x, y: e.y, key: e.key });
+  }
+  /** Bad news near a person: deaths, snatches. */
+  sanityShock(x: number, y: number, owner: number, amt: number, r = 8) { this.near(x, y, r, m => { if (m.kind === 'unit' && !m.dead && m.owner === owner && m.san !== undefined && Math.hypot(m.x - x, m.y - y) < r) m.san = Math.max(0, m.san - amt * (m.nerve || 1)); }); }
   contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
@@ -1364,6 +1429,7 @@ export class Game {
     if (t.kind === 'unit') {
       if (t.owner < 2 && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
       if (t.owner < 2) this.players[t.owner].stats.lost++;
+      if (t.owner < 2 && !silent) this.sanityShock(t.x, t.y, t.owner, t.officer ? 6 : 2.5);
       if (t.owner < 2 && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
       if (t.u!.hero && t.owner < 2) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
       if ((t.u!.bearer || t.officer) && (t.nFollow || 0) > 0) this.onEvent('bearerdown', { owner: t.owner, x: t.x, y: t.y, n: t.nFollow, rule: this.bearerRule(t.owner, 'leaderDies') });
