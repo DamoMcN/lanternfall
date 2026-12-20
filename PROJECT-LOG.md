@@ -213,3 +213,8 @@ Template:
 - Asked: coordinator review of step 7.
 - Decided: breakdowns save and restore the person's order and queue; frozen people take no player orders; comfort buildings and farms are counted once per sanity tick; AI food floor removed (the AI builds farms); new drains for base under attack (raidT, 8s after a building or worker is hit) and for low oil (<25, stands in for lamps going out; there is no lamp fuel system yet); drain already scales with population.
 - Shipped: fixes on claude/systems-sanity.
+
+## 2026-12-20 11:45 · Ink & Ember art for the level 2/3 Watch units
+- Asked: Damon OK'd adding the tier mockups (https://claude.ai/artifact/EqXmYyxkeCdBYgGb2QjjgW) to the game; he will draw his own changes later.
+- Decided: the Watch are a crude witch-hunter order, not knights (see the art direction notes). Hand-inked art added for Warden, Witchbreaker, Lensbow, Arbalester, Wickrunner, Hearth Porter, Lighthold and Lampfather, keyed to the unit keys from the metal/upgrade-lines work. In ink mode the hand art wins over the UP_ART fallback; classic mode still reuses the base drawings.
+- Shipped: stacked on claude/systems-sanity (src/art/ink.js regenerated from concept-art/ink-ember/mkink.mjs + tiers.part.js, small change in sprites.ts artFor).

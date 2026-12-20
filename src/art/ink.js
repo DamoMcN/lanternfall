@@ -353,6 +353,80 @@ sunforge: ()=>`<path d="M86 0 L114 0 L108 66 L92 66Z" fill="${C.amb}" opacity=".
  ${[30,170].map(x=>`<path d="M${x} 140 V112" ${S(3)}/>${cage(x,108,.6)}`).join('')}</g>`,
 };
 
+// ---- Watch unit tiers II/III (Ink & Ember, 2026-12-20) ----
+const OV=(x,y,s,inner)=>`<g transform="translate(${x} ${y}) scale(${s})">${inner}</g>`;
+const T_ = {
+ cloak:`<path d="M-21 -86 Q-36 -40 -32 2 L-14 -4 L0 4 L16 -4 L32 2 Q36 -40 21 -86Z" fill="${C.red}" ${S(2.6)}/><path d="M6 -86 Q30 -40 32 2 L16 -4Z" fill="url(#hatch)" opacity=".6"/>`,
+ brig:`<path d="M-15 -87 Q0 -92 17 -87 L20 -52 Q0 -46 -17 -52Z" fill="${C.leather}" ${S(2.4)}/>${[-9,0,9].map(x=>[-80,-70,-60].map(y=>`<circle cx="${x}" cy="${y}" r="1.5" fill="${C.iron}" stroke="${K}" stroke-width=".8"/>`).join('')).join('')}<path d="M6 -90 Q18 -80 20 -52 L8 -49Z" fill="url(#hatch)" opacity=".6"/>`,
+ plate:`<path d="M-15 -88 Q0 -95 17 -88 L19 -58 Q0 -50 -16 -58Z" fill="${C.iron}" ${S(2.6)}/><path d="M1 -93 V-53" stroke="${K}" stroke-width="1.4"/><path d="M4 -92 Q18 -84 19 -58 L4 -53Z" fill="url(#hatch)" opacity=".6"/><path d="M-17 -57 Q0 -49 19 -57 L21 -46 Q0 -38 -19 -46Z" fill="${C.iron2}" ${S(2.2)}/>`,
+ paul:`<path d="M-27 -80 Q-26 -92 -12 -91 L-8 -82 Q-18 -76 -27 -80Z M28 -80 Q27 -92 13 -91 L9 -82 Q19 -76 28 -80Z" fill="${C.iron}" ${S(2.4)}/><path d="M-25 -84 Q-18 -86 -11 -85 M26 -84 Q19 -86 12 -85" stroke="${K}" stroke-width="1.2" fill="none"/>`,
+ tabard:`<path d="M-7 -58 L-8 -22 L8 -22 L7 -58Z" fill="${C.red}" ${S(2)}/><circle cx="0" cy="-42" r="3.6" fill="${C.amb}" ${S(1.2)}/>`,
+ kettle:`<path d="M-25 -111 Q0 -120 25 -111 Q0 -103 -25 -111Z" fill="${C.iron}" ${S(2.6)}/><path d="M-12 -112 Q-13 -132 0 -134 Q13 -132 12 -112Z" fill="${C.iron}" ${S(2.6)}/><path d="M2 -133 Q13 -130 12 -112 L2 -113Z" fill="url(#hatch)" opacity=".6"/><path d="M-12 -116 Q0 -119 12 -116" stroke="${C.red}" stroke-width="3"/>`,
+ great:`<path d="M-11 -89 L-12 -122 Q0 -131 12 -122 L11 -89Z" fill="${C.iron}" ${S(2.8)}/><path d="M2 -129 Q12 -124 11 -89 L2 -89Z" fill="url(#hatch)" opacity=".6"/><path d="M-9 -110 H9" stroke="${C.amb}" stroke-width="3"/><path d="M-9 -110 H9" stroke="${K}" stroke-width="1"/><path d="M0 -106 V-92" stroke="${K}" stroke-width="1.2"/>${[-5,5].map(x=>`<circle cx="${x}" cy="-99" r="1" fill="${K}"/>`).join('')}<path d="M0 -127 Q-6 -150 16 -158 Q8 -142 6 -127Z" fill="${C.red}" ${S(2)}/>`,
+ sallet:`<path d="M-13 -98 Q-16 -124 0 -128 Q15 -125 17 -106 L26 -98Z" fill="${C.iron}" ${S(2.6)}/><path d="M-10 -110 H14" stroke="${C.amb}" stroke-width="2.6"/><path d="M-10 -110 H14" stroke="${K}" stroke-width="1"/><path d="M4 -126 Q16 -122 17 -106 L26 -98 L6 -98Z" fill="url(#hatch)" opacity=".55"/>`,
+ beard:`<path d="M-8 -97 Q-6 -80 0 -76 Q6 -80 8 -97 Q0 -93 -8 -97Z" fill="#ece4d0" ${S(1.8)}/>`,
+ capo:`<path d="M-34 -112 Q0 -125 36 -114 Q30 -106 0 -108 Q-21 -106 -34 -112Z" fill="#1f1a16" ${S(2.8)}/><path d="M-15 -113 L-12 -150 Q0 -155 12 -150 L15 -113Z" fill="#1f1a16" ${S(2.8)}/><path d="M1 -153 Q12 -150 15 -113 L1 -112Z" fill="url(#hatch)" opacity=".5"/><path d="M-14 -120 Q0 -117 14 -120 L13.5 -127 Q0 -124 -13.5 -127Z" fill="${C.red}" ${S(1.8)}/><rect x="-4.5" y="-127.5" width="9" height="8.5" fill="none" stroke="#c9d2d6" stroke-width="2.4"/><rect x="-4.5" y="-127.5" width="9" height="8.5" fill="none" stroke="${K}" stroke-width=".9"/>`,
+ skirt:`<path d="M-18 -38 L-29 -2 L-4 -4 L0 -22 L4 -4 L29 -2 L20 -38Z" fill="#3b2f24" ${S(2.6)}/><path d="M4 -36 L20 -38 L29 -2 L4 -4Z" fill="url(#hatch)" opacity=".6"/>`,
+ capelet:`<path d="M-25 -88 Q0 -97 25 -88 L32 -62 L20 -67 L10 -58 L0 -67 L-10 -58 L-20 -67 L-32 -62Z" fill="${C.coat}" ${S(2.6)}/><path d="M4 -93 Q22 -90 25 -88 L32 -62 L20 -67 L10 -58 L4 -62Z" fill="url(#hatch)" opacity=".55"/>`,
+ mail:`<path d="M-25 -88 Q0 -97 25 -88 L30 -64 Q0 -56 -30 -64Z" fill="${C.iron2}" ${S(2.6)}/>${[-20,-12,-4,4,12,20].map(x=>[-84,-77,-70].map(y=>`<path d="M${x-2.5} ${y} q2.5 3 5 0" stroke="${K}" stroke-width=".9" fill="none"/>`).join('')).join('')}`,
+ mask:`<path d="M-8 -103 Q0 -99 8 -103 L8 -92 Q0 -88 -8 -92Z" fill="#5a2a20" ${S(1.6)}/>`,
+ stakes:`<path d="M-8 -86 L22 -50" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M-8 -86 L22 -50" stroke="${C.leather}" stroke-width="3" stroke-linecap="round"/>${[[0,-80],[8,-70],[15,-61]].map(([x,y])=>`<path d="M${x} ${y} l3 -11" stroke="${K}" stroke-width="3.6"/><path d="M${x} ${y} l3 -11" stroke="${C.wood2}" stroke-width="1.6"/>`).join('')}`,
+};
+const pole=(x1,y1,x2,y2,w=6)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${K}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${C.wood2}" stroke-width="${w-3.6}"/>`;
+const TIERS = {
+ warden: ()=>`${halo(74,140,22)}${shadow(36)}<g filter="url(#ink)">
+  ${pole(134,186,128,38)}<path d="M128 40 L124 20 L131 6 L136 22 L133 40Z" fill="#c9d2d6" ${S(2.4)}/><path d="M120 44 H138" ${S(3.5)}/>
+  ${fig(98,184,1,{coat:'#4a3a2c'})}${OV(98,184,1,T_.skirt+T_.capelet+T_.stakes)}
+  ${arm(112,96,130,118,'#4a3a2c')}${arm(86,98,76,126,'#4a3a2c')}
+  <path d="M76 128 v6" ${S(2)}/>${cage(76,134,.6)}</g>`,
+ lknight: ()=>`${halo(62,150,26)}${shadow(44)}<g filter="url(#ink)">
+  ${[0,1,2].map(i=>`<path d="M${70+i*5} 92 l-6 -26" stroke="${K}" stroke-width="4"/><path d="M${70+i*5} 92 l-6 -26" stroke="${C.wood2}" stroke-width="1.8"/>`).join('')}
+  ${fig(100,186,1.08,{hat:'none',coat:'#3b2f24'})}${OV(100,186,1.08,T_.skirt+T_.mail+T_.mask+T_.capo)}
+  <path d="M118 122 L156 26" stroke="${K}" stroke-width="9" stroke-linecap="round"/><path d="M119 120 L155 28" stroke="#c9d2d6" stroke-width="4.5"/><path d="M122 118 L150 44" stroke="#eef3f4" stroke-width="1.2"/><path d="M110 118 L128 126" ${S(5)}/><path d="M118 122 L112 138" ${S(5)}/>
+  ${arm(116,100,118,122,'#3b2f24',8)}${arm(84,100,74,126,'#3b2f24',8)}
+  <path d="M74 126 Q66 136 64 146" fill="none" stroke="${C.iron2}" stroke-width="2.6" stroke-dasharray="3 2"/><path d="M74 126 Q66 136 64 146" fill="none" stroke="${K}" stroke-width=".8"/>${cage(64,146,.7)}</g>`,
+ lensbow: ()=>`${halo(150,112,26)}${shadow(34)}<g filter="url(#ink)">
+  <rect x="66" y="92" width="14" height="46" rx="3" transform="rotate(-14 73 115)" fill="${C.red}" ${S(2.4)}/>${[64,70,76].map((x,i)=>`<path d="M${x} ${92-i} l-4 -11" stroke="${K}" stroke-width="2"/><circle cx="${x-4}" cy="${81-i}" r="2" fill="${C.amb}" ${S(.8)}/>`).join('')}
+  ${fig(98,184,1)}${OV(98,184,1,T_.brig)}
+  <circle cx="90" cy="66" r="4.5" fill="#cfe6e8" stroke="#b08a3a" stroke-width="2.4"/><circle cx="90" cy="66" r="4.5" fill="none" stroke="${K}" stroke-width=".9"/><circle cx="101" cy="65" r="4.5" fill="#cfe6e8" stroke="#b08a3a" stroke-width="2.4"/><circle cx="101" cy="65" r="4.5" fill="none" stroke="${K}" stroke-width=".9"/>
+  <path d="M84 116 H150" ${S(4)}/><path d="M146 66 Q170 116 146 166" fill="none" stroke="${K}" stroke-width="5"/><path d="M146 66 Q170 116 146 166" fill="none" stroke="${C.wood2}" stroke-width="2"/><path d="M146 66 L128 116 L146 166" stroke="${C.cloth}" stroke-width="1.2" fill="none"/>
+  <path d="M128 116 H162" stroke="${C.iron}" stroke-width="2"/><path d="M162 116 l-7 -3.5 v7z" fill="${C.amb}" ${S(1.2)}/><circle cx="162" cy="116" r="6" fill="url(#amb)"/>
+  ${arm(86,96,92,116)}${arm(112,96,128,116)}</g>`,
+ arbalester: ()=>`${halo(160,112,22)}${shadow(40)}<g filter="url(#ink)">
+  <path d="M54 82 H88 L90 164 H56Z" fill="${C.wood}" ${S(3)}/>${planks([64,72,80],84,162)}<path d="M54 82 H88 L90 164 H56Z" fill="none" stroke="${C.red}" stroke-width="3" transform="translate(0 0)" opacity=".0"/><circle cx="72" cy="112" r="8" fill="${C.amb}" ${S(2)}/><path d="M72 104 v16 M64 112 h16" stroke="${K}" stroke-width="1.6"/><path d="M54 132 H90" stroke="${C.red}" stroke-width="4"/>
+  ${fig(100,186,1.04,{hat:'none'})}${OV(100,186,1.04,T_.plate+T_.sallet)}
+  <path d="M90 122 H158" ${S(5.5)}/><path d="M90 122 H158" stroke="${C.wood2}" stroke-width="2"/><path d="M152 98 Q164 122 152 146" fill="none" stroke="${K}" stroke-width="6"/><path d="M152 98 Q164 122 152 146" fill="none" stroke="${C.iron}" stroke-width="2.4"/><path d="M152 98 L132 122 L152 146" stroke="${C.cloth}" stroke-width="1.3" fill="none"/>
+  <rect x="112" y="108" width="26" height="8" fill="#b08a3a" ${S(2)}/><circle cx="139" cy="112" r="4.5" fill="#cfe6e8" ${S(1.8)}/><path d="M158 122 l8 -1 l-7 -4z" fill="${C.amb}" ${S(1.2)}/>
+  <path d="M92 122 l-4 14 h8z" fill="${C.wood}" ${S(2)}/>
+  ${arm(88,100,98,124,C.iron,8)}${arm(116,100,124,118,C.iron,8)}</g>`,
+ wickrunner: ()=>`${halo(62,104,34)}${halo(142,104,34)}${shadow(40)}<g filter="url(#ink)">
+  <path d="M86 92 Q60 98 44 118 Q66 110 84 104Z" fill="${C.red}" ${S(2.2)}/>
+  <g transform="rotate(8 98 184)">${fig(98,184,.96,{hat:'hood',coat:C.leather,stride:7})}</g>
+  <path d="M60 88 Q100 78 142 88" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M60 88 Q100 78 142 88" fill="none" stroke="${C.wood2}" stroke-width="2.4"/>
+  <path d="M62 88 v8 M140 88 v8" ${S(2)}/>${cage(62,96,.85)}${cage(140,96,.85)}
+  ${arm(112,98,128,86,C.leather,7)}${arm(90,98,78,86,C.leather,7)}</g>`,
+ hearth: ()=>`${halo(100,22,60)}${shadow(42)}<g filter="url(#ink)">
+  ${pole(84,140,80,32,5.5)}${pole(118,140,122,32,5.5)}<path d="M80 60 H122 M82 100 H120" ${S(3)}/>
+  <path d="M74 30 Q101 44 128 30 L122 46 Q101 56 80 46Z" fill="${C.iron2}" ${S(2.8)}/>${[86,96,106,116].map(x=>`<path d="M${x} 36 L${x+1} 50" stroke="${K}" stroke-width="1.6"/>`).join('')}
+  ${flame(101,30,2.2)}${flame(88,32,1.1)}${flame(114,33,1.2)}
+  ${fig(100,186,1.04,{hat:'hood',coat:C.leather})}${OV(100,186,1.04,`<path d="M-16 -88 Q0 -82 16 -88 L18 -78 Q0 -72 -18 -78Z" fill="${C.iron}" ${S(2.4)}/>`+T_.paul)}
+  <path d="M130 130 l12 -30" stroke="${C.iron}" stroke-width="3.5"/><path d="M128 132 l6 -2" ${S(3)}/>
+  ${arm(114,98,128,130,C.leather,8)}${arm(86,98,82,128,C.leather,8)}<path d="M82 128 v10" ${S(2)}/>${cage(82,138,.6)}</g>`,
+ lighthold: ()=>`${halo(150,30,64)}${halo(78,136,24)}${shadow(42)}<g filter="url(#ink)">
+  ${pole(130,188,124,28,6)}<path d="M124 30 Q132 12 150 16 V24" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>${cage(150,22,1.2)}
+  ${fig(100,186,1.06,{coat:'#4a3a2c'})}${OV(100,186,1.06,T_.skirt+T_.brig)}
+  ${arm(116,98,128,118,C.leather,8)}
+  <path d="M56 98 H98 L96 176 H58Z" fill="${C.wood}" ${S(3.2)}/>${planks([66,76,86],100,174)}<path d="M56 112 H98 M57 160 H97" stroke="${C.iron}" stroke-width="4"/><path d="M56 112 H98 M57 160 H97" stroke="${K}" stroke-width="1" />
+  <rect x="68" y="124" width="18" height="24" fill="${C.amb}" ${S(2.4)}/>${flame(77,142,.8)}<path d="M74 124 v24 M80 124 v24" stroke="${K}" stroke-width="1.6"/>${hatchP('M80 98 H98 L96 176 H80Z',.55)}</g>`,
+ lampfather: ()=>`${halo(100,6,70)}${shadow(46)}<g filter="url(#ink)">
+  <path d="M80 96 Q72 40 100 30 Q128 40 120 96" fill="none" stroke="${K}" stroke-width="7"/><path d="M80 96 Q72 40 100 30 Q128 40 120 96" fill="none" stroke="${C.iron2}" stroke-width="3"/>
+  <path d="M100 30 v-4" ${S(3)}/>${cage(100,-10,1.9)}<path d="M84 60 Q78 80 84 96 M116 60 Q122 80 116 96" fill="none" stroke="${C.iron2}" stroke-width="2.2" stroke-dasharray="3 2"/>
+  ${fig(100,186,1.1,{hat:'none',coat:'#3b2f24'})}${OV(100,186,1.1,T_.skirt+T_.capelet+T_.beard+T_.capo)}
+  ${pole(142,190,138,64,6)}<path d="M138 64 l-6 -8 M138 64 l6 -8 M138 64 v-12" ${S(3)}/>${arm(118,100,140,118,'#3b2f24',8)}
+  ${arm(82,100,66,120,'#3b2f24',8)}<path d="M66 120 L44 112 L42 118 L58 124 L60 134 L66 132Z" fill="${C.wood}" ${S(2.4)}/><path d="M60 117 L42 112" stroke="${C.iron}" stroke-width="3.5"/><path d="M60 117 L42 112" stroke="${K}" stroke-width="1"/></g>`,
+};
+
+
 const MOD = (() => {
 const WALL='#6e4b30', TOWER='#5e4630', ROOF='#2f3a52', AMB='#f2a541', STONE='#7b7d78';
 const win=(pts,lit=true)=>{const [a,b,c,d]=pts; return `<path d="M${a} L${b} L${c} L${d}Z" fill="${lit?AMB:'#2a1d12'}" stroke="${K}" stroke-width="2.6"/>`;};
@@ -417,6 +491,6 @@ return { hall };
 })();
 // the Beacon Hall drawing is 300 wide with its ground at y=262; fit it to the 200 concept box
 const beacon = (c, k, l = 1, mods = '') => `<g transform="translate(100 182) scale(0.6) translate(-150 -262)">${MOD.hall(l, mods ? mods.split(',') : [])}</g>`;
-export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon };
+export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;
