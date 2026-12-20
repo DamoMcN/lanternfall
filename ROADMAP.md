@@ -7,6 +7,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - Systems build step 1, tactics core: flanking, melee cap 4, line of fire [[systems-build]]
+- Systems build step 2, people basics: names, rename, officers [[systems-build]]
 - Ink & Ember art style, first pass (Settings > Art style): 4 units + modular Beacon Hall redrawn, ink-hatched darkness, paper grain
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
