@@ -16,7 +16,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number;
+  squad?: number; squadSpd?: number; contactT?: number; flankedT?: number; flankMorale?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -35,6 +35,8 @@ export interface Proj { x: number; y: number; z: number; sx: number; sy: number;
 export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number }
 export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightning' | 'meteor' | 'shield'; x: number; y: number; r: number; t: number; life: number; owner: number; delay?: number; tick?: number; src?: number }
 export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
+
+export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
@@ -626,6 +628,7 @@ export class Game {
   update(dt: number) {
     if (this.winner >= 0) { this.updateFx(dt); return; }
     this.time += dt; this.pathBudget = 14;
+    this.contactPrev = this.contactCur; this.contactCur = new Map();
     this.rebuildBuckets();
     this.lightTimer -= dt; if (this.lightTimer <= 0) { this.lightTimer = 0.3; this.computeLight(); }
     this.visTimer -= dt; if (this.visTimer <= 0) { this.visTimer = 0.2; this.computeVis(); }
@@ -1017,13 +1020,14 @@ export class Game {
   }
   visibleToOwner(owner: number, t: Ent) { return owner !== this.human || t.kind === 'bldg' || this.vis[this.tileOf(t.x, t.y)] === 1; }
   nextOrder(e: Ent) { e.path = undefined; e.tgt = undefined; e.order = e.queue!.shift() || { type: 'idle' }; }
-  findTarget(e: Ent, range: number): Ent | undefined {
+  findTarget(e: Ent, range: number, accept?: (t: Ent) => boolean): Ent | undefined {
     let best: Ent | undefined, bd = 1e9; const atk = e.u?.attack || e.b?.attack; if (!atk) return;
     this.near(e.x, e.y, range + 2, t => {
       if (!this.isEnemy(e.owner, t.owner) || t.dead) return;
       if (t.owner === 2 && e.owner < 2 && !(t as any).swarm && !(e.order?.type === 'amove' || e.tgt)) { if (t.order?.type === 'idle') return; }
       if (e.owner === 2 && t.kind === 'bldg' && !(e as any).raider) return;
       if (!this.canTarget(atk, t)) return;
+      if (accept && !accept(t)) return;
       if (atk.range < 2 && e.u && t.kind === 'unit' && t.u!.domain !== e.u.domain && e.u.domain !== 'air') return;
       if (e.owner === this.human && !this.visibleToOwner(e.owner, t)) return;
       let d = this.distTo(e, t); if (d > range) return;
@@ -1039,7 +1043,20 @@ export class Game {
     if (!this.canTarget(atk, t)) { this.nextOrder(e); return; }
     const d = this.distTo(e, t);
     if (atk.range < 2 && t.kind === 'unit' && t.u!.domain !== e.u!.domain && e.u!.domain !== 'air' && d > atk.range + 0.5) { if (e.order!.type === 'attack') this.nextOrder(e); else e.tgt = undefined; return; }
-    if (d <= atk.range + 0.15 && !(atk.minRange && d < atk.minRange)) {
+    const melee = atk.range < 2 && t.kind === 'unit';
+    const inRange = d <= atk.range + 0.15 && !(atk.minRange && d < atk.minRange);
+    if (inRange && melee) this.contactCur.set(t.id, (this.contactCur.get(t.id) || 0) + 1);
+    // melee cap: only MELEE_CAP attackers fit around one target; the rest wait their turn or pick someone else
+    if (melee && !inRange && Math.max(this.contactPrev.get(t.id) || 0, this.contactCur.get(t.id) || 0) >= MELEE_CAP && d < atk.range + 3) {
+      const alt = this.findTarget(e, atk.range + 4, c => (this.contactPrev.get(c.id) || 0) < MELEE_CAP);
+      if (alt && alt.id !== t.id) { e.tgt = alt.id; if (e.order!.type === 'attack') { e.order!.target = alt.id; } return; }
+      e.path = undefined; e.facing = Math.atan2(t.y - e.y, t.x - e.x); return;
+    }
+    if (inRange && !this.lineOfFire(e, t, atk)) { // blocked shot: step closer for a clear line
+      if (chase) { if (!e.path) e.lastPos = [t.x, t.y]; this.moveTo(e, t.x, t.y, dt); }
+      return;
+    }
+    if (inRange) {
       e.path = undefined; e.facing = Math.atan2(t.y - e.y, t.x - e.x);
       if (e.cd! <= 0) this.attack(e, t, atk);
     } else if (chase) {
@@ -1050,8 +1067,32 @@ export class Game {
       if (t.kind === 'bldg') this.moveTo(e, t.x, t.y, dt, t); else this.moveTo(e, t.x, t.y, dt);
     }
   }
+  contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
+  /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
+  lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
+    if (!atk.proj || atk.range < 2.5 || e.u?.domain === 'air' || t.u?.domain === 'air') return true;
+    if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame') return true;
+    const x0 = e.x, y0 = e.y, x1 = t.x, y1 = t.y; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+    const ex = this.tileOf(x0, y0), tx = this.tileOf(x1, y1);
+    let thick = 0;
+    for (let k = 1; k < n; k++) {
+      const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; const i = this.tileOf(x, y);
+      if (i === ex || i === tx) continue;
+      if (this.terrain[i] === T_ROCK) return false;
+      const o = this.occ[i]; if (o) { const b = this.ents.get(o); if (b && b.kind === 'bldg' && b !== t) return false; }
+      if (this.trees[i] > 0 && ++thick >= 2) return false; // one tree tile is thin cover, two in a row is a wall
+    }
+    return true;
+  }
+  /** 1 = from the front, FLANK_SIDE = from the side, FLANK_BACK = from behind. Units turn instantly, so facing is just their last heading. */
+  flankMult(e: Ent, t: Ent): number {
+    if (t.kind !== 'unit' || !t.u!.attack || t.facing === undefined) return 1;
+    const a = Math.atan2(e.y - t.y, e.x - t.x); let d = Math.abs(a - t.facing); if (d > Math.PI) d = 2 * Math.PI - d;
+    return d < 1.05 ? 1 : d < 2.1 ? FLANK_SIDE : FLANK_BACK;
+  }
   attack(e: Ent, t: Ent, atk: AttackDef) {
     let mult = 1 + (e.rank || 0) * 0.12 + this.players[e.owner]?.dmgBonus || 0;
+    const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
     if (e.owner < 2 && this.players[e.owner].faction === 'G') { const i = this.tileOf(e.x, e.y); if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) mult += 0.15; if (this.event?.kind === 'eclipse') mult += 0.25; }
     if (e.owner < 2 && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
     if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
