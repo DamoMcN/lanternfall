@@ -306,6 +306,11 @@ function cardButtons(): Btn[] {
     const bearers = units.filter(u => u.u!.bearer || u.officer), shielders = bearers.filter(u => u.u!.ability === 'shield');
     const nonLeaders = units.filter(u => !u.u!.solo && !((u.u!.bearer || u.officer) && (u.nFollow || 0) > 0));
     if (nonLeaders.length && !(units.length === 1 && bearers.length === 1)) out.push({ key: 'J', label: 'Follow', tip: '<b>Follow a bearer</b><br>Click one of your bearers: these units ring up inside its light and move with it. Shortcut: right-click the bearer.', act: () => { R.targeting = 'follow'; amoveMode = patrolMode = false; } });
+    const officers = units.filter(u => u.officer);
+    if (officers.length) {
+      const cd = Math.max(0, Math.min(...officers.map(o => o.rallyCd || 0)));
+      out.push({ key: 'R', label: 'Rally', tip: `<b>Rally</b><br>An officer steadies the squad: morale back to 70 and runners nearby return. 45s cooldown.${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / 45 : undefined, act: () => { if (game.cmdRally(officers.map(o => o.id))) refreshCard(true); } });
+    }
     if (shielders.length) {
       const best = shielders.reduce((a, b) => ((a.shieldCd || 0) <= (b.shieldCd || 0) ? a : b)); const cd = Math.max(0, best.shieldCd || 0);
       out.push({ key: 'D', label: f === 'L' ? 'Aegis' : 'Carapace', tip: `<b>${f === 'L' ? 'Aegis' : 'Carapace'}</b><br>A dome around the bearer for 6s: everyone of yours inside takes 80% less damage. 40s cooldown.${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / 40 : undefined, act: () => { const r = shielders.filter(s => !(s.shieldCd! > 0)); for (const s of r) game.castShield(s); if (r.length) refreshCard(true); } });
@@ -412,6 +417,7 @@ function updateSelPanel() {
       const u = e.u!; const a = u.attack;
       const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
+      ${own && e.morale !== undefined ? `<div class="st">Morale ${Math.round(game.moraleOf(e))}${e.routT! > 0 ? ' · routing' : game.moraleOf(e) < 25 ? ' · shaken' : ''}</div>` : ''}
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
       <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
       if (prevH !== html) el.innerHTML = html; el.dataset.h = html;

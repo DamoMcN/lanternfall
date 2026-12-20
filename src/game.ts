@@ -16,7 +16,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; flankedT?: number; flankMorale?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; flankedT?: number; flankMorale?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -119,6 +119,7 @@ export class Game {
     const u = UNITS[key];
     const e = this.addEnt({ kind: 'unit', owner, key, u, x, y, hp: u.hp, maxHp: u.hp, order: { type: 'idle' }, queue: [], cd: 0, xp: 0, rank: 0, facing: 0, z: u.domain === 'air' ? 1 : 0, acquireT: Math.random() * 0.5 });
     if (owner === this.human && !u.hero) e.name = this.makeName();
+    if (owner < 2 && !u.worker) { e.morale = 70; e.nerve = 0.75 + ((e.id * 2654435761) % 1000) / 2000; } // nerve 0.75-1.25: how hard bad news hits this person
     if (u.hero && owner < 2) this.players[owner].heroId = e.id;
     if (owner < 2) this.players[owner].supply += u.supply;
     return e;
@@ -729,6 +730,7 @@ export class Game {
   slowTick(dt: number) {
     this.formationTick();
     this.ruleTick(dt);
+    this.moraleTick(dt);
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
     for (const e of this.list) {
@@ -1086,6 +1088,70 @@ export class Game {
   }
   /** An officer leading a squad makes its followers hit a little harder. */
   officerBuff(e: Ent): number { if (e.order?.type !== 'follow') return 0; const L = this.get(e.order.target); return L && L.officer ? 0.1 : 0; }
+  // ------------------------------------------------------------ morale (per squad)
+  /** The squad's morale lives on its leader; units outside a squad carry their own. */
+  moraleOf(e: Ent): number { const L = e.squad && e.squad !== e.id ? this.get(e.squad) : undefined; return (L && L.morale !== undefined ? L.morale : e.morale) ?? 100; }
+  private moraleSet(e: Ent, v: number) { const L = e.squad && e.squad !== e.id ? this.get(e.squad) : undefined; const t = L && L.morale !== undefined ? L : e; t.morale = Math.max(0, Math.min(100, v)); }
+  private moraleAdd(e: Ent, d: number) { this.moraleSet(e, this.moraleOf(e) + d); }
+  /** Squad members: the leader and everyone whose squad is the leader, or a lone unit. */
+  squadOf(e: Ent): Ent[] { const id = e.squad || e.id; if (!e.squad) return [e]; return this.list.filter(m => !m.dead && m.kind === 'unit' && (m.squad === id || m.id === id)); }
+  moraleTick(dt: number) {
+    for (const e of this.list) {
+      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.morale === undefined) continue;
+      if (e.rallyCd! > 0) e.rallyCd! -= dt;
+      if (e.routT! > 0) { // running: keep heading for safety, no fighting, then calm down
+        e.routT! -= dt; e.tgt = undefined;
+        if (e.routT! <= 0) { e.routT = 0; if (e.routKind === 'desert') { this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.2, text: 'Gone', c: '#c9b8ff', z: 1 }); this.kill(e, -1, true); continue; } e.morale = 35; this.setOrder(e, { type: 'idle' }); } else if (e.order!.type !== 'move' && e.routKind !== 'desert') this.rout(e, false);
+        continue;
+      }
+      const n = e.nerve || 1;
+      let d = 0;
+      if (e.flankMorale) { d -= e.flankMorale * 4 * n; e.flankMorale = 0; }
+      let foes = 0, friends = 0;
+      this.near(e.x, e.y, 8, t => { if (t.kind !== 'unit' || t.dead || !t.u!.attack || Math.hypot(t.x - e.x, t.y - e.y) > 8) return; if (this.isEnemy(e.owner, t.owner)) foes++; else if (t.owner === e.owner) friends++; });
+      if (foes > friends * 1.5 + 1) d -= 1.5 * n * dt; // outnumbered
+      if (this.eff[this.tileOf(e.x, e.y)] < 0.2 && this.players[e.owner].faction === 'L') d -= 0.8 * n * dt; // out in the dark
+      if (e.hp < e.maxHp * 0.3) d -= 0.8 * n * dt;
+      if (foes === 0) { d += 2 * dt; const L = e.squad ? this.get(e.squad) : undefined; if (e.officer || (L && L.officer)) d += 1 * dt; } // calm: slow recovery, officers steady it
+      if (d) this.moraleAdd(e, d);
+    }
+    // break checks per squad (once per leader)
+    const done = new Set<number>();
+    for (const e of this.list) {
+      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.morale === undefined || e.routT! > 0) continue;
+      const key = e.squad || e.id; if (done.has(key)) continue; done.add(key);
+      const m = this.moraleOf(e);
+      if (m <= 20) { for (const u of this.squadOf(e)) if (u.morale !== undefined && !(u.routT! > 0)) this.breakUnit(u, true); }
+      else if (m < 40 && e.hp < e.maxHp * 0.3 && e.id % 3 === 0 && !e.officer) this.breakUnit(e, false); // a single frightened soldier bolts
+    }
+  }
+  /** Who runs where varies: some desert for good, some run with the squad to the nearest light, some go back to base. Officers hold their nerve longer. */
+  breakUnit(e: Ent, squadBreak: boolean) {
+    if (e.officer && squadBreak && this.moraleOf(e) > -1) { e.morale = 21; return; } // an officer stands and tries to hold
+    const r = ((e.id * 2654435761) >>> 0) % 100 / 100 + (e.rank || 0) * -0.08 + (this.officerNear(e) ? -0.2 : 0);
+    e.routKind = r > 0.85 ? 'desert' : r > 0.45 ? 'camp' : 'base';
+    e.routT = e.routKind === 'desert' ? 6 : 8;
+    e.squad = e.squad === e.id ? e.id : (e.routKind === 'camp' ? e.squad : undefined);
+    this.rout(e, true);
+    this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.2, text: e.routKind === 'desert' ? 'Deserts!' : 'Routed!', c: '#c9b8ff', z: 1 });
+    if (e.owner === this.human) this.onEvent('routed', { x: e.x, y: e.y });
+  }
+  officerNear(e: Ent): boolean { let f = false; this.near(e.x, e.y, 6, t => { if (t.kind === 'unit' && t.officer && t.owner === e.owner && !t.dead) f = true; }); return f; }
+  private rout(e: Ent, first: boolean) {
+    const kind = e.routKind || 'base'; const h = this.homeLight(e);
+    if (kind === 'desert') { const a = Math.atan2(e.y - (h?.y ?? e.y), e.x - (h?.x ?? e.x)) + (((e.id * 7) % 10) - 5) * 0.1; this.setOrder(e, { type: 'move', x: Math.max(1, Math.min(N - 2, e.x + Math.cos(a) * 14)), y: Math.max(1, Math.min(N - 2, e.y + Math.sin(a) * 14)) }); if (first) e.fleeT = 0; return; }
+    if (h) this.setOrder(e, { type: 'move', x: h.x + (Math.random() - 0.5), y: h.y + (Math.random() - 0.5) }); else this.setOrder(e, { type: 'idle' });
+  }
+  /** Officer Rally: steadies the squad and calls back runners. 45s cooldown. */
+  cmdRally(ids: number[]): number {
+    let n = 0;
+    for (const id of ids) { const o = this.get(id); if (!o || !o.officer || o.owner !== this.human || (o.rallyCd || 0) > 0) continue;
+      o.rallyCd = 45; n++;
+      this.near(o.x, o.y, 12, m => { if (m.kind === 'unit' && m.owner === o.owner && m.morale !== undefined) { if (m.routT! > 0) { m.routT = 0; this.setOrder(m, { type: 'idle' }); } m.morale = Math.max(m.morale, 70); } });
+      for (const m of this.squadOf(o)) m.morale = Math.max(m.morale ?? 0, 70);
+      this.fx.push({ kind: 'nova', x: o.x, y: o.y, t: 0, life: 1, r: 5, c: '#ffd27a' }); this.fx.push({ kind: 'text', x: o.x, y: o.y, t: 0, life: 1, text: 'Rally!', c: '#ffd27a', z: 1 }); }
+    return n;
+  }
   contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
@@ -1113,6 +1179,7 @@ export class Game {
   attack(e: Ent, t: Ent, atk: AttackDef) {
     let mult = 1 + (e.rank || 0) * 0.12 + this.players[e.owner]?.dmgBonus || 0;
     if (e.officer) mult += 0.1; mult += this.officerBuff(e);
+    if (e.morale !== undefined && this.moraleOf(e) < 25) mult -= 0.2; // shaken
     if (e.owner < 2 && this.players[e.owner].faction === 'G') { const i = this.tileOf(e.x, e.y); if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) mult += 0.15; if (this.event?.kind === 'eclipse') mult += 0.25; }
     if (e.owner < 2 && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
     if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
@@ -1177,6 +1244,7 @@ export class Game {
     if (t.kind === 'unit') {
       if (t.owner < 2 && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
       if (t.owner < 2) this.players[t.owner].stats.lost++;
+      if (t.owner < 2 && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
       if (t.u!.hero && t.owner < 2) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
       if ((t.u!.bearer || t.officer) && (t.nFollow || 0) > 0) this.onEvent('bearerdown', { owner: t.owner, x: t.x, y: t.y, n: t.nFollow, rule: this.bearerRule(t.owner, 'leaderDies') });
       this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: t.owner < 2 ? this.players[t.owner].faction : 'N' });
