@@ -1,0 +1,90 @@
+# Code map
+
+Read this instead of the source. Open only the function you need (`grep -n "name(" src/file.ts`). Never read `game.ts`, `render.ts` or `main.ts` top to bottom.
+Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-thread-wrbltz`). Line numbers drift; function names don't. If you add or move a system, update this file in the same PR.
+
+## Files at a glance
+| File | What it is |
+|---|---|
+| `src/game.ts` (~2000 lines) | The whole simulation: one `Game` class. No drawing. `Ent` (unit/bldg/res/obj) and `Player` interfaces at the top. |
+| `src/data.ts` | `UNITS`, `BLDGS`, damage table `MULT`, `BLDG_UPGS`, HQ level costs, research, `BUILD_LIST`. Unit/building stats and descriptions. |
+| `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table). |
+| `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). |
+| `src/behaviour.ts` | Behaviour tab: per-category unit rules (`CATS`, `catOf`, `defaultRules`). |
+| `src/map.ts`, `src/path.ts` | Map generation (`MAP_SIZES`, `LAYOUTS`, tile types) and pathfinding. |
+| `src/render.ts` | All canvas drawing (`Renderer.draw()`), `drawShape()` for classic unit art, `bldgPic/unitPic` for UI portraits. |
+| `src/gpu.ts` | PixiJS layer (ground, fog/darkness shaders, glows). `?canvas` turns it off. |
+| `src/sprites.ts` + `src/art/*.js` | Ink & Ember SVG art pipeline (`ink.js` new, `watch.js` / `taken.js` older). |
+| `src/gloam.ts` | Hand-drawn Gloam shapes (`drawGloam`, `drawGloamBldg`). |
+| `src/main.ts` | Menus, HUD, input, command card, building windows, game loop. `window.__lw` exposes game/AI for tests. |
+| `src/menu.ts` | Menu screens, `SETTINGS` (gfx, `style: 'ink'|'classic'`). |
+| `tools/*.mjs` | Playwright test scripts (see Tests). |
+
+## Systems
+Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
+
+**Combat / tactics**
+- `game.ts`: `findTarget`, `engage`, `attack`, `lineOfFire`, `flankMult`, `splash`, `damage` (armour via `MULT` in data.ts), `kill`, `separate`.
+- Numbers: `MELEE_CAP=4`, `FLANK_SIDE=1.25`, `FLANK_BACK=1.5` (exported consts near top of game.ts). Damage/range/cooldown live per unit in `data.ts` (`attack:{...}`). `UNIT_HP_MULT=2` scales all unit HP.
+- Gotchas: units cap at 4 melee attackers per target, line of fire is blocked by cliffs/buildings/forest, no friendly fire. `dmgBonus`/research are on `Player`.
+
+**Squads, formations, orders**
+- `cmdMove/cmdMoveSquads/cmdAttack/cmdFollow/cmdPatrol/cmdExplore`, `setOrder`, `formationTick`, `squadPace`, `doFollow`, `leaderLost`; `slotOffset`/`formation` at file end.
+- A squad = units following a leader's id (`Ent.squad`). Either an officer or a light bearer can lead. Scout auto-explore: `exploreRoute/exploreGoal`.
+
+**Morale**
+- `moraleTick`, `breakUnit`, `cmdRally` (Rally = key R), `moraleAdd/moraleOf` (squad value, individuals can bolt).
+- Numbers are inline in `moraleTick` (outnumbered 1.5/s, dark 0.8/s, wounded 0.8/s, calm recovery 2/s, officer +1/s, squad breaks at 20, lone runner under 40). Not in `tune` yet.
+- Fields: `Ent.morale, nerve, routT, routKind ('desert'|...), rallyCd, flankMorale`.
+
+**Sanity / comfort / food**
+- `sanityTick` (every 0.5s), `comfortAt`, `breakdown`; comfort buildings are `role: 'comfort' | 'comfort2' | 'comfort3'` (Tavern, Chapel, Hearth Hall) plus the HQ Common Room (Hearth Annex upgrade).
+- Numbers: `Game.tune` (dark, ally, edge, scaleDiv, lostA/B, turnA/B, reset, commons, annex...). Comfort strength/radius for tavern/chapel/hall are hard-coded inside `comfortAt`; their descriptions in `data.ts` must match. Comfort total caps at 3.2.
+- Food: farm `+0.45/s`, people eat `0.03/s` each (`Player.food/foodRate`). Drain scales with `supply / tune.scaleDiv`. Breakdown outcomes: lasting trait, lost (desert), or becomes a Taken (`tkhusk`).
+
+**Wounded / medics / infirmary**
+- `goesDown`, `goDown`, `downedTick`, `medicTick`; building key `infirmary`.
+- Numbers: `DOWN_CHANCE=0.7`, `DOWN_TIME=90` (bleed-out seconds), `HEAL_TIME=20` (exported consts, top of game.ts). Medics are dedicated carriers.
+
+**People, ranks, officers**
+- `Ent.name/rank/xp/officer`; `promote`, `canPromote`, `upgradeUnits` (barracks upgrade into level 2/3 forms, keeps name and rank).
+- `PROMOTE_RANK=3` (officer needs rank 3). XP/rank gain is in `kill`.
+
+**Lantern modes / stealth**
+- `lanternK` (open 1, hooded 0.4, out 0), `setLantern`; stealth feeds `computeLight`/`computeVis` and enemy acquisition in `findTarget`. Field `Ent.lmode`.
+
+**Light, fog, vision**
+- `computeLight` (light/dark field `eff[]`), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
+- Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit look follows the Sandbox reveal style (PR 28).
+
+**Economy / metal / HQ levels / barracks lines**
+- `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.
+- Resources `Player.res {t,o,m}` (timber, oil, metal). Metal comes from `ore` entities (`kind:'res'`). Costs in `data.ts`: `TIER_COST`, `levelCost` with `LEVEL_COST_MULT/LEVEL_TIME/LEVEL_TIER`, `BLDG_UPGS` (barracks `line2/line3`, beacon annex...), `RESEARCH/researchCost`.
+- HQ level IS the tier (`Player.tier`); the Advance button raises it, cottages give housing, stables is a mounted line.
+
+**AI**
+- `ai.ts`: `update` (tick), `produce`, `build`, `improve`, `expandLight`, `formUp`, `attackTarget`, `sendObjectiveSquad`. Difficulty numbers in `DIFFS` at top.
+- Gotchas: AI does not mine metal or use barracks upgrades. `sanityTick` has an AI-only safety net (gives timber if stuck).
+
+**Gloam / Taken / map events**
+- `dark.ts` `Dark.place/update/sendPack/updateStalkers/updatePits`; consts `SWARM_CAP`, `BLOOD_PACK_EVERY`. Game side: `updateEvents`, `updateObjective`, `updateSnatch`, `updateLeviathan`, `updateZones`, `updateFire`.
+
+## Render layers (`Renderer.draw`)
+Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings via `drawBuilding`/`drawBldgArt`, units via `drawUnit`) -> darkness/fog -> glows (`drawEmissive`, `drawEyes`, `drawMotes`) -> fx/projectiles/zones -> HP bars, rank, queues -> minimap (`drawMinimap`). Placement/targeting overlays near the end. `drawLevel` shows building level add-ons, `drawTower/drawSpire` special buildings.
+- Gotcha: with GPU on, the canvas world draws offscreen (`gpu.worldCtx`) then Pixi composites; animated bits use `gpu.dyn` sprites. `Camera` (`render.ts` top) converts world/screen with `TW=64, TH=32`.
+
+## UI (`main.ts`)
+- HUD `updateHud`; squads panel `updateSquads/squadRowsNow`; command card `cardTabs/cardButtons/refreshCard` with tabs (`TAB_NAMES`, `ROLE_TAB` maps building role to tab; new building roles must be added there); train from anywhere `trainAnywhere`.
+- Building windows (PR 27): `openBWin/renderBWin/closeBWin/updateBWins`, `bldgButtons` builds the train/upgrade buttons; tray in `updateTray`.
+- Input `setupInput`, `rightClick/commandAt`; Behaviour tab `renderBehaviour` (saves to localStorage `lanternfall.rules`); events and banners in `onGameEvent`.
+- Portraits: `bldgPic/unitPic/unitIcon` in render.ts.
+
+## Art pipeline
+- `sprites.ts`: `sprite(f, key, lvl, px)` caches an SVG-rendered canvas; `hasArt`; palettes `INKW_PAL` etc.; `UP_ART` reuses art for level 2/3 units; `LEVELLED` buildings get per-level art; `autoInk` inks anything without hand art. Faction codes: `L` Watch/Lamplighters, `G` Gloam, `S` Saints.
+- `art/ink.js` (`INK_L`, `INK_G`, hand-inked, current style), `watch.js`/`taken.js` (older SVG sets). Sources and generators live in the shared folder `concept-art/ink-ember/` (not in repo).
+- Add art: put an SVG string in the right export keyed by unit/building key; if missing, `autoInk` or `drawShape` (classic) fills in. `SETTINGS.style='classic'` skips Ink.
+
+## Tests / tools
+- Build: `node build.mjs` (writes `dist/index.html`). Type check: `npx tsc --noEmit`. No unit test suite.
+- `tools/sim.mjs <L|G> <minutes> <difficulty>`: headless full-match sim through `window.__lw` (loads `dist/index.html`). Others: `ui.mjs` (UI), `shot.mjs` (screenshot), `fps.mjs`/`prof.mjs`/`rprof.mjs` (perf), `flow.mjs`, `vis.mjs`, `fx.mjs`, `diag.mjs`.
+- Gotcha: scripts hard-code `/home/user/lw/dist/index.html` and `/usr/bin/google-chrome`; edit the paths first.
