@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - Ink & Ember: every Watch unit and building hand-drawn; Taken and Candle Saints inked automatically (wax red Saints)
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
