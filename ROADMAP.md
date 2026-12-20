@@ -7,6 +7,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - Systems build step 1, tactics core: flanking, melee cap 4, line of fire [[systems-build]]
+- Systems build steps 6a/6b, economy: HQ levels, Stables, metal, barracks upgrade lines [[systems-build]]
 - Systems build step 5, wounded, medics, infirmary [[systems-build]]
 - Systems build step 4, lantern modes and stealth [[systems-build]]
 - Systems build step 3, morale and routing [[systems-build]]

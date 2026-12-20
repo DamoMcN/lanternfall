@@ -420,7 +420,18 @@ export class Renderer {
     if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
     this.blit(sp, px, py, this.cam.zoom);
   }
+  drawOre(e: Ent) {
+    const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y);
+    c.fillStyle = '#14110e'; c.beginPath(); c.ellipse(px, py, 22 * z, 11 * z, 0, 0, Math.PI * 2); c.fill();
+    const glint = 0.55 + 0.45 * Math.sin(this.t * 1.7 + e.id);
+    for (const [dx, dy, w, h] of [[-9, 2, 9, 12], [0, -2, 11, 17], [9, 3, 8, 10], [-3, 5, 7, 8]]) {
+      c.fillStyle = '#4a4a54'; c.beginPath(); c.moveTo(px + dx * z - w * z, py + dy * z); c.lineTo(px + dx * z - w * 0.3 * z, py + dy * z - h * z); c.lineTo(px + dx * z + w * 0.5 * z, py + dy * z - h * 0.8 * z); c.lineTo(px + dx * z + w * z, py + dy * z); c.closePath(); c.fill();
+      c.strokeStyle = '#0d0b0a'; c.lineWidth = 1.5 * z; c.stroke();
+      c.fillStyle = hex('#cfd6e8', 0.35 + 0.4 * glint); c.fillRect(px + dx * z - 1 * z, py + dy * z - h * 0.7 * z, 2.5 * z, 2.5 * z);
+    }
+  }
   drawSeep(e: Ent) {
+    if (e.key === 'ore') { this.drawOre(e); return; }
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y);
     const star = e.data?.star; const lp = this.g.players[this.g.human].faction === 'L';
     c.fillStyle = '#1a1410'; c.beginPath(); c.ellipse(px, py, 22 * z, 11 * z, 0, 0, Math.PI * 2); c.fill();
@@ -751,7 +762,7 @@ export class Renderer {
     c.fillRect(gx - w / 2, top, w * fr, 3);
     if (e.kind === 'bldg' && !e.built) { c.fillStyle = '#8cf'; c.fillRect(gx - w / 2, top + 4, w * e.progress!, 2); }
     if (e.kind === 'bldg' && e.prod && e.prod.length && e.owner === this.g.human) { const q = e.prod[0]; c.fillStyle = '#fc6'; c.fillRect(gx - w / 2, top + 4, w * q.t / q.total, 2); }
-    if (e.u?.worker && e.carry) { c.fillStyle = e.carryType === 't' ? '#9a6a3a' : '#3be8b0'; c.fillRect(gx - 3, top - 7, 6, 4); }
+    if (e.u?.worker && e.carry) { c.fillStyle = e.carryType === 't' ? '#9a6a3a' : e.carryType === 'm' ? '#b8c2d8' : '#3be8b0'; c.fillRect(gx - 3, top - 7, 6, 4); }
     void sel;
   }
   drawRank(e: Ent) {
@@ -883,7 +894,7 @@ export class Renderer {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
         if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
-      } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
+      } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, e.key === 'ore' ? 16 : 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
         const [px, py] = this.cam.toScreen(e.x, e.y);
         if (e.objKind === 'lighthouse') { const col = e.capOwner! < 0 ? 'white' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'lure'; this.glowAt(px, py - 86 * z, 60 + 10 * Math.sin(this.t * 2), col, e.capOwner! < 0 ? 0.3 : 0.9); if (e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') this.drawBeam(px, py - 86 * z); }
@@ -1128,7 +1139,7 @@ export class Renderer {
       if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : e.owner === 1 ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
       else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
-      else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
+      else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }
     if (g.dark) for (const h of g.dark.holes) { if (!g.explored[g.tileOf(h.x, h.y)]) continue; m.fillStyle = h.kind === 'pit' ? '#ddd' : h.sealed ? '#665' : g.event?.kind === 'eclipse' ? '#f33' : '#3fd'; const r = h.kind === 'cave' ? 2.4 : 1.6; m.fillRect(h.x - r, h.y - r, r * 2, r * 2); }
     for (const i of g.burning) { if (g.explored[i]) { m.fillStyle = '#f80'; m.fillRect(i % N, (i / N) | 0, 1, 1); } }

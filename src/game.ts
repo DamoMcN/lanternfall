@@ -11,7 +11,7 @@ export interface Ent {
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
   // unit
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
-  carry?: number; carryType?: 't' | 'o'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep'; id: number; tile: number };
+  carry?: number; carryType?: 't' | 'o' | 'm'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep' | 'ore'; id: number; tile: number };
   fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
@@ -26,7 +26,7 @@ export interface Ent {
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
 }
 export interface Player {
-  id: number; faction: Faction; res: { t: number; o: number }; supply: number; cap: number; tier: number; ai: boolean;
+  id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
   heroId: number; heroCd: number; heroDeadT: number; dmgBonus: number; gatherMult: number; alive: boolean;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
@@ -68,7 +68,7 @@ export class Game {
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
-    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
+    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
       gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(2, 'L', false)];
     this.players[2].alive = false;
@@ -87,7 +87,7 @@ export class Game {
       this.spawnUnit(p, sc, s.x - 3, s.y + 4);
     }
     for (const o of m.objs) {
-      if (o.kind === 'seep') { const e = this.addEnt({ kind: 'res', owner: -1, key: 'seep', x: o.x + 0.5, y: o.y + 0.5, hp: 1, maxHp: 1, amount: o.data.amount }); this.occ[Math.floor(o.y) * N + Math.floor(o.x)] = e.id; }
+      if (o.kind === 'seep' || o.kind === 'ore') { const e = this.addEnt({ kind: 'res', owner: -1, key: o.kind, x: o.x + 0.5, y: o.y + 0.5, hp: 1, maxHp: 1, amount: o.data.amount }); this.occ[Math.floor(o.y) * N + Math.floor(o.x)] = e.id; }
       else {
         const e = this.addEnt({ kind: 'obj', owner: -1, key: o.kind, objKind: o.kind, x: o.x + 0.5, y: o.y + 0.5, hp: 1, maxHp: 1, capture: 0, capOwner: -1, data: o.data || {} });
         if (o.kind === 'cache') {
@@ -146,7 +146,7 @@ export class Game {
   /** Test mode: endless resources, everything you train, build, upgrade or research finishes at once, the map is revealed. */
   reveal = true;
   sandboxTick() {
-    const p = this.players[this.human]; p.res.t = Math.max(p.res.t, 50000); p.res.o = Math.max(p.res.o, 50000);
+    const p = this.players[this.human]; p.res.t = Math.max(p.res.t, 50000); p.res.o = Math.max(p.res.o, 50000); p.res.m = Math.max(p.res.m, 50000);
     for (const e of this.list) {
       if (e.dead || e.kind !== 'bldg' || e.owner !== this.human) continue;
       if (!e.built) { e.progress = 1; e.built = true; e.hp = e.maxHp; this.recalcSupply(); this.onEvent('built', { key: e.key, x: e.x, y: e.y }); }
@@ -339,9 +339,9 @@ export class Game {
     // units in the way (ground units of others) are pushed later; allow
     return { ok: true };
   }
-  afford(p: Player, c: Cost) { return p.res.t >= c.t && p.res.o >= c.o; }
-  pay(p: Player, c: Cost) { p.res.t -= c.t; p.res.o -= c.o; }
-  refund(p: Player, c: Cost, f = 1) { p.res.t += c.t * f; p.res.o += c.o * f; }
+  afford(p: Player, c: Cost) { return p.res.t >= c.t && p.res.o >= c.o && p.res.m >= (c.m || 0); }
+  pay(p: Player, c: Cost) { p.res.t -= c.t; p.res.o -= c.o; p.res.m -= c.m || 0; }
+  refund(p: Player, c: Cost, f = 1) { p.res.t += c.t * f; p.res.o += c.o * f; p.res.m += (c.m || 0) * f; }
 
   // ------------------------------------------------------------ commands
   /** A unit that carries light (Lamplighters) or darkness (Choir) and can lead a squad. Workers never lead. */
@@ -533,7 +533,8 @@ export class Game {
     if (key.startsWith('upg:')) {
       const k = key.slice(4); const d = (BLDG_UPGS[b.key] || []).find(x => x.key === k); if (!d) return null;
       const done = this.hasUpg(b, k), queued = b.prod!.some(q => q.key === key);
-      return { cost: d.cost, time: d.time, tier: d.tier, name: d.name, ok: !done && !queued && p.tier >= d.tier, why: done ? 'Already done' : queued ? 'In progress' : 'Requires tier ' + d.tier };
+      const needReq = !!d.req && !this.hasUpg(b, d.req);
+      return { cost: d.cost, time: d.time, tier: d.tier, name: d.name, ok: !done && !queued && p.tier >= d.tier && !needReq, why: done ? 'Already done' : queued ? 'In progress' : needReq ? 'Needs Veteran Lines first' : 'Requires tier ' + d.tier };
     }
     if (key.startsWith('res:')) {
       const k = key.slice(4) as 'atk' | 'arm' | 'spd'; const d = RESEARCH.find(r => r.key === k)!;
@@ -1242,6 +1243,33 @@ export class Game {
     this.near(e.x, e.y, 40, w => { if (w.kind === 'unit' && !w.dead && w.down && w.owner === e.owner && !w.carriedBy && !w.inInfirmary) { const taken = this.list.some(m => !m.dead && m !== e && m.mstate === 'fetch' && m.mtgt === w.id); const d = Math.hypot(w.x - e.x, w.y - e.y); if (!taken && d < bd) { bd = d; best = w; } } });
     if (best) { e.mstate = 'fetch'; e.mtgt = (best as Ent).id; e.mcd = 0; }
   }
+  // ------------------------------------------------------------ barracks upgrade lines (metal)
+  /** True if the owner has a built barracks that has researched the line (2 = Veteran Lines, 3 = Master Lines). */
+  hasLine(owner: number, line: 2 | 3) { return this.list.some(b => !b.dead && b.kind === 'bldg' && b.owner === owner && b.built && this.hasUpg(b, line === 2 ? 'line2' : 'line3')); }
+  canUpgradeUnit(e: Ent): { ok: boolean; why?: string; to?: string; cost?: Cost } {
+    if (e.kind !== 'unit' || e.down || !e.u!.upTo) return { ok: false };
+    if (!this.hasLine(e.owner, e.u!.upLine!)) return { ok: false, why: 'Needs ' + (e.u!.upLine === 2 ? 'Veteran Lines' : 'Master Lines') + ' at a barracks' };
+    const p = this.players[e.owner]; const to = UNITS[e.u!.upTo!];
+    if (to.tier > p.tier) return { ok: false, why: 'Requires tier ' + to.tier };
+    return { ok: true, to: to.key, cost: e.u!.upCost };
+  }
+  /** Turns people into their next named form. They keep name, rank, morale and their share of health. Costs metal, charged per unit. */
+  upgradeUnits(ids: number[]): number {
+    let n = 0;
+    for (const id of ids) {
+      const e = this.get(id); if (!e || e.owner !== this.human && !this.players[e.owner]?.ai) continue; const info = this.canUpgradeUnit(e);
+      if (!info.ok || !info.cost) continue; const p = this.players[e.owner];
+      if (!this.afford(p, info.cost)) { if (e.owner === this.human) this.onEvent('error', 'Not enough resources'); break; }
+      this.pay(p, info.cost);
+      const old = e.u!, nu = UNITS[info.to!]; const ratio = e.hp / e.maxHp;
+      e.maxHp = nu.hp * (e.maxHp / old.hp); e.hp = Math.min(e.maxHp, Math.max(1, ratio * e.maxHp + e.maxHp * 0.1));
+      e.key = nu.key; e.u = nu; p.supply += nu.supply - old.supply; e.acquireT = 0;
+      this.fx.push({ kind: 'rankup', x: e.x, y: e.y, t: 0, life: 1.5, z: e.z }); this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.2, text: nu.name, c: '#ffd27a', z: 1 });
+      n++;
+    }
+    if (n) this.onEvent('sfx', { name: 'rankup', x: 0, y: 0 });
+    return n;
+  }
   contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
@@ -1470,7 +1498,7 @@ export class Game {
     const o = e.order!;
     if ((e.carry || 0) >= 10) { this.setOrderKeepGather(e); return; }
     let tx: number, ty: number, isTree = false, seep: Ent | undefined;
-    if (o.target) { seep = this.get(o.target); if (!seep || seep.amount! <= 0) { const n = this.findNearestRes(e, 'seep', e.x, e.y); if (!n) { e.order = { type: 'idle' }; return; } o.target = n.id; seep = n; } tx = Math.floor(seep.x); ty = Math.floor(seep.y); }
+    if (o.target) { seep = this.get(o.target); if (!seep || seep.amount! <= 0) { const n = this.findNearestRes(e, seep?.key || 'seep', e.x, e.y); if (!n) { e.order = { type: 'idle' }; return; } o.target = n.id; seep = n; } tx = Math.floor(seep.x); ty = Math.floor(seep.y); }
     else {
       if (this.trees[o.tile!] <= 0 || this.fire[o.tile!] > 0) {
         const nt = this.findNearestTree(o.tile! % N, (o.tile! / N) | 0, 10, undefined, e.owner);
@@ -1508,14 +1536,14 @@ export class Game {
     const rate = isTree ? 0.5 : 0.42;
     if (e.gatherT >= rate) {
       e.gatherT = 0;
-      const ty2: 't' | 'o' = isTree ? 't' : 'o';
+      const ty2: 't' | 'o' | 'm' = isTree ? 't' : seep!.key === 'ore' ? 'm' : 'o';
       if (e.carryType !== ty2) { e.carry = 0; e.carryType = ty2; }
       const take = 1;
       if (isTree) { this.trees[o.tile!] -= take; if (this.trees[o.tile!] <= 0) { this.trees[o.tile!] = 0; this.burnt[o.tile!] = 1; this.onEvent('treefell', o.tile); } }
       else { seep!.amount! -= take; if (seep!.amount! <= 0) { this.occ[this.tileOf(seep!.x, seep!.y)] = 0; seep!.dead = true; this.ents.delete(seep!.id); } }
       e.carry = (e.carry || 0) + take;
-      if (Math.random() < 0.3) this.onEvent('sfx', { name: isTree ? 'chop' : 'slurp', x: e.x, y: e.y });
-      e.lastGather = { kind: isTree ? 'tree' : 'seep', id: o.target || 0, tile: o.tile || 0 };
+      if (Math.random() < 0.3) this.onEvent('sfx', { name: isTree ? 'chop' : seep!.key === 'ore' ? 'hit' : 'slurp', x: e.x, y: e.y });
+      e.lastGather = { kind: isTree ? 'tree' : (seep!.key === 'ore' ? 'ore' : 'seep'), id: o.target || 0, tile: o.tile || 0 };
     }
   }
   setOrderKeepGather(e: Ent) { const g = e.order!; e.order = { type: 'return' }; e.queue = [g]; e.path = undefined; }
@@ -1526,7 +1554,7 @@ export class Game {
     if (!drop) { e.order = { type: 'idle' }; return; }
     if (this.distTo(e, drop) < 1.0) {
       const p = this.players[e.owner]; const amt = e.carry! * p.gatherMult * (e.carryType === 'o' && this.hasUpg(drop, 'refinery') ? 1.2 : 1);
-      if (e.carryType === 't') p.res.t += amt; else p.res.o += amt;
+      if (e.carryType === 't') p.res.t += amt; else if (e.carryType === 'm') p.res.m += amt; else p.res.o += amt;
       p.stats.gathered += amt; e.carry = 0; e.path = undefined;
       this.nextOrder(e);
       if (e.order!.type === 'idle' && e.lastGather) e.order = e.lastGather.kind === 'tree' ? { type: 'gather', tile: e.lastGather.tile } : { type: 'gather', target: e.lastGather.id };
