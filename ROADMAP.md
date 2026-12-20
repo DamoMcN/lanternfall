@@ -8,6 +8,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Waiting for review
 - Systems build step 1, tactics core: flanking, melee cap 4, line of fire [[systems-build]]
 - Ink & Ember art style, first pass (Settings > Art style): 4 units + modular Beacon Hall redrawn, ink-hatched darkness, paper grain
+- Ink & Ember: every Watch unit and building hand-drawn; Taken and Candle Saints inked automatically (wax red Saints)
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
@@ -19,6 +20,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Next
 - Systems build steps 2-7 (people basics, morale, lantern modes, wounded/medics, economy, sanity) [[systems-build]]
 - Ink & Ember: redraw the rest of the Watch and Taken rosters and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
+- Ink & Ember: hand-draw the Taken roster and the Candle Saints; modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
 - Balance pass: Watch vs Candle Saints win rates and swarm pressure across all three difficulties
@@ -31,6 +33,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Ink & Ember art style, first pass (PR 14): Settings > Art style, 4 units + modular Beacon Hall hand-inked, ink-hatched darkness, paper grain
 - Dark threats: swarm caves and holes (Angler placeholder), 3-minute Blood Moon, Taken as a small AI faction in pits, snatchers that follow light, Kitelight decoys, Candle Saints stand-in rival, flare spares light factions
 - Explore command with a drag-a-box border
 - Lantern Scout: fast HQ unit with a big light, works alone (from Damon's sketch)

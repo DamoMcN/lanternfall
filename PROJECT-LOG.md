@@ -138,3 +138,21 @@ Template:
 - **Asked:** (Damon, via the Systems thread design doc) build what was agreed: simple flanking, melee cap with bodies blocking, line of fire for ranged.
 - **Decided:** Flanking: a hit from the side does x1.25, from behind x1.5 (front 1.0), judged from the target's last heading (units already turn instantly, so no turn speed). Each flank also adds to `flankMorale` on the target and sets `flankedT`; they do nothing yet and are the hook for per-squad morale (step 3). Melee cap: 4 attackers per target (`MELEE_CAP`); extra melee units pick another enemy with room, or wait just outside. Line of fire: arrows, bolts, spit and firebolts are blocked by rock, buildings, and 2 tree tiles in a row (1 tree is thin cover); shells, skulls, bombs and flames arc and ignore it, air ignores it, own troops never block; no friendly fire. A shooter with a blocked line steps closer instead of firing.
 - **Shipped:** PR on `claude/systems-tactics-core`. Test: 10 Lampguards on one target, max 4 in contact (was 10); flank multipliers 1 / 1.25 / 1.5 front/side/back; 8-min AI-vs-AI sim on the small map, no errors.
+## 2026-12-20: Ink & Ember for the whole roster (automatic inking)
+- **Asked:** after the first pass (PR 14, merged), "merge, then ink the rest".
+- **Decided:** hand-redrawing ~45 more drawings would take many sessions, so every Watch, Candle Saints and Taken drawing that has no hand-inked version is now inked automatically when the style is on: Ink & Ember palette (brown timber, steel, rust, bone; Saints in wax red), a thick wobbly ink outline around the silhouette and every filled shape, and hatching on the shadow side; the Taken get a scribblier wobble and stay black. The five hand-drawn ones (Lampguard, Lightbearer, Sister Cinder, Grinner, Beacon Hall) still win. Candle Saints now get the inked look too, in wax red, so they stay distinct. Hand-redrawing more units (proportions, faces) can follow one by one.
+- **Shipped:** `sprites.ts` (`autoInk`, ink palettes, filters); branch `claude/project-thread-5nijg4`, PR below.
+
+## 2026-12-20: Whole Watch roster hand-drawn in Ink & Ember
+- **Asked:** "just do all of the Watch's units and buildings for now" (hand-drawn, not just the automatic inking).
+- **Decided:** one shared spindly Watch figure (slouch hat, hood or bucket helm) reused across units so the roster reads as one people; mustard oilskins, red hat bands, slate roofs, timber and dark stone; every light source is an amber cage lantern or flame. Lamp Post and Watchtower I-III each look clearly different. The Taken and Candle Saints keep the automatic inking for now.
+- **Shipped:** 12 units (Wickling, Glassbow, Brazier Knight, Lantern Scout, Porter, Sunmortar, Colossus, Dawnbringer, Skiff, Ironclad, Kitelight, Flarewing) and 9 buildings (Lamp Post I-III, Watchtower I-III, Barracks, Cottage, Cistern, Dockyard, Aerie, Foundry, Sunforge) in `src/art/ink.js` (generated from concept-art/ink-ember/watch2.mjs in the project files). PR 15.
+
+## 2026-12-20 02:15 · Ink & Ember: Watch hero + defensive watchtowers
+- Asked: Damon said Sister Cinder no longer looked like part of the Watch, and that watchtowers should look bigger and like real (not too advanced) defences.
+- Decided: Cinder redrawn in Watch kit (mustard oilskin, slouch hat with red band and a candle in it, crimson stole with amber stitching, iron pauldron, sword, tall lantern staff) instead of the dark candle-crowned robe that read as Candle Saints. Watchtowers redrawn: I = timber frame with ladder, merlon parapet and stake rows; II = plank-clad tower with arrow slits, hoarding, slate roof and palisade flanks; III = stone base with gate, timber upper, bigger roof, banner and a mounted crossbow. Drawn 40% larger in ink mode (render.ts drawBldgArt).
+- Shipped: on PR #15 (concept-art/ink-ember/watch2.mjs regenerated into src/art/ink.js).
+
+## 2026-12-20 02:30 · Ink & Ember: witch-hunter Sister Cinder
+- Asked: Damon wanted the hero in a witch-hunter style like the other units; said "much better!" to the sketch and that Ink & Ember is the style from here on.
+- Shipped: Cinder redrawn (tall buckled hat, dark long coat, mustard capelet, red bandolier with vials and stakes, crossbow, lantern on a hooked staff). On PR #15.
