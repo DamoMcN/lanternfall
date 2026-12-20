@@ -144,3 +144,21 @@ Template:
 - **Decided:** Ranks 1-3 already existed (XP from kills at 2 / 6 / 14), so no new rank system. Every player unit except heroes gets a generated name at spawn (from a counter, not the game RNG, so seeds stay reproducible); the selection panel has Rename. At rank 3 the panel offers "Promote to officer" (the player's choice, ground fighters only, not workers/heroes/scouts/bearers): +20% max HP, +10% damage, shown in the panel title. An officer counts as a squad leader everywhere a bearer does (right-click it with units selected to form up, Shift-orders, leaderDies rule), with no light of its own, so a squad with an officer plus a bearer works as two leaders; officers lead squads of any size, and followers deal +10% damage while following one. The selection panel no longer rebuilds each tick when nothing changed, so its buttons are clickable.
 - **Not done yet:** officer art/outfit (art thread), AI never promotes, rank-based visible pieces.
 - **Shipped:** PR on `claude/systems-people` (stacked on the tactics PR).
+## 2026-12-20: Ink & Ember for the whole roster (automatic inking)
+- **Asked:** after the first pass (PR 14, merged), "merge, then ink the rest".
+- **Decided:** hand-redrawing ~45 more drawings would take many sessions, so every Watch, Candle Saints and Taken drawing that has no hand-inked version is now inked automatically when the style is on: Ink & Ember palette (brown timber, steel, rust, bone; Saints in wax red), a thick wobbly ink outline around the silhouette and every filled shape, and hatching on the shadow side; the Taken get a scribblier wobble and stay black. The five hand-drawn ones (Lampguard, Lightbearer, Sister Cinder, Grinner, Beacon Hall) still win. Candle Saints now get the inked look too, in wax red, so they stay distinct. Hand-redrawing more units (proportions, faces) can follow one by one.
+- **Shipped:** `sprites.ts` (`autoInk`, ink palettes, filters); branch `claude/project-thread-5nijg4`, PR below.
+
+## 2026-12-20: Whole Watch roster hand-drawn in Ink & Ember
+- **Asked:** "just do all of the Watch's units and buildings for now" (hand-drawn, not just the automatic inking).
+- **Decided:** one shared spindly Watch figure (slouch hat, hood or bucket helm) reused across units so the roster reads as one people; mustard oilskins, red hat bands, slate roofs, timber and dark stone; every light source is an amber cage lantern or flame. Lamp Post and Watchtower I-III each look clearly different. The Taken and Candle Saints keep the automatic inking for now.
+- **Shipped:** 12 units (Wickling, Glassbow, Brazier Knight, Lantern Scout, Porter, Sunmortar, Colossus, Dawnbringer, Skiff, Ironclad, Kitelight, Flarewing) and 9 buildings (Lamp Post I-III, Watchtower I-III, Barracks, Cottage, Cistern, Dockyard, Aerie, Foundry, Sunforge) in `src/art/ink.js` (generated from concept-art/ink-ember/watch2.mjs in the project files). PR 15.
+
+## 2026-12-20 02:15 · Ink & Ember: Watch hero + defensive watchtowers
+- Asked: Damon said Sister Cinder no longer looked like part of the Watch, and that watchtowers should look bigger and like real (not too advanced) defences.
+- Decided: Cinder redrawn in Watch kit (mustard oilskin, slouch hat with red band and a candle in it, crimson stole with amber stitching, iron pauldron, sword, tall lantern staff) instead of the dark candle-crowned robe that read as Candle Saints. Watchtowers redrawn: I = timber frame with ladder, merlon parapet and stake rows; II = plank-clad tower with arrow slits, hoarding, slate roof and palisade flanks; III = stone base with gate, timber upper, bigger roof, banner and a mounted crossbow. Drawn 40% larger in ink mode (render.ts drawBldgArt).
+- Shipped: on PR #15 (concept-art/ink-ember/watch2.mjs regenerated into src/art/ink.js).
+
+## 2026-12-20 02:30 · Ink & Ember: witch-hunter Sister Cinder
+- Asked: Damon wanted the hero in a witch-hunter style like the other units; said "much better!" to the sketch and that Ink & Ember is the style from here on.
+- Shipped: Cinder redrawn (tall buckled hat, dark long coat, mustard capelet, red bandolier with vials and stakes, crossbow, lantern on a hooked staff). On PR #15.
