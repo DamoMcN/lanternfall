@@ -232,3 +232,8 @@ Template:
 - Found: with the systems in, full matches stalled (collapsed economy, small armies, endless sanity breakdowns, AI never sending a small army in).
 - Decided: halve dark sanity drain, reduce losses to the dark, reset sanity to 50 after a breakdown; AI gets 50 timber if it has no workers; AI attack waves capped and a small army still goes in after 10 minutes. Timber running out on small maps is a separate open issue.
 - Shipped: branch claude/systems-tuning (PR 26). Log: /mnt/project-files/testing/2026-12-20-systems-stack-test-log.md.
+
+### 2026-12-20 HQ Common Room
+- Asked (Damon): why so many workers struggled with sanity; suggested the HQ gets comfort slots with a weaker built-in comfort building. Later idea (not built): comfort buildings get a capacity, military units prefer some types, workers accept any (recorded in ideas.md).
+- Decided: Beacon Hall has a built-in Common Room (1.0 sanity, 10 tiles) and a Hearth Annex add-on (1.6, 13 tiles). Sanity numbers kept soft: the harsh numbers still gave 350 to 430 breakdowns per 30-minute match even with the Common Room.
+- Shipped: on claude/systems-tuning (PR 26). Art for the Common Room/Annex on the hall is not drawn yet.

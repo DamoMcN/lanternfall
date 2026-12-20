@@ -1275,6 +1275,8 @@ export class Game {
     return n;
   }
   // ------------------------------------------------------------ sanity, food and comfort
+  /** Sanity numbers in one place so they can be tuned (and tested) without hunting through the code. */
+  tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13 };
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Where a person stands: comfort buildings (tavern, chapel, hall, infirmary) restore sanity, but only to people near them. */
   comfortB: Ent[] = []; farmN = [0, 0];
@@ -1282,7 +1284,7 @@ export class Game {
     let c = 0;
     for (const b of this.comfortB) {
       if (b.owner !== e.owner || b.dead) continue;
-      const r = b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : [6, 0.8];
+      const r = b.b!.role === 'hq' ? (this.hasUpg(b, 'annex') ? [this.tune.annexR, this.tune.annex] : [this.tune.commonsR, this.tune.commons]) : b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : [6, 0.8];
       if (Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
     }
     return Math.min(c, 3.2);
@@ -1299,7 +1301,7 @@ export class Game {
     for (const b of this.list) {
       if (b.dead || b.kind !== 'bldg' || !b.built || b.owner > 1) continue;
       if (b.key === 'farm') this.farmN[b.owner]++;
-      else if (b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
+      else if (b.b!.role === 'hq' || b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
     }
     for (const p of this.players) {
       if (p.faction !== 'L') continue;
@@ -1318,12 +1320,12 @@ export class Game {
         else if (e.brokeKind === 'wander' && e.order!.type === 'idle') this.setOrder(e, { type: 'move', x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8 });
         this.sysOrder = false; continue;
       }
-      const scale = 1 + p.supply / 100; // the drain grows with the size of the base
+      const scale = 1 + p.supply / this.tune.scaleDiv; // the drain grows with the size of the base
       let d = 0; const ti = this.tileOf(e.x, e.y); const dark = this.eff[ti] < 0.2;
       if (p.cap > 0 && p.supply / p.cap > 0.92) d -= 0.03 * scale;               // crowding
       if (p.food <= 0 && p.supply > 0) d -= 0.35;                                   // hunger
-      if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? 0.06 : 0.15) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
-      else if (this.eff[ti] < 0.45 && e.u!.worker) d -= 0.04;                       // working at the edge of the light
+      if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? this.tune.ally : this.tune.dark) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
+      else if (this.eff[ti] < 0.45 && e.u!.worker) d -= this.tune.edge;                       // working at the edge of the light
       if (p.res.o < 25) d -= 0.2;                                                    // lamps guttering: the oil has run low
       if (p.raidT > 0 && this.nearestOwnBldg(e) && this.distTo(e, this.nearestOwnBldg(e)!) < 10) d -= 0.3; // the base is under attack
       if (this.event?.kind === 'eclipse') d -= 0.12;                                // the Blood Moon
@@ -1339,15 +1341,15 @@ export class Game {
   /** Zero sanity: a breakdown (freeze, wander or flee to light), usually with a lasting scar; rarely lost to the dark. No healthy person snaps: this only fires at zero. */
   breakdown(e: Ent) {
     const had = (e.traits || []).length; const r = this.rng.next();
-    const lost = r < (had >= 2 ? 0.15 : 0.04) && !e.u!.hero;
+    const lost = r < (had >= 2 ? this.tune.lostB : this.tune.lostA) && !e.u!.hero;
     if (lost) {
       this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.6, text: 'Lost to the dark', c: '#c9b8ff', z: 1 });
-      if (r < (had >= 2 ? 0.05 : 0.015)) { const t = this.spawnUnit(2, 'tkhusk', e.x, e.y); t.order = { type: 'amove', x: e.x, y: e.y }; this.onEvent('turned', { owner: e.owner, x: e.x, y: e.y }); }
+      if (r < (had >= 2 ? this.tune.turnB : this.tune.turnA)) { const t = this.spawnUnit(2, 'tkhusk', e.x, e.y); t.order = { type: 'amove', x: e.x, y: e.y }; this.onEvent('turned', { owner: e.owner, x: e.x, y: e.y }); }
       if (e.owner === this.human) this.onEvent('lostdark', { x: e.x, y: e.y });
       this.kill(e, -1, true); return;
     }
     const kinds = ['freeze', 'wander', 'flee']; const k = kinds[this.rng.int(0, 2)];
-    e.brokeKind = k; e.brokeT = 12; e.san = 50;
+    e.brokeKind = k; e.brokeT = 12; e.san = this.tune.reset;
     e.brokeOrder = { ...e.order! }; e.brokeQueue = [...(e.queue || [])]; this.sysOrder = true;
     if (k === 'flee') { const h = this.homeLight(e); if (h) this.setOrder(e, { type: 'move', x: h.x, y: h.y }); else this.setOrder(e, { type: 'idle' }); } else this.setOrder(e, { type: 'idle' });
     this.sysOrder = false; e.tgt = undefined; e.queue = [];

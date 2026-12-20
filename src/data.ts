@@ -146,7 +146,7 @@ function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }
 const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 0 }, time: 30, tier: 1, sight: 7, role: 'misc', desc: '', ...d } as BldgDef);
 
 addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
-  trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here.' }));
+  trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here. Its built-in Common Room restores a little sanity to people nearby.' }));
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 5, light: 2.5, role: 'supply', desc: '+5 supply.' }));
 addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
@@ -197,7 +197,7 @@ export const PAL = {
 export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string; req?: string }
 // one or two specific upgrades per building; effects are read in game.ts via hasUpg()
 export const BLDG_UPGS: Record<string, UpgDef[]> = {
-  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }],
+  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }, { key: 'annex', name: 'Hearth Annex', cost: { t: 120, o: 60 }, time: 30, tier: 2, desc: 'Grows the hall\'s Common Room into a proper hearth room: more sanity restored, over a wider area.' }],
   lamppost: [{ key: 'greatlamp', name: 'Great Lamp', cost: { t: 40, o: 40 }, time: 15, tier: 1, desc: 'A bigger lamp: +40% light radius, +50% health.' }],
   cottage: [{ key: 'hearth', name: 'Hearthfire', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+3 supply.' }],
   cistern: [{ key: 'refinery', name: 'Refinery', cost: { t: 100, o: 50 }, time: 30, tier: 1, desc: 'Oil delivered here is worth 20% more.' }],
