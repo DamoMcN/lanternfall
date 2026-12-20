@@ -13,7 +13,7 @@ void main() { mat3 mvp = uProjectionMatrix * uWorldTransformMatrix * uTransformM
 const FRAG = `
 precision highp float;
 in vec2 vUV; out vec4 finalColor;
-uniform sampler2D uDark; uniform sampler2D uGlow; uniform float uTime; uniform float uN; uniform vec3 uAmb; uniform float uLift; uniform float uDeep;
+uniform sampler2D uDark; uniform sampler2D uGlow; uniform float uTime; uniform float uN; uniform vec3 uAmb; uniform float uLift; uniform float uDeep; uniform float uInk;
 vec4 cubic(float v) { vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v; vec4 s = n * n * n; float x = s.x; float y = s.y - 4.0 * s.x; float z = s.z - 4.0 * s.y + 6.0 * s.x; return vec4(x, y, z, 6.0 - x - y - z) * (1.0 / 6.0); }
 // smooth B-spline sampling: the light field is stored per tile; this turns it into round, soft pools
 vec4 bicubic(sampler2D t, vec2 uv) {
@@ -44,6 +44,18 @@ void main() {
   float fogAmt = smoothstep(0.5, 0.95, a2);
   col = mix(col, vec3(0.085, 0.085, 0.13), mist * mist * fogAmt * 0.55);
   vec3 glow = g.rgb * 1.15;
+  if (uInk > 0.5) {
+    // Ink & Ember: where the light runs out the ground is scribbled over with wobbly ink hatching,
+    // single strokes at the edge of the light, cross-hatching further in, solid dark beyond
+    vec2 hp = tile * 2.6 + (vec2(fbm(tile * 1.7), fbm(tile * 1.7 + 9.1)) - 0.5) * 1.1;
+    float u1 = hp.x + hp.y * 0.45, u2 = hp.x * 0.45 - hp.y + 0.3;
+    float l1 = smoothstep(0.72, 0.9, abs(fract(u1) - 0.5) * 2.0) * step(0.42, noise(vec2(floor(u1) * 7.3, (hp.x - hp.y * 2.0) * 0.9)));
+    float l2 = smoothstep(0.76, 0.92, abs(fract(u2) - 0.5) * 2.0) * step(0.5, noise(vec2(floor(u2) * 5.1, (hp.y + hp.x * 2.0) * 0.9)));
+    float ink = max(l1 * smoothstep(0.12, 0.45, a), l2 * smoothstep(0.38, 0.7, a));
+    float a3 = a2 + (1.0 - a2) * ink * 0.7;
+    finalColor = vec4(col * a2 + vec3(0.05, 0.04, 0.03) * (a3 - a2) + glow, a3);
+    return;
+  }
   finalColor = vec4(col * a2 + glow, a2);
 }`;
 
@@ -103,7 +115,7 @@ void main() {
 const GRADE = `
 precision highp float;
 in vec2 vTextureCoord; out vec4 finalColor;
-uniform sampler2D uTexture; uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform float uTime; uniform vec3 uTint; uniform float uWet;
+uniform sampler2D uTexture; uniform vec4 uInputSize; uniform vec4 uOutputFrame; uniform float uTime; uniform vec3 uTint; uniform float uWet; uniform float uInk;
 void main() {
   vec4 c = texture(uTexture, vTextureCoord);
   c.rgb *= uTint; c.rgb = mix(c.rgb, c.rgb * vec3(0.8, 0.88, 1.02), uWet);
@@ -116,6 +128,11 @@ void main() {
   col += gr * 0.045 * (1.0 - smoothstep(0.0, 0.35, l));
   float v = smoothstep(1.2, 0.4, length((suv - 0.5) * vec2(1.25, 1.0)) * 1.35);
   col *= mix(0.8, 1.0, v);
+  if (uInk > 0.5) { // paper: fixed fibre grain over everything, a touch warmer
+    vec2 px = floor(suv * uOutputFrame.zw / 1.5);
+    float f = fract(sin(dot(px, vec2(41.31, 289.17))) * 15731.743) * 0.6 + fract(sin(dot(floor(px / 3.0), vec2(12.99, 78.23))) * 43758.55) * 0.4;
+    col *= 0.94 + 0.08 * f; col *= vec3(1.02, 1.0, 0.95);
+  }
   finalColor = vec4(max(col, 0.0), c.a);
 }`;
 
@@ -131,8 +148,8 @@ export class Gpu {
   objs = new Container(); opool: Sprite[] = []; oused = 0; texs = new WeakMap<HTMLCanvasElement, Texture>(); clips = new Map<string, Texture>();
   dyns = new Map<string, { cv: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: Texture; hit: boolean }>();
   uni = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uN: { value: N, type: 'f32' }, uAmb: { value: new Float32Array([0, 0, 0]), type: 'vec3<f32>' },
-    uLift: { value: 0, type: 'f32' }, uDeep: { value: 0, type: 'f32' }, uFog: { value: 0, type: 'f32' } });
-  gradeU = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uTint: { value: new Float32Array([1, 1, 1]), type: 'vec3<f32>' }, uWet: { value: 0, type: 'f32' } });
+    uLift: { value: 0, type: 'f32' }, uDeep: { value: 0, type: 'f32' }, uFog: { value: 0, type: 'f32' }, uInk: { value: SETTINGS.style === 'ink' ? 1 : 0, type: 'f32' } });
+  gradeU = new UniformGroup({ uTime: { value: 0, type: 'f32' }, uTint: { value: new Float32Array([1, 1, 1]), type: 'vec3<f32>' }, uWet: { value: 0, type: 'f32' }, uInk: { value: SETTINGS.style === 'ink' ? 1 : 0, type: 'f32' } });
   fog!: Mesh<MeshGeometry, Shader>; weather = new Container(); flashSp!: Sprite; dropTex!: Texture; ringTex!: Texture;
   drops: { sp: Sprite; x: number; y: number; s: number }[] = []; rings: { sp: Sprite; t: number }[] = []; ringAcc = 0;
 

@@ -1,7 +1,7 @@
 // Menus: the minimal title screen, Skirmish setup with map previews, and Settings.
 import { generateMap, N, setMapSize, MAP_SIZES, T_WATER, T_SHALLOW, T_BRIDGE, T_ROCK, T_SAND, T_MARSH, T_DIRT, LAYOUTS } from './map';
 
-export const SETTINGS = { sound: true, voice: true, gfx: 'full' as 'full' | 'light' | 'basic' };
+export const SETTINGS = { sound: true, voice: true, gfx: 'full' as 'full' | 'light' | 'basic', style: 'ink' as 'ink' | 'classic' };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('lf.settings') || '{}')); } catch { }
 function save() { try { localStorage.setItem('lf.settings', JSON.stringify(SETTINGS)); } catch { } }
 

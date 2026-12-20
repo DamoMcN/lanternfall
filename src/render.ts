@@ -10,6 +10,14 @@ preload();
 
 export const TW = 64, TH = 32;
 const TEX = 8; // terrain texture px per tile
+const ink = () => SETTINGS.style === 'ink'; // Ink & Ember look (Settings > Art style; applies to the next game)
+/** Ink & Ember: a thick near-black outline around everything drawn on a sprite canvas. */
+function inkOutline(src: HTMLCanvasElement) {
+  const o = document.createElement('canvas'); o.width = src.width; o.height = src.height; const x = o.getContext('2d')!;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; x.drawImage(src, Math.cos(a) * 2.6, Math.sin(a) * 2.6); }
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#15100c'; x.fillRect(0, 0, o.width, o.height);
+  x.globalCompositeOperation = 'source-over'; x.drawImage(src, 0, 0); return o;
+}
 
 export class Camera {
   x = 0; y = 0; zoom = 1; W = 800; H = 600;
@@ -79,7 +87,7 @@ export class Renderer {
   tileColor(i: number): [number, number, number] {
     const t = this.g.terrain[i]; const d = this.g.deco[i] / 255; const hgt = this.g.heightMap[i];
     switch (t) {
-      case T_GRASS: return [46 + d * 14, 72 + d * 18 + hgt * 30, 34 + d * 8];
+      case T_GRASS: return ink() ? [48 + d * 18, 98 + d * 22 + hgt * 30, 36 + d * 10] : [46 + d * 14, 72 + d * 18 + hgt * 30, 34 + d * 8];
       case T_DIRT: return [82 + d * 12, 68 + d * 10, 46];
       case T_SAND: return [128 + d * 12, 114 + d * 10, 80];
       case T_MARSH: return [40 + d * 10, 62 + d * 10, 52];
@@ -110,6 +118,12 @@ export class Renderer {
     // details: grass tufts, flowers, pebbles, foam
     for (let i = 0; i < N * N; i++) {
       const t = this.g.terrain[i], x = (i % N) * TEX, y = ((i / N) | 0) * TEX, d = this.g.deco[i];
+      if (ink() && t === T_GRASS) { // inked grass ticks and bright little flowers
+        if (d % 3 === 0) { c.strokeStyle = 'rgba(22,36,14,0.4)'; c.lineWidth = 0.7; c.beginPath();
+        const gx = x + (d % 5) + 1.5, gy = y + ((d >> 2) % 4) + 4.5; c.moveTo(gx - 1.5, gy - 3); c.lineTo(gx, gy); c.lineTo(gx + 1, gy - 3.5); c.stroke(); }
+        if (d % 9 === 0) { const fx = x + (d % 6), fy = y + ((d >> 3) % 6); c.fillStyle = 'rgba(21,16,12,0.8)'; c.fillRect(fx, fy + 1, 2, 1); c.fillStyle = ['#e8413a', '#f5d142', '#b768d8', '#f0f0e6', '#ff8a3a'][d % 5]; c.fillRect(fx, fy, 2, 1); }
+        continue;
+      }
       if (t === T_GRASS && d % 5 === 0) { c.fillStyle = d % 3 ? '#5e8a3a' : '#8a7aa8'; c.fillRect(x + (d % 7), y + (d % 5), 1, 1); }
       if (t === T_GRASS && d % 11 === 0) { c.fillStyle = '#d8c070'; c.fillRect(x + (d % 6), y + ((d >> 3) % 6), 1, 1); }
       if (t === T_DIRT && d % 4 === 0) { c.fillStyle = '#6e5e46'; c.fillRect(x + (d % 7), y + ((d >> 2) % 7), 2, 1); }
@@ -312,8 +326,8 @@ export class Renderer {
   diamond(x: number, y: number, w: number, h: number) { const c = this.ctx; c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + w, y); c.lineTo(x, y + h); c.lineTo(x - w, y); c.closePath(); }
   sprites: Record<string, { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }> = {};
   sprite(key: string, w: number, h: number, ax: number, ay: number, fn: (c: CanvasRenderingContext2D) => void) {
-    let sp = this.sprites[key];
-    if (!sp) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d')!; c.scale(2, 2); c.translate(ax, ay); fn(c); sp = this.sprites[key] = { c: cv, ax, ay, w, h }; }
+    if (ink()) key += '~i'; let sp = this.sprites[key];
+    if (!sp) { let cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d')!; c.scale(2, 2); c.translate(ax, ay); fn(c); if (ink() && /^(tree|rock)/.test(key)) cv = inkOutline(cv); sp = this.sprites[key] = { c: cv, ax, ay, w, h }; }
     return sp;
   }
   blit(sp: { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }, px: number, py: number, sc: number) { this.ctx.drawImage(sp.c, px - sp.ax * sc, py - sp.ay * sc, sp.w * sc, sp.h * sc); }
@@ -323,8 +337,8 @@ export class Renderer {
     const sc = z * (0.75 + (d % 5) * 0.08) * (0.5 + 0.5 * Math.min(1, wood / 100));
     const burning = this.g.fire[i] > 0; const kind = d % 3;
     const sp = this.sprite('tree' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => {
-      const base = burning ? '#3a2a1a' : kind === 0 ? '#1e4a34' : kind === 1 ? '#24502e' : '#2a4a3c';
-      const hi = burning ? '#5a3a1a' : kind === 0 ? '#2e6a48' : kind === 1 ? '#3a7040' : '#3c6a56';
+      const base = burning ? '#3a2a1a' : ink() ? ['#2f6a2a', '#3f7a2c', '#2c5e3a'][kind] : kind === 0 ? '#1e4a34' : kind === 1 ? '#24502e' : '#2a4a3c';
+      const hi = burning ? '#5a3a1a' : ink() ? ['#4f9a38', '#62a83c', '#468a4c'][kind] : kind === 0 ? '#2e6a48' : kind === 1 ? '#3a7040' : '#3c6a56';
       c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#3a2618'; c.fillRect(-2, -12, 4, 12);
       if (kind === 2) { c.fillStyle = base; c.beginPath(); c.arc(0, -24, 13, 0, Math.PI * 2); c.fill(); c.fillStyle = hi; c.beginPath(); c.arc(-3, -28, 7, 0, Math.PI * 2); c.fill(); }
@@ -559,7 +573,7 @@ export class Renderer {
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
     if (e.owner === 1 && f === 'L') f = 'S';
-    if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e)); if (!spr) return false;
+    if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' && this.g.hasUpg(e, 'ballistae') ? 'ballistae' : ''); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
     const one = s === 1, sc = (one ? 0.36 : s * 0.33) * z;
     if (this.gpu) { const k = 280 * sc / spr.width; const t = prog >= 1 ? this.gpu.tex(spr) : this.gpu.clipTex(spr, Math.min(1, Math.max(0.05, prog) * 250 / 280 + 30 / 280));

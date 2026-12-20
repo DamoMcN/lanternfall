@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Ink & Ember art style, first pass (Settings > Art style): 4 units + modular Beacon Hall redrawn, ink-hatched darkness, paper grain
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
 - Squad panel (top left), Shift command chaining with order lines, concept-art portraits, hero renamed to Sister Cinder
@@ -15,6 +16,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
+- Ink & Ember: redraw the rest of the Watch and Taken rosters and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
 - Balance pass: Watch vs Candle Saints win rates and swarm pressure across all three difficulties
