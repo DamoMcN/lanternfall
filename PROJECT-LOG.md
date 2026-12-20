@@ -226,3 +226,9 @@ Template:
 - Asked (Damon): category tabs for the buildings, a way to train units without selecting the building, and a HUD that fits small windows (his screenshot showed the card's 4th row cut off).
 - Decided: tabs on the command card: Orders / Economy / Military / Defence / Support (workers only) and Train (no selection or units selected). Categories come from building role. Train picks the producer with the shortest queue. The bottom HUD scales down with the window (zoom, min 0.55).
 - Shipped: branch claude/systems-ui-tabs, stacked on claude/systems-sanity.
+
+### 2026-12-20 Full-match testing and tuning
+- Asked (Damon): test the whole stack, play AI-vs-AI to the end once, keep a testing log, then merge and export if fine.
+- Found: with the systems in, full matches stalled (collapsed economy, small armies, endless sanity breakdowns, AI never sending a small army in).
+- Decided: halve dark sanity drain, reduce losses to the dark, reset sanity to 50 after a breakdown; AI gets 50 timber if it has no workers; AI attack waves capped and a small army still goes in after 10 minutes. Timber running out on small maps is a separate open issue.
+- Shipped: branch claude/systems-tuning (PR 26). Log: /mnt/project-files/testing/2026-12-20-systems-stack-test-log.md.

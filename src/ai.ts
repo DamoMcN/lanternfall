@@ -90,9 +90,9 @@ export class AI {
     }
     // ---- attack waves
     const value = fighters.reduce((s, u) => s + u.u!.cost.t + u.u!.cost.o, 0);
-    const need = 900 + this.waveN * 500 * (this.d.waveGrow / 900);
+    const need = 900 + Math.min(this.waveN, 4) * 500 * (this.d.waveGrow / 900); // capped: a small, resource-starved army must still be sent in eventually
     const timeOk = time > this.d.firstAttack && time - this.lastWave > 90;
-    if (timeOk && (value > need || (time - this.lastWave > 300 && value > need * 0.6))) {
+    if (timeOk && (value > need || (time - this.lastWave > 300 && value > need * 0.6) || (time - this.lastWave > 600 && value > 350))) {
       this.lastWave = time; this.waveN++; this.attacking = true;
       if (this.me !== g.human) g.onEvent('wave', { n: this.waveN });
       const tgt = this.attackTarget();

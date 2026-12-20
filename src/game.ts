@@ -1289,6 +1289,12 @@ export class Game {
   }
   /** Runs every 0.5s. Everyone has sanity; the base drains it (crowding, hunger, dark, deaths) in proportion to its size, comfort buildings near a person restore it. */
   sanityTick(dt: number) {
+    // safety net for the AI only: a team with no workers and no timber would never recover, and a match could never end
+    for (const p of this.players) {
+      if (!p.ai || !p.alive) continue;
+      const hq = this.list.find(b => !b.dead && b.kind === 'bldg' && b.owner === p.id && b.built && b.b!.role === 'hq');
+      if (hq && p.res.t < 50 && !hq.prod!.length && !this.list.some(e => !e.dead && e.kind === 'unit' && e.owner === p.id && e.u!.worker)) p.res.t = 50;
+    }
     this.comfortB.length = 0; this.farmN[0] = this.farmN[1] = 0;
     for (const b of this.list) {
       if (b.dead || b.kind !== 'bldg' || !b.built || b.owner > 1) continue;
@@ -1312,12 +1318,12 @@ export class Game {
         else if (e.brokeKind === 'wander' && e.order!.type === 'idle') this.setOrder(e, { type: 'move', x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8 });
         this.sysOrder = false; continue;
       }
-      const scale = 1 + p.supply / 60; // the drain grows with the size of the base
+      const scale = 1 + p.supply / 100; // the drain grows with the size of the base
       let d = 0; const ti = this.tileOf(e.x, e.y); const dark = this.eff[ti] < 0.2;
       if (p.cap > 0 && p.supply / p.cap > 0.92) d -= 0.03 * scale;               // crowding
       if (p.food <= 0 && p.supply > 0) d -= 0.35;                                   // hunger
-      if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? 0.12 : 0.3) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
-      else if (this.eff[ti] < 0.45 && e.u!.worker) d -= 0.08;                       // working at the edge of the light
+      if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? 0.06 : 0.15) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
+      else if (this.eff[ti] < 0.45 && e.u!.worker) d -= 0.04;                       // working at the edge of the light
       if (p.res.o < 25) d -= 0.2;                                                    // lamps guttering: the oil has run low
       if (p.raidT > 0 && this.nearestOwnBldg(e) && this.distTo(e, this.nearestOwnBldg(e)!) < 10) d -= 0.3; // the base is under attack
       if (this.event?.kind === 'eclipse') d -= 0.12;                                // the Blood Moon
@@ -1333,15 +1339,15 @@ export class Game {
   /** Zero sanity: a breakdown (freeze, wander or flee to light), usually with a lasting scar; rarely lost to the dark. No healthy person snaps: this only fires at zero. */
   breakdown(e: Ent) {
     const had = (e.traits || []).length; const r = this.rng.next();
-    const lost = r < (had >= 2 ? 0.35 : 0.1) && !e.u!.hero;
+    const lost = r < (had >= 2 ? 0.15 : 0.04) && !e.u!.hero;
     if (lost) {
       this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.6, text: 'Lost to the dark', c: '#c9b8ff', z: 1 });
-      if (r < (had >= 2 ? 0.17 : 0.05)) { const t = this.spawnUnit(2, 'tkhusk', e.x, e.y); t.order = { type: 'amove', x: e.x, y: e.y }; this.onEvent('turned', { owner: e.owner, x: e.x, y: e.y }); }
+      if (r < (had >= 2 ? 0.05 : 0.015)) { const t = this.spawnUnit(2, 'tkhusk', e.x, e.y); t.order = { type: 'amove', x: e.x, y: e.y }; this.onEvent('turned', { owner: e.owner, x: e.x, y: e.y }); }
       if (e.owner === this.human) this.onEvent('lostdark', { x: e.x, y: e.y });
       this.kill(e, -1, true); return;
     }
     const kinds = ['freeze', 'wander', 'flee']; const k = kinds[this.rng.int(0, 2)];
-    e.brokeKind = k; e.brokeT = 12; e.san = 35;
+    e.brokeKind = k; e.brokeT = 12; e.san = 50;
     e.brokeOrder = { ...e.order! }; e.brokeQueue = [...(e.queue || [])]; this.sysOrder = true;
     if (k === 'flee') { const h = this.homeLight(e); if (h) this.setOrder(e, { type: 'move', x: h.x, y: h.y }); else this.setOrder(e, { type: 'idle' }); } else this.setOrder(e, { type: 'idle' });
     this.sysOrder = false; e.tgt = undefined; e.queue = [];
