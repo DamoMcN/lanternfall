@@ -152,3 +152,8 @@ Template:
 ## 2026-12-20 02:30 · Ink & Ember: witch-hunter Sister Cinder
 - Asked: Damon wanted the hero in a witch-hunter style like the other units; said "much better!" to the sketch and that Ink & Ember is the style from here on.
 - Shipped: Cinder redrawn (tall buckled hat, dark long coat, mustard capelet, red bandolier with vials and stakes, crossbow, lantern on a hooked staff). On PR #15.
+
+## 2026-12-20 23:40 · Explored dark land looks like Sandbox "Reveal map"
+- **Asked:** Damon sent a Sandbox screenshot (Reveal map on) and wanted explored land that is currently dark or unseen to look like that.
+- **Decided:** Reveal map just marks every tile as seen, so the look is the "seen but dark" darkness alpha (cap 0.62 for the Watch). Explored-but-unseen land now uses that same cap instead of the heavier old fade. Never-explored ground stays fully black. This is not the cancelled bone-ink map memory.
+- **Shipped:** one-line change in `Renderer.updateOverlays` (`src/render.ts`), dist rebuilt. Branch `claude/project-thread-pqgv55`.

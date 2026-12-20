@@ -153,14 +153,13 @@ export class Renderer {
     const g = this.g; const d = this.darkImg.data, gl = this.glowImg.data;
     const lp = g.players[g.human].faction === 'L';
     for (let i = 0; i < N * N; i++) {
-      const e = g.eff[i], dk = g.darkG[i]; const exp = g.explored[i], v = g.vis[i];
+      const e = g.eff[i], dk = g.darkG[i]; const exp = g.explored[i];
       let a = 0.76 * (1 - e) + 0.06; // world darkness
       let r = 6, gg = 6, b = 20;
       if (dk > 0.1) { r = 5; gg = 5; b = 6; }
       if (g.event?.kind === 'eclipse') { r += 30; a = Math.min(0.94, a + 0.06); }
       if (!exp) a = 1;
-      else if (v) a = Math.min(a, lp ? 0.62 : 0.7 + (1 - dk) * 0.07);
-      else a = 1 - (1 - Math.max(a, 0.55)) * 0.55;
+      else a = Math.min(a, lp ? 0.62 : 0.7 + (1 - dk) * 0.07); // explored land looks the same seen or not (the Sandbox "Reveal map" look); never-explored stays black
       const k = i * 4; d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = a * 255;
       const aur = g.event?.kind === 'aurora';
       // the Gloam (the Taken) see their own dark as a faint cold pallor instead of warm lamplight
