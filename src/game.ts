@@ -1110,7 +1110,7 @@ export class Game {
       if (e.rallyCd! > 0) e.rallyCd! -= dt;
       if (e.routT! > 0) { // running: keep heading for safety, no fighting, then calm down
         e.routT! -= dt; e.tgt = undefined;
-        if (e.routT! <= 0) { e.routT = 0; if (e.routKind === 'desert') { this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.2, text: 'Gone', c: '#c9b8ff', z: 1 }); this.kill(e, -1, true); continue; } e.morale = 35; this.setOrder(e, { type: 'idle' }); } else if (e.order!.type !== 'move' && e.routKind !== 'desert') this.rout(e, false);
+        if (e.routT! <= 0) { e.routT = 0; if (e.routKind === 'desert') { this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.2, text: 'Gone', c: '#c9b8ff', z: 1 }); this.kill(e, -1, true); continue; } e.routKind = undefined; e.morale = 35; this.moraleSet(e, Math.max(35, this.moraleOf(e))); this.setOrder(e, { type: 'idle' }); } else if (e.order!.type !== 'move' && e.routKind !== 'desert') this.rout(e, false);
         continue;
       }
       const n = e.nerve || 1;
@@ -1136,7 +1136,7 @@ export class Game {
   }
   /** Who runs where varies: some desert for good, some run with the squad to the nearest light, some go back to base. Officers hold their nerve longer. */
   breakUnit(e: Ent, squadBreak: boolean) {
-    if (e.officer && squadBreak && this.moraleOf(e) > -1) { e.morale = 21; return; } // an officer stands and tries to hold
+    if (e.officer && squadBreak && this.moraleOf(e) > 10) return; // an officer holds his ground until morale is nearly gone
     const r = ((e.id * 2654435761) >>> 0) % 100 / 100 + (e.rank || 0) * -0.08 + (this.officerNear(e) ? -0.2 : 0);
     e.routKind = r > 0.85 ? 'desert' : r > 0.45 ? 'camp' : 'base';
     e.routT = e.routKind === 'desert' ? 6 : 8;
@@ -1149,14 +1149,16 @@ export class Game {
   private rout(e: Ent, first: boolean) {
     const kind = e.routKind || 'base'; const h = this.homeLight(e);
     if (kind === 'desert') { const a = Math.atan2(e.y - (h?.y ?? e.y), e.x - (h?.x ?? e.x)) + (((e.id * 7) % 10) - 5) * 0.1; this.setOrder(e, { type: 'move', x: Math.max(1, Math.min(N - 2, e.x + Math.cos(a) * 14)), y: Math.max(1, Math.min(N - 2, e.y + Math.sin(a) * 14)) }); if (first) e.fleeT = 0; return; }
-    if (h) this.setOrder(e, { type: 'move', x: h.x + (Math.random() - 0.5), y: h.y + (Math.random() - 0.5) }); else this.setOrder(e, { type: 'idle' });
+    // 'camp' runners head for the nearest building of ours, 'base' runners all the way back to the headquarters
+    let dest = h; if (kind === 'base') { let hq: Ent | undefined, bd = 1e9; for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === e.owner && b.built && b.b!.role === 'hq') { const d = Math.hypot(b.x - e.x, b.y - e.y); if (d < bd) { bd = d; hq = b; } } if (hq) dest = { x: hq.x + hq.size! / 2 + 1, y: hq.y + hq.size! / 2 + 1 }; }
+    if (dest) this.setOrder(e, { type: 'move', x: dest.x + (Math.random() - 0.5), y: dest.y + (Math.random() - 0.5) }); else this.setOrder(e, { type: 'idle' });
   }
   /** Officer Rally: steadies the squad and calls back runners. 45s cooldown. */
   cmdRally(ids: number[]): number {
     let n = 0;
     for (const id of ids) { const o = this.get(id); if (!o || !o.officer || o.owner !== this.human || (o.rallyCd || 0) > 0) continue;
       o.rallyCd = 45; n++;
-      this.near(o.x, o.y, 12, m => { if (m.kind === 'unit' && m.owner === o.owner && m.morale !== undefined) { if (m.routT! > 0) { m.routT = 0; this.setOrder(m, { type: 'idle' }); } m.morale = Math.max(m.morale, 70); } });
+      this.near(o.x, o.y, 12, m => { if (m.kind === 'unit' && m.owner === o.owner && m.morale !== undefined) { if (m.routT! > 0) { m.routT = 0; m.routKind = undefined; this.setOrder(m, { type: 'idle' }); } m.morale = Math.max(m.morale, 70); } });
       for (const m of this.squadOf(o)) m.morale = Math.max(m.morale ?? 0, 70);
       this.fx.push({ kind: 'nova', x: o.x, y: o.y, t: 0, life: 1, r: 5, c: '#ffd27a' }); this.fx.push({ kind: 'text', x: o.x, y: o.y, t: 0, life: 1, text: 'Rally!', c: '#ffd27a', z: 1 }); }
     return n;
