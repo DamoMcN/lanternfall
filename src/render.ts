@@ -575,7 +575,7 @@ export class Renderer {
     if (e.owner === 1 && f === 'L') f = 'S';
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' && this.g.hasUpg(e, 'ballistae') ? 'ballistae' : ''); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
-    const one = s === 1, sc = (one ? 0.36 : s * 0.33) * z;
+    const one = s === 1, sc = (one ? (e.key === 'watchtower' && ink() ? 0.5 : 0.36) : s * 0.33) * z;
     if (this.gpu) { const k = 280 * sc / spr.width; const t = prog >= 1 ? this.gpu.tex(spr) : this.gpu.clipTex(spr, Math.min(1, Math.max(0.05, prog) * 250 / 280 + 30 / 280));
       this.gpu.obj(t, cx, cy + (one ? 0 : s * 3 * z) + 30 * sc, 0.5, 1, k, k, 0, 0, e.built ? 1 : 0.8, flash); return true; }
     c.save(); c.translate(cx, cy + (one ? 0 : s * 3 * z)); if (flash) c.filter = 'brightness(2.5)'; if (!e.built) c.globalAlpha = 0.8;
