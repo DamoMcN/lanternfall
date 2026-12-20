@@ -148,3 +148,7 @@ Template:
 - Asked: Damon said Sister Cinder no longer looked like part of the Watch, and that watchtowers should look bigger and like real (not too advanced) defences.
 - Decided: Cinder redrawn in Watch kit (mustard oilskin, slouch hat with red band and a candle in it, crimson stole with amber stitching, iron pauldron, sword, tall lantern staff) instead of the dark candle-crowned robe that read as Candle Saints. Watchtowers redrawn: I = timber frame with ladder, merlon parapet and stake rows; II = plank-clad tower with arrow slits, hoarding, slate roof and palisade flanks; III = stone base with gate, timber upper, bigger roof, banner and a mounted crossbow. Drawn 40% larger in ink mode (render.ts drawBldgArt).
 - Shipped: on PR #15 (concept-art/ink-ember/watch2.mjs regenerated into src/art/ink.js).
+
+## 2026-12-20 02:30 · Ink & Ember: witch-hunter Sister Cinder
+- Asked: Damon wanted the hero in a witch-hunter style like the other units; said "much better!" to the sketch and that Ink & Ember is the style from here on.
+- Shipped: Cinder redrawn (tall buckled hat, dark long coat, mustard capelet, red bandolier with vials and stakes, crossbow, lantern on a hooked staff). On PR #15.

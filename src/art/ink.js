@@ -181,19 +181,21 @@ scout: ()=>`${halo(156,58,40)}${shadow(34)}<g filter="url(#ink)">
  <path d="M92 92 Q72 92 60 84 Q70 104 92 102Z" fill="${C.red}" ${S(2.2)}/>
  <g transform="rotate(10 96 184)">${fig(96,184,.92,{hat:'hood',coat:C.coat,stride:6})}</g>
  <path d="M108 120 Q138 70 156 40" fill="none" ${S(3.5)}/>${arm(104,102,112,116,C.coat,7)}${cage(157,40,.9)}</g>`,
-wick: ()=>`${halo(138,40,58)}${halo(100,110,40)}${shadow(44)}<g filter="url(#ink)">
- <path d="M58 186 Q62 150 72 118 L90 112 L80 186Z" fill="${C.red}" ${S(3)}/>${hatchP('M58 186 Q62 150 72 118 L78 116 L70 186Z',.5)}
- <path d="M140 186 L140 36" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M140 186 L140 36" stroke="${C.wood2}" stroke-width="2.4"/>
- <path d="M140 40 Q150 30 140 22" fill="none" ${S(3)}/>
- ${fig(100,186,1.12,{coat:C.coat})}
- <path d="M93 90 L90 168 L98 162 L99 92Z M107 92 L108 162 L116 168 L111 90Z" fill="${C.red}" ${S(2.4)}/>
- ${[110,124,138,152].map(y=>`<path d="M91 ${y} h7 M108 ${y} h7" stroke="${C.amb}" stroke-width="2"/>`).join('')}
- <path d="M76 98 Q80 84 96 86 L92 104 Q82 108 76 98Z" fill="${C.iron}" ${S(2.6)}/>${hatchP('M86 88 L96 86 L92 104 L86 104Z',.6)}
- <path d="M90 88 Q100 94 112 88" stroke="${C.iron2}" stroke-width="5" fill="none"/><path d="M90 88 Q100 94 112 88" stroke="${K}" stroke-width="1.2" fill="none"/>
- ${arm(112,96,138,112,C.coat,8)}
- ${arm(86,100,80,132,C.coat,8)}<path d="M80 132 L76 156" stroke="${C.iron}" stroke-width="4"/><path d="M80 132 L76 156" stroke="${K}" stroke-width="1" />
- <rect x="80" y="33" width="5" height="12" fill="${C.bone}" ${S(1.6)}/>${flame(82.5,32,.5)}
- ${cage(140,24,1.35)}</g>`,
+wick: ()=>`${halo(58,52,58)}${halo(100,110,34)}${shadow(44)}<g filter="url(#ink)">
+ <path d="M70 186 L64 52" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M70 186 L64 52" stroke="${C.wood2}" stroke-width="2.4"/><path d="M64 54 Q60 40 50 44" fill="none" ${S(3)}/>
+ ${fig(100,186,1.12,{coat:C.dark,hat:'none'})}
+ <path d="M80 146 L68 180 L96 178 L100 158 L104 178 L132 180 L120 146Z" fill="${C.dark}" ${S(3)}/>${hatchP('M104 150 L120 146 L132 180 L104 178Z',.7)}
+ <path d="M82 94 L124 146" stroke="${K}" stroke-width="8" stroke-linecap="round"/><path d="M82 94 L124 146" stroke="${C.red}" stroke-width="4.5" stroke-linecap="round"/>
+ ${[[92,106],[100,116],[108,126]].map(([x,y])=>`<rect x="${x-2.5}" y="${y-7}" width="5" height="10" fill="${C.amb}" ${S(1.4)}/>`).join('')}<path d="M114 133 l3 -12 M119 139 l3 -12" stroke="${C.wood2}" stroke-width="3"/><path d="M114 133 l3 -12 M119 139 l3 -12" stroke="${K}" stroke-width="1" />
+ <path d="M72 88 Q100 78 128 88 L136 118 L122 111 L112 120 L100 111 L88 120 L78 111 L64 118Z" fill="${C.coat}" ${S(3)}/>${hatchP('M104 82 L128 88 L136 118 L122 111 L112 120 L104 113Z',.6)}
+ <path d="M86 86 L80 66 L95 80Z M114 86 L120 66 L105 80Z" fill="${C.coat}" ${S(2.4)}/>
+ ${arm(114,100,140,120,C.dark,8)}
+ <path d="M128 121 H170" ${S(4.5)}/><path d="M160 102 Q170 121 160 140" fill="none" stroke="${K}" stroke-width="5"/><path d="M160 102 Q170 121 160 140" fill="none" stroke="${C.wood2}" stroke-width="2"/><path d="M160 102 L146 121 L160 140" stroke="${C.cloth}" stroke-width="1.2" fill="none"/><path d="M170 121 l7 -1 l-6 -4z" fill="${C.iron}" ${S(1.2)}/>
+ ${arm(86,100,68,122,C.dark,8)}
+ <path d="M62 60 Q100 46 140 58 Q134 67 100 65 Q76 67 62 60Z" fill="#1f1a16" ${S(3)}/>
+ <path d="M83 59 L87 18 Q100 12 113 18 L117 59Z" fill="#1f1a16" ${S(3)}/>${hatchP('M100 15 L113 18 L117 59 L100 60Z',.55)}
+ <path d="M85 50 Q100 54 115 50 L115 43 Q100 47 85 43Z" fill="${C.red}" ${S(2)}/><rect x="95" y="43" width="10" height="10" fill="none" stroke="${C.iron}" stroke-width="2.6"/><rect x="95" y="43" width="10" height="10" fill="none" stroke="${K}" stroke-width="1"/>
+ ${cage(50,44,1.25)}</g>`,
 porter: ()=>`${halo(104,46,46)}${shadow(34)}<g filter="url(#ink)">
  <path d="M70 156 L74 98 M84 158 L82 100 M70 120 H84 M70 140 H84" ${S(3)} fill="none"/>
  <path d="M76 100 L76 26 L104 26" fill="none" ${S(4)}/><path d="M76 44 L94 26" ${S(2.5)}/>
