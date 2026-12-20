@@ -16,7 +16,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; flankedT?: number; flankMorale?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; flankedT?: number; flankMorale?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -689,7 +689,7 @@ export class Game {
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
-        if (e.u!.light && !e.u!.worker && (e.u!.light >= 4 || e.u!.hero)) stamp(L, e.x, e.y, e.u!.light * evL * nightL, 0.9);
+        if (e.u!.light && !e.u!.worker && (e.u!.light >= 4 || e.u!.hero)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, e.u!.light * lm * evL * nightL, 0.9); }
         if (e.u!.dark && (e.u!.dark >= 3)) stamp(D, e.x, e.y, e.u!.dark * evD, 0.9);
       } else if (e.kind === 'obj' && (e.objKind === 'lighthouse') && e.capOwner! >= 0) {
         const f = this.players[e.capOwner!].faction;
@@ -722,6 +722,13 @@ export class Game {
       } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) : 3) * fogMult + e.size! / 2);
     }
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
+    // enemies standing in the dark are only seen from close by
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'unit' || t.owner === h || t.owner > 1) { if (t.hid) t.hid = false; continue; }
+      let hid = this.inDarkHidden(t);
+      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
+      t.hid = hid;
+    }
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
   visibleTo(owner: number, e: Ent) { if (owner !== this.human) return true; if (e.owner === owner) return true; const i = this.tileOf(e.x, e.y); return this.vis[i] === 1; }
@@ -731,6 +738,7 @@ export class Game {
     this.formationTick();
     this.ruleTick(dt);
     this.moraleTick(dt);
+    for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
     for (const e of this.list) {
@@ -1023,7 +1031,7 @@ export class Game {
     const s2 = s || this.homeLight(e);
     if (s2) this.setOrder(e, { type: 'move', x: s2.x + (Math.random() - 0.5), y: s2.y + (Math.random() - 0.5) }); else this.setOrder(e, { type: 'idle' });
   }
-  visibleToOwner(owner: number, t: Ent) { return owner !== this.human || t.kind === 'bldg' || this.vis[this.tileOf(t.x, t.y)] === 1; }
+  visibleToOwner(owner: number, t: Ent) { return owner !== this.human || t.kind === 'bldg' || (this.vis[this.tileOf(t.x, t.y)] === 1 && !t.hid); }
   nextOrder(e: Ent) { e.path = undefined; e.tgt = undefined; e.order = e.queue!.shift() || { type: 'idle' }; }
   findTarget(e: Ent, range: number, accept?: (t: Ent) => boolean): Ent | undefined {
     let best: Ent | undefined, bd = 1e9; const atk = e.u?.attack || e.b?.attack; if (!atk) return;
@@ -1035,6 +1043,7 @@ export class Game {
       if (accept && !accept(t)) return;
       if (atk.range < 2 && e.u && t.kind === 'unit' && t.u!.domain !== e.u.domain && e.u.domain !== 'air') return;
       if (e.owner === this.human && !this.visibleToOwner(e.owner, t)) return;
+      if (e.owner < 2 && e.owner !== this.human && t.kind === 'unit' && !this.spots(e, t)) return;
       let d = this.distTo(e, t); if (d > range) return;
       if (t.kind === 'bldg') d += 6; // prefer units
       if (t.u?.worker) d += 1.5;
@@ -1152,6 +1161,16 @@ export class Game {
       this.fx.push({ kind: 'nova', x: o.x, y: o.y, t: 0, life: 1, r: 5, c: '#ffd27a' }); this.fx.push({ kind: 'text', x: o.x, y: o.y, t: 0, life: 1, text: 'Rally!', c: '#ffd27a', z: 1 }); }
     return n;
   }
+  // ------------------------------------------------------------ lantern modes and stealth
+  /** Open = full light, Hooded = a small light, Out = none (hidden in the dark, but the dark hurts). Only lantern carriers have modes. */
+  lanternK(e: Ent): number { return e.lmode === 'out' ? 0 : e.lmode === 'hooded' ? 0.4 : 1; }
+  hasLantern(e: Ent) { return e.kind === 'unit' && !e.u!.worker && !!e.u!.light && (e.u!.light >= 4 || !!e.u!.hero) && e.owner < 2 && this.players[e.owner].faction === 'L'; }
+  setLantern(ids: number[], mode: 'open' | 'hooded' | 'out') { let n = 0; for (const id of ids) { const e = this.get(id); if (e && e.owner === this.human && this.hasLantern(e)) { e.lmode = mode; n++; } } if (n) { this.lightTimer = 0; } return n; }
+  /** Stealth: in any light you can be seen by anyone whose sight reaches. In the dark you are only spotted within 3 tiles (scouts 4.5), or for a few seconds after you attack. */
+  spotRange(e: Ent) { return e.key === 'scout' ? 4.5 : 3; }
+  inDarkHidden(t: Ent): boolean { return t.kind === 'unit' && t.owner < 2 && t.u!.domain !== 'air' && this.eff[this.tileOf(t.x, t.y)] < 0.25 && !(t.revealT! > 0); }
+  /** Can observer e pick out t (unit of another side) at all? */
+  spots(e: Ent, t: Ent): boolean { if (!this.inDarkHidden(t)) return true; return Math.hypot(e.x - t.x, e.y - t.y) <= this.spotRange(e); }
   contactPrev = new Map<number, number>(); contactCur = new Map<number, number>();
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
@@ -1185,7 +1204,7 @@ export class Game {
     if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
     if (this.mut.glassCannons) mult *= 2;
     const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
-    e.cd = atk.cd; e.atkAnim = 0.25;
+    e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4; // attacking gives you away for a few seconds
     if (atk.proj) {
       const dist = Math.hypot(t.x - e.x, t.y - e.y);
       const speed = atk.proj === 'shell' || atk.proj === 'skull' ? 7 : atk.proj === 'bomb' ? 4 : atk.proj === 'flame' ? 9 : 14;

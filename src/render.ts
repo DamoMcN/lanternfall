@@ -225,7 +225,7 @@ export class Renderer {
       if (e.dead || !inView(e)) continue;
       const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') {
-        if (e.owner !== g.human && !g.vis[ti]) continue;
+        if (e.owner !== g.human && (!g.vis[ti] || e.hid)) continue;
         const air = e.u!.domain === 'air';
         const own = (e.owner === 0 || e.owner === 1) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
         draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
@@ -286,7 +286,7 @@ export class Renderer {
     // health bars & UI-in-world
     for (const e of g.list) {
       if (e.dead || !inView(e) || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
-      const vis = e.owner === g.human || g.vis[g.tileOf(e.x, e.y)];
+      const vis = e.owner === g.human || (g.vis[g.tileOf(e.x, e.y)] && !e.hid);
       if (!vis) continue;
       const sel = this.selection.has(e.id);
       if (sel || e.hp < e.maxHp * 0.999 || this.hover === e) this.drawHpBar(e, sel);
@@ -865,11 +865,15 @@ export class Renderer {
       if (e.dead || e.x < minX - 4 || e.x > maxX + 4 || e.y < minY - 4 || e.y > maxY + 4) continue;
       const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') {
-        if (e.owner !== g.human && !g.vis[ti]) continue;
+        if (e.owner !== g.human && (!g.vis[ti] || e.hid)) {
+          // an enemy lantern still shows as a faint glow through the fog: you know something is there, not how many
+          if (e.owner < 2 && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(e.x, e.y, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
+          continue;
+        }
         const f = e.owner < 2 ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
         const [px, py] = this.cam.toScreen(e.x, e.y, air ? 1.2 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + e.id * 7);
-        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) : 14) * flick, 'amber', e.u!.light ? 0.85 * share : 0.3); }
+        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); const lk = g.hasLantern(e) ? g.lanternK(e) : 1; if (lk > 0) this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) * lk : 14) * flick, 'amber', (e.u!.light ? 0.85 * share : 0.3) * (lk < 1 ? 0.7 : 1)); }
         else if (f === 'G') this.glowAt(px, py - e.u!.size * 30 * z, 12 + (e.u!.dark || 0) * 4, 'lure', 0.35);
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
