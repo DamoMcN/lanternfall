@@ -5,7 +5,7 @@ import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, 
 import { findPath, lastCut as pathCut } from './path';
 import { Dark } from './dark';
 
-export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number }
+export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
@@ -442,17 +442,64 @@ export class Game {
     const b = [Math.max(0, Math.min(box[0], box[2])), Math.max(0, Math.min(box[1], box[3])), Math.min(N, Math.max(box[0], box[2])), Math.min(N, Math.max(box[1], box[3]))];
     for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit' && !u.u!.worker) this.setOrder(u, { type: 'explore', box: b, t: 0 }); }
   }
-  exploreGoal(e: Ent, b: number[]): number[] | null {
-    const pass = this.unitPass(e.u!), mine = e.owner === this.human;
-    let best: number[] | null = null, bd = 1e9, any: number[] | null = null;
-    for (let k = 0; k < 120; k++) {
-      const x = b[0] + Math.random() * (b[2] - b[0]), y = b[1] + Math.random() * (b[3] - b[1]); if (!this.inMap(x, y)) continue;
-      const i = this.tileOf(x, y); if (!pass(i)) continue;
-      if (!any && Math.hypot(x - e.x, y - e.y) > 4) any = [x, y];
-      if (mine && this.explored[i]) continue;
-      const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = [x, y]; }
+  /** Sweep route for exploring a box: parallel lanes about 1.6 sight apart along its long side, walked back and forth
+   *  (a lawnmower pattern), starting from the corner nearest the scout. Flat [x0, y0, x1, y1, ...]. */
+  exploreRoute(e: Ent, b: number[]): number[] {
+    const s = Math.max(3, e.u!.sight * 1.6), w = b[2] - b[0], h = b[3] - b[1], horiz = w >= h;
+    const across = horiz ? h : w, along = horiz ? w : h, a0 = horiz ? b[0] : b[1], c0 = horiz ? b[1] : b[0];
+    const lanes = Math.max(1, Math.ceil(across / s)), steps = Math.max(1, Math.ceil(along / s));
+    const laneC = (l: number) => c0 + (lanes === 1 ? across / 2 : Math.min(across - 0.5, Math.max(0.5, (l + 0.5) * across / lanes)));
+    const stepA = (k: number) => a0 + (steps === 1 ? along / 2 : Math.min(along - 0.5, Math.max(0.5, (k + 0.5) * along / steps)));
+    const pass = this.unitPass(e.u!);
+    let best: number[] = [], bd = 1e9;
+    for (const flipL of [false, true]) for (const flipA of [false, true]) {
+      const pts: number[] = [];
+      for (let li = 0; li < lanes; li++) {
+        const l = flipL ? lanes - 1 - li : li; const fwd = (li % 2 === 0) !== flipA;
+        for (let ki = 0; ki < steps; ki++) { const k = fwd ? ki : steps - 1 - ki; const A = stepA(k), C = laneC(l); pts.push(horiz ? A : C, horiz ? C : A); }
+      }
+      const d = Math.hypot(pts[0] - e.x, pts[1] - e.y); if (d < bd) { bd = d; best = pts; }
     }
-    return best || any;
+    // nudge points that land on water or cliffs onto nearby walkable ground; drop the ones with none close
+    const out: number[] = [];
+    for (let i = 0; i < best.length; i += 2) {
+      let x = best[i], y = best[i + 1], ok = this.inMap(x, y) && pass(this.tileOf(x, y));
+      for (let r = 1; r <= 3 && !ok; r++) for (let k = 0; k < 8 && !ok; k++) { const nx = x + Math.cos(k * Math.PI / 4) * r, ny = y + Math.sin(k * Math.PI / 4) * r; if (nx > b[0] && nx < b[2] && ny > b[1] && ny < b[3] && this.inMap(nx, ny) && pass(this.tileOf(nx, ny))) { x = nx; y = ny; ok = true; } }
+      if (ok) out.push(x, y);
+    }
+    return out;
+  }
+  /** True when every walkable tile within r of (x, y) has been explored by the human player. */
+  areaSeen(e: Ent, x: number, y: number, r: number) {
+    const pass = this.unitPass(e.u!);
+    for (let ty = Math.floor(y - r); ty <= y + r; ty++) for (let tx = Math.floor(x - r); tx <= x + r; tx++) {
+      if (tx < 0 || ty < 0 || tx >= N || ty >= N || (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2 > r * r) continue;
+      const i = ty * N + tx; if (!this.explored[i] && pass(i)) return false;
+    }
+    return true;
+  }
+  /** Next place to explore: the next sweep point not yet seen; then any unexplored corner the sweep missed;
+   *  once the whole box is known the scout keeps walking the sweep as a patrol. */
+  exploreGoal(e: Ent, o: Order): number[] | null {
+    const b = o.box!, mine = e.owner === this.human, r = e.u!.sight * 0.7;
+    if (!o.wp) { o.wp = this.exploreRoute(e, b); o.wi = 0; }
+    if (!o.wp.length) return null;
+    while (o.wi! * 2 < o.wp.length) {
+      const x = o.wp[o.wi! * 2], y = o.wp[o.wi! * 2 + 1]; o.wi!++;
+      if (mine && !o.lap && this.areaSeen(e, x, y, r)) continue;
+      return [x, y];
+    }
+    if (mine && !o.lap) { // leftovers the lanes missed (behind cliffs, inside bays): nearest unexplored walkable tile
+      const pass = this.unitPass(e.u!); o.skip ||= []; let best = -1, bd = 1e9;
+      for (let ty = Math.floor(b[1]); ty < b[3]; ty++) for (let tx = Math.floor(b[0]); tx < b[2]; tx++) {
+        const i = ty * N + tx; if (this.explored[i] || !pass(i) || o.skip.includes(i)) continue;
+        const d = (tx + 0.5 - e.x) ** 2 + (ty + 0.5 - e.y) ** 2; if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0) { o.skip.push(best); return [best % N + 0.5, Math.floor(best / N) + 0.5]; }
+    }
+    o.lap = (o.lap || 0) + 1; o.wp = this.exploreRoute(e, b); o.wi = 0; // all seen: patrol the sweep
+    if (!o.wp.length) return null;
+    o.wi = 1; return [o.wp[0], o.wp[1]];
   }
   cmdFollow(ids: number[], leaderId: number, queued = false): number {
     const L = this.get(leaderId); if (!L || L.kind !== 'unit' || !(L.u!.bearer || L.officer)) return 0;
@@ -968,11 +1015,14 @@ export class Game {
       }
       case 'move': if (this.moveTo(e, o.x!, o.y!, dt)) this.nextOrder(e); break;
       case 'explore': {
-        const b = o.box!; o.t = (o.t || 0) - dt;
-        // stay inside the border: walk back in if pushed out, and pick a fresh goal when this one is reached or already seen
-        const seen = o.x !== undefined && e.owner === this.human && this.explored[this.tileOf(o.x, o.y!)];
-        if (o.x === undefined || (seen && o.t! <= 0)) { const gl = this.exploreGoal(e, b); o.t = 1.5; if (!gl) { this.nextOrder(e); break; } o.x = gl[0]; o.y = gl[1]; e.path = undefined; }
-        if (this.moveTo(e, o.x!, o.y!, dt)) { o.x = undefined; o.y = undefined; }
+        o.t = (o.t || 0) - dt;
+        if (o.x === undefined) {
+          const gl = this.exploreGoal(e, o); if (!gl) { this.nextOrder(e); break; }
+          o.x = gl[0]; o.y = gl[1]; e.path = undefined; o.t = Math.hypot(o.x - e.x, o.y - e.y) / Math.max(0.5, u.speed) * 2 + 6; // give up on a spot it can't reach
+        }
+        // move on once the spot is reached, its surroundings are already seen, or it is taking far too long
+        const there = this.moveTo(e, o.x!, o.y!, dt);
+        if (there || o.t! <= 0 || (e.owner === this.human && !o.lap && this.areaSeen(e, o.x!, o.y!, u.sight * 0.7))) { o.x = undefined; o.y = undefined; }
         break;
       }
       case 'follow': this.doFollow(e, dt); break;
