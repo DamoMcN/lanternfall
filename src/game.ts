@@ -16,7 +16,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -27,7 +27,7 @@ export interface Ent {
 }
 export interface Player {
   id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
-  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; dmgBonus: number; gatherMult: number; alive: boolean;
+  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
@@ -68,7 +68,7 @@ export class Game {
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
-    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
+    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, raidT: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
       gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(2, 'L', false)];
     this.players[2].alive = false;
@@ -423,8 +423,8 @@ export class Game {
   cmdGather(ids: number[], target: number, tile: number, queued = false) {
     for (const id of ids) { const u = this.get(id); if (!u || !u.u!.worker) continue; this.setOrder(u, { type: 'gather', target, tile }, queued); }
   }
-  cmdStop(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'idle' }; u.queue = []; u.path = undefined; u.tgt = undefined; } } }
-  cmdHold(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit') { u.order = { type: 'hold' }; u.queue = []; u.path = undefined; } } }
+  cmdStop(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit' && !(u.brokeT! > 0)) { u.order = { type: 'idle' }; u.queue = []; u.path = undefined; u.tgt = undefined; } } }
+  cmdHold(ids: number[]) { for (const id of ids) { const u = this.get(id); if (u && u.kind === 'unit' && !(u.brokeT! > 0)) { u.order = { type: 'hold' }; u.queue = []; u.path = undefined; } } }
   cmdPatrol(ids: number[], x: number, y: number, queued = false) {
     for (const id of ids) { const u = this.get(id); if (!u || u.kind !== 'unit') continue; const from = (queued && this.queueEnd(u)) || { x: u.x, y: u.y }; this.setOrder(u, { type: 'patrol', x, y, x2: from.x, y2: from.y }, queued); }
   }
@@ -491,7 +491,9 @@ export class Game {
   /** A medic's own errands use this; any other order (the player's) cancels the errand and drops the patient. */
   private dropPatient(m: Ent) { const c = m.carrying ? this.get(m.carrying) : undefined; if (c) c.carriedBy = undefined; m.carrying = undefined; m.mstate = undefined; m.mtgt = undefined; }
   private mOrder(e: Ent, o: Order) { this.autoOrder = true; this.setOrder(e, o); this.autoOrder = false; }
+  private sysOrder = false;
   setOrder(u: Ent, o: Order, queued = false) {
+    if (u.brokeT! > 0 && !this.sysOrder) return; // a person in a breakdown takes no orders
     if (u.u?.medic && !this.autoOrder && u.kind === 'unit') this.dropPatient(u);
     // a place the unit can't get to (across water, inside a forest or cliff ring): go to the closest spot it can reach instead
     if ((o.type === 'move' || o.type === 'amove' || o.type === 'patrol') && u.kind === 'unit') { const p = this.reachablePoint(u, o.x!, o.y!); if (p.moved) { o.x = p.x; o.y = p.y; } }
@@ -1275,22 +1277,28 @@ export class Game {
   // ------------------------------------------------------------ sanity, food and comfort
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Where a person stands: comfort buildings (tavern, chapel, hall, infirmary) restore sanity, but only to people near them. */
+  comfortB: Ent[] = []; farmN = [0, 0];
   comfortAt(e: Ent): number {
     let c = 0;
-    for (const b of this.list) {
-      if (b.dead || b.kind !== 'bldg' || !b.built || b.owner !== e.owner) continue;
-      const r = b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : b.key === 'infirmary' ? [6, 0.8] : null;
-      if (r && Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
+    for (const b of this.comfortB) {
+      if (b.owner !== e.owner || b.dead) continue;
+      const r = b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : [6, 0.8];
+      if (Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
     }
     return Math.min(c, 3.2);
   }
   /** Runs every 0.5s. Everyone has sanity; the base drains it (crowding, hunger, dark, deaths) in proportion to its size, comfort buildings near a person restore it. */
   sanityTick(dt: number) {
+    this.comfortB.length = 0; this.farmN[0] = this.farmN[1] = 0;
+    for (const b of this.list) {
+      if (b.dead || b.kind !== 'bldg' || !b.built || b.owner > 1) continue;
+      if (b.key === 'farm') this.farmN[b.owner]++;
+      else if (b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
+    }
     for (const p of this.players) {
       if (p.faction !== 'L') continue;
-      const pop = p.supply; let farms = 0;
-      for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === p.id && b.built && b.key === 'farm') farms++;
-      p.foodRate = farms * 0.45 - pop * 0.03; if (p.ai) p.food = Math.max(p.food, 50) + Math.max(0, -p.foodRate) * dt * 0.7; // the AI is not asked to farm yet: it gets two thirds of its keep for free
+      if (p.raidT > 0) p.raidT = Math.max(0, p.raidT - dt);
+      p.foodRate = this.farmN[p.id] * 0.45 - p.supply * 0.03;
       p.food = Math.max(0, p.food + p.foodRate * dt);
     }
     const sums = [0, 0], cnts = [0, 0];
@@ -1298,13 +1306,20 @@ export class Game {
     for (const e of this.list) {
       if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.san === undefined || e.down || e.inInfirmary || e.carriedBy) continue;
       const p = this.players[e.owner]; if (p.faction !== 'L') continue;
-      if (e.brokeT! > 0) { e.brokeT! -= dt; if (e.brokeT! <= 0) { e.brokeT = 0; e.brokeKind = undefined; this.setOrder(e, { type: 'idle' }); } else if (e.brokeKind === 'wander' && e.order!.type === 'idle') this.setOrder(e, { type: 'move', x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8 }); continue; }
+      if (e.brokeT! > 0) {
+        e.brokeT! -= dt; this.sysOrder = true;
+        if (e.brokeT! <= 0) { e.brokeT = 0; e.brokeKind = undefined; const bo = e.brokeOrder; const bq = e.brokeQueue; e.brokeOrder = undefined; e.brokeQueue = undefined; this.setOrder(e, bo || { type: 'idle' }); if (bq) e.queue = bq; }
+        else if (e.brokeKind === 'wander' && e.order!.type === 'idle') this.setOrder(e, { type: 'move', x: e.x + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8 });
+        this.sysOrder = false; continue;
+      }
       const scale = 1 + p.supply / 60; // the drain grows with the size of the base
       let d = 0; const ti = this.tileOf(e.x, e.y); const dark = this.eff[ti] < 0.2;
       if (p.cap > 0 && p.supply / p.cap > 0.92) d -= 0.03 * scale;               // crowding
       if (p.food <= 0 && p.supply > 0) d -= 0.35;                                   // hunger
       if (dark) { let ally = false; this.near(e.x, e.y, 4, o => { if (o !== e && o.kind === 'unit' && o.owner === e.owner && !o.dead) ally = true; }); d -= (ally ? 0.12 : 0.3) * (this.hasTrait(e, 'fearsDark') ? 2 : 1) * (e.lmode === 'out' ? 1.5 : 1); }
       else if (this.eff[ti] < 0.45 && e.u!.worker) d -= 0.08;                       // working at the edge of the light
+      if (p.res.o < 25) d -= 0.2;                                                    // lamps guttering: the oil has run low
+      if (p.raidT > 0 && this.nearestOwnBldg(e) && this.distTo(e, this.nearestOwnBldg(e)!) < 10) d -= 0.3; // the base is under attack
       if (this.event?.kind === 'eclipse') d -= 0.12;                                // the Blood Moon
       for (const t of taken) if (Math.hypot(t.x - e.x, t.y - e.y) < 8) { d -= 0.8; break; } // near the Taken
       const cf = this.comfortAt(e); d += cf;
@@ -1327,8 +1342,9 @@ export class Game {
     }
     const kinds = ['freeze', 'wander', 'flee']; const k = kinds[this.rng.int(0, 2)];
     e.brokeKind = k; e.brokeT = 12; e.san = 35;
+    e.brokeOrder = { ...e.order! }; e.brokeQueue = [...(e.queue || [])]; this.sysOrder = true;
     if (k === 'flee') { const h = this.homeLight(e); if (h) this.setOrder(e, { type: 'move', x: h.x, y: h.y }); else this.setOrder(e, { type: 'idle' }); } else this.setOrder(e, { type: 'idle' });
-    e.tgt = undefined; e.queue = [];
+    this.sysOrder = false; e.tgt = undefined; e.queue = [];
     if (this.rng.next() < 0.6) { const pool = ['fearsDark', 'jumpy']; const tr = pool[this.rng.int(0, 1)]; e.traits = [...(e.traits || []).filter(t => t !== tr), tr]; if (tr === 'jumpy' && e.nerve) e.nerve *= 1.25; }
     this.fx.push({ kind: 'text', x: e.x, y: e.y, t: 0, life: 1.4, text: k === 'freeze' ? 'Frozen' : k === 'wander' ? 'Wandering' : 'Breakdown', c: '#c9b8ff', z: 1 });
     if (e.owner === this.human) this.onEvent('breakdown', { x: e.x, y: e.y, key: e.key });
@@ -1419,6 +1435,7 @@ export class Game {
         } else if (r === 'fight' && t.u!.attack && this.canTarget(t.u!.attack, src)) { t.fleeT = 4; this.setOrder(t, { type: 'attack', target: src.id }); if (prev) t.queue = [prev]; }
       }
     }
+    if (t.owner < 2 && srcOwner >= 0 && srcOwner !== t.owner && (t.kind === 'bldg' || t.u?.worker)) this.players[t.owner].raidT = 8;
     if (t.owner === this.human && srcOwner >= 0 && srcOwner !== this.human) this.onEvent('attacked', { x: t.x, y: t.y, bldg: t.kind === 'bldg', worker: t.u?.worker });
     if (t.hp <= 0 && this.goesDown(t, type, raw)) { this.goDown(t); return; }
     if (t.hp <= 0) this.kill(t, srcOwner, false, srcId);
