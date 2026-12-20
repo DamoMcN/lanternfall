@@ -218,3 +218,7 @@ Template:
 - Asked: Damon OK'd adding the tier mockups (https://claude.ai/artifact/EqXmYyxkeCdBYgGb2QjjgW) to the game; he will draw his own changes later.
 - Decided: the Watch are a crude witch-hunter order, not knights (see the art direction notes). Hand-inked art added for Warden, Witchbreaker, Lensbow, Arbalester, Wickrunner, Hearth Porter, Lighthold and Lampfather, keyed to the unit keys from the metal/upgrade-lines work. In ink mode the hand art wins over the UP_ART fallback; classic mode still reuses the base drawings.
 - Shipped: stacked on claude/systems-sanity (src/art/ink.js regenerated from concept-art/ink-ember/mkink.mjs + tiers.part.js, small change in sprites.ts artFor).
+
+## 2026-12-20 11:50 · Ink & Ember art for the new systems buildings
+- Asked: Damon approved the new-building mockups (https://claude.ai/artifact/SNEeEY6ukF241o8RywY6xW) "for now"; he expects to redo them later.
+- Shipped: hand art for Stables, Infirmary, Lantern Farm, Hearth Tavern, Lamp Chapel and Hearth Hall in src/art/ink.js (from concept-art/ink-ember/bld.part.js). The metal vein drawing exists on the sheet only; resource nodes still use their old drawing.

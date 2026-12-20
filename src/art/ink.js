@@ -427,6 +427,85 @@ const TIERS = {
 };
 
 
+// ---- New Watch buildings (Ink & Ember, witch-hunter Gothic, 2026-12-20) ----
+const roofA=(x1,x2,y,ap,ov=10)=>`<path d="M${x1-ov} ${y} L${(x1+x2)/2} ${ap} L${x2+ov} ${y}Z" fill="${C.roof}" ${S(3)}/>${hatchP(`M${(x1+x2)/2} ${ap} L${x2+ov} ${y} L${(x1+x2)/2} ${y}Z`,.6)}`;
+const wall=(x1,x2,y1,y2,col=C.wood)=>`<path d="M${x1} ${y2} L${x1+2} ${y1} L${x2-1} ${y1-1} L${x2} ${y2}Z" fill="${col}" ${S(3)}/>`;
+const door=(x,y,w,h)=>`<path d="M${x} ${y} L${x} ${y-h+w/2} Q${x+w/2} ${y-h-w*.2} ${x+w} ${y-h+w/2} L${x+w} ${y}Z" fill="#1b130c" ${S(2.6)}/>`;
+const horse=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 Q-4 -18 4 -30 L10 -34 Q16 -32 16 -26 L12 -22 Q8 -12 10 0Z" fill="#3a2a1e" ${S(2.4)}/><circle cx="8" cy="-28" r="1.6" fill="${C.bone}"/><path d="M4 -30 l-2 -6 l5 3z" fill="#3a2a1e" ${S(1.6)}/><path d="M2 -26 Q-4 -18 -2 -6" stroke="${K}" stroke-width="3" fill="none"/></g>`;
+const hay=(x,y)=>`<path d="M${x} ${y} L${x+2} ${y-14} L${x+22} ${y-15} L${x+24} ${y}Z" fill="#d9b44a" ${S(2.4)}/><path d="M${x+4} ${y-7} H${x+21} M${x+8} ${y-14} l-1 14 M${x+16} ${y-15} l1 15" stroke="${K}" stroke-width="1.1"/>`;
+const barrel=(x,y)=>`<path d="M${x} ${y} Q${x-3} ${y-9} ${x} ${y-18} H${x+14} Q${x+17} ${y-9} ${x+14} ${y}Z" fill="${C.wood2}" ${S(2.2)}/><path d="M${x-1} ${y-5} H${x+15} M${x-1} ${y-13} H${x+15}" stroke="${K}" stroke-width="1.8"/>`;
+const signp=(x,y,inner)=>`<path d="M${x} ${y} h22" ${S(3)}/><path d="M${x+6} ${y} v4 M${x+18} ${y} v4" ${S(1.4)}/><rect x="${x+2}" y="${y+4}" width="20" height="16" fill="${C.bone}" ${S(2)}/>${inner}`;
+const BLD2 = {
+ stables: ()=>`${halo(150,96,26)}${bsh(90)}<g filter="url(#ink)">
+  ${wall(18,182,108,180)}${planks([30,42,54,66,78,90,102,114,126,138,150,162,174],110,178)}${hatchP('M120 106 L181 107 L182 180 L122 180Z',.6)}
+  <path d="M6 112 L40 74 L160 70 L194 108 L180 110 L156 82 L44 86 L18 114Z" fill="${C.roof}" ${S(3)}/><path d="M18 114 L44 86 L156 82 L180 110Z" fill="${C.roof}" ${S(2.4)}/>${hatchP('M18 114 L44 86 L156 82 L180 110Z',.55)}
+  ${[0,1,2].map(i=>{const x=30+i*44;return `<path d="M${x} 180 L${x} 134 Q${x+16} 120 ${x+32} 134 L${x+32} 180Z" fill="#1b130c" ${S(2.6)}/><path d="M${x} 156 H${x+32}" stroke="${C.wood2}" stroke-width="4"/><path d="M${x} 156 H${x+32}" stroke="${K}" stroke-width="1"/>`+horse(x+10,156,.95);}).join('')}
+  <path d="M146 136 a8 8 0 1 1 12 0" fill="none" stroke="${C.iron}" stroke-width="3.5"/><path d="M146 136 a8 8 0 1 1 12 0" fill="none" stroke="${K}" stroke-width="1"/>
+  ${hay(150,182)}${hay(166,182)}
+  <path d="M150 110 V60" ${S(3.5)}/><path d="M140 60 Q150 70 160 60 L156 52 H144Z" fill="${C.iron2}" ${S(2.4)}/>${flame(150,52,1.3)}
+  ${crow(54,80)}</g>`,
+ infirmary: ()=>`${halo(70,120,26)}${bsh(82)}<g filter="url(#ink)">
+  ${wall(30,170,126,180,C.stone)}${[140,152,164].map(y=>`<path d="M32 ${y} H169" stroke="${K}" stroke-width="1.2"/>`).join('')}${[[46,140],[90,152],[130,140],[60,164],[110,164],[150,152]].map(([x,y])=>`<path d="M${x} ${y} v12" stroke="${K}" stroke-width="1.1"/>`).join('')}
+  ${wall(34,166,84,126,C.cloth)}<path d="M36 86 L62 124 M62 86 L36 124 M100 85 V126 M138 86 L164 124 M164 86 L138 124" stroke="${C.wood}" stroke-width="4"/><path d="M34 105 H166" stroke="${C.wood}" stroke-width="4"/>
+  ${hatchP('M120 84 L166 84 L170 180 L120 180Z',.55)}
+  ${roofA(34,166,88,24,12)}<path d="M126 52 L128 26 L140 26 L141 60" fill="${C.stone}" ${S(2.4)}/>${smoke(134,22)}
+  ${win(72,92,18,24)}${win(110,92,18,24)}${win(46,140,16,18)}${win(140,140,16,18)}
+  ${door(88,180,24,34)}<path d="M84 144 H116" ${S(3)}/>
+  ${signp(116,132,`<path d="M121 146 Q128 138 135 140" stroke="${C.red}" stroke-width="2.6" fill="none"/><path d="M123 141 l2 5 M127 139 l2 5 M131 138 l1.5 5" stroke="${K}" stroke-width="1.2"/>`)}
+  <path d="M14 182 L28 130 M22 182 L36 132" ${S(3)}/><path d="M22 160 L30 162 M18 172 L26 174" stroke="${C.cloth}" stroke-width="5"/><path d="M22 160 L30 162 M18 172 L26 174" stroke="${K}" stroke-width="1"/>
+  <path d="M174 182 V120 M186 182 V120 M172 128 H188" ${S(2.4)}/>${[132,140,148].map(y=>`<path d="M176 ${y} q4 6 8 0" stroke="#6fa33a" stroke-width="3" fill="none"/>`).join('')}
+  <path d="M100 24 v-6" ${S(2)}/>${cage(100,6,.7)}</g>`,
+ farm: ()=>`${halo(30,88,26)}${halo(170,88,26)}<ellipse cx="100" cy="176" rx="94" ry="16" fill="url(#hatch)" opacity=".5"/><g filter="url(#ink)">
+  <path d="M10 176 L36 118 L164 118 L190 176Z" fill="#5a4026" ${S(3)}/>
+  ${[0,1,2,3,4].map(i=>{const y=126+i*11, w=(y-118)*0.45; return `<path d="M${36-w} ${y} H${164+w}" stroke="#3b2a18" stroke-width="2.4"/>`+[...Array(9)].map((_,j)=>{const x=40-w+j*(128+2*w)/8; return `<path d="M${x} ${y} q-4 -8 0 -12 q4 4 0 12 M${x} ${y} q5 -6 8 -6" fill="#8cc63f" stroke="${K}" stroke-width="1.1"/>`;}).join('');}).join('')}
+  ${[[60,170],[118,168],[150,140]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="8" ry="6" fill="#e07a24" ${S(1.8)}/><path d="M${x} ${y-6} q2 -4 4 -4" stroke="${K}" stroke-width="1.6" fill="none"/>`).join('')}
+  ${[[10,176],[36,118],[164,118],[190,176]].map(([x,y])=>`<path d="M${x} ${y} V${y-30}" ${S(3)}/>`).join('')}<path d="M10 152 L36 96 M164 96 L190 152" stroke="${C.wood2}" stroke-width="2.4"/><path d="M10 152 L36 96 M164 96 L190 152" stroke="${K}" stroke-width=".8"/>
+  ${cage(30,62,.7)}${cage(170,62,.7)}
+  <path d="M100 150 V96 M84 112 H116" ${S(3.6)}/><path d="M90 112 Q86 136 92 140 L108 140 Q114 136 110 112Z" fill="${C.coat}" ${S(2.2)}/><ellipse cx="100" cy="100" rx="8" ry="9" fill="#d9b44a" ${S(2)}/><circle cx="97" cy="99" r="1.6" fill="${K}"/><circle cx="103" cy="99" r="1.6" fill="${K}"/><path d="M95 104 q5 3 10 0" stroke="${K}" stroke-width="1.2" fill="none"/>
+  <path d="M80 94 Q100 84 122 94 Q116 98 100 97 Q86 98 80 94Z" fill="${C.hat}" ${S(2.2)}/><path d="M92 94 Q92 82 100 80 Q108 82 108 94" fill="${C.hat}" ${S(2.2)}/>${crow(112,108)}
+  <path d="M150 100 L152 82 L176 80 L178 100Z" fill="${C.wood}" ${S(2.4)}/><path d="M146 84 L164 70 L182 82Z" fill="${C.roof}" ${S(2.2)}/></g>`,
+ tavern: ()=>`${halo(100,130,46)}${bsh(90)}<g filter="url(#ink)">
+  <path d="M146 64 L148 20 L164 20 L164 70" fill="${C.stone}" ${S(2.6)}/>${smoke(156,14)}
+  ${wall(16,184,118,180)}${planks([30,44,58,142,156,170],120,178)}
+  ${wall(24,176,76,118,C.cloth)}<path d="M24 97 H176 M60 78 V118 M100 77 V118 M140 78 V118" stroke="${C.wood}" stroke-width="4"/>
+  ${hatchP('M126 76 L176 76 L184 180 L128 180Z',.55)}
+  <path d="M4 82 L60 34 L148 30 L196 78 L180 80 L144 46 L64 50 L22 86Z" fill="${C.roof}" ${S(3)}/><path d="M22 86 L64 50 L144 46 L180 80Z" fill="${C.roof}" ${S(2.4)}/>${hatchP('M22 86 L64 50 L144 46 L180 80Z',.55)}
+  ${win(34,84,18,16)}${win(74,82,18,16)}${win(112,82,18,16)}${win(150,84,18,16)}${win(30,132,22,22)}${win(148,132,22,22)}
+  <path d="M82 180 L82 136 L118 136 L118 180Z" fill="${C.amb}" ${S(3)}/><path d="M100 136 V180" stroke="${K}" stroke-width="2"/><path d="M84 180 L84 150 L98 146 L98 180Z" fill="${C.wood2}" ${S(2)}/>
+  ${signp(118,120,`<path d="M126 128 h8 v9 h-8z" fill="${C.amb}" stroke="${K}" stroke-width="1.4"/><path d="M134 130 q3 2 0 5" stroke="${K}" stroke-width="1.4" fill="none"/>`)}
+  ${barrel(56,182)}${barrel(64,166)}<path d="M128 180 H160 M132 180 v-8 M156 180 v-8 M128 172 H160" ${S(2.6)}/>
+  ${[30,70,130,170].map(x=>`<path d="M${x} 76 v4" ${S(1.6)}/>${cage(x,80,.42)}`).join('')}</g>`,
+ chapel: ()=>`${halo(100,40,30)}${halo(100,130,30)}${bsh(70)}<g filter="url(#ink)">
+  ${wall(46,154,104,180,C.stone)}${[118,132,146,160].map(y=>`<path d="M48 ${y} H153" stroke="${K}" stroke-width="1.2"/>`).join('')}${hatchP('M116 100 L154 100 L154 180 L116 180Z',.6)}
+  <path d="M36 108 L100 46 L164 108 L152 110 L100 62 L48 110Z" fill="${C.roof}" ${S(3)}/><path d="M48 110 L100 62 L152 110Z" fill="#3b2f24" ${S(2.4)}/>
+  <path d="M84 62 L84 30 L100 16 L116 30 L116 62" fill="${C.stone}" ${S(2.6)}/><path d="M92 50 V36 Q100 28 108 36 V50Z" fill="#1b130c" ${S(2)}/><path d="M100 36 v6" ${S(1.6)}/><path d="M95 46 Q100 40 105 46 L104 50 H96Z" fill="#b08a3a" ${S(1.4)}/>
+  <path d="M100 16 V4" ${S(2.4)}/>${cage(100,-14,.75)}
+  <path d="M86 98 L86 80 Q100 66 114 80 L114 98Z" fill="${C.amb}" ${S(2.6)}/><path d="M100 70 V98 M86 86 H114" stroke="${K}" stroke-width="1.6"/>${flame(100,92,.6)}
+  ${door(88,180,24,42)}<path d="M88 160 H112" stroke="${C.iron}" stroke-width="2"/>
+  ${[[58,140],[134,140]].map(([x,y])=>`<path d="M${x} ${y+16} L${x} ${y} Q${x+5} ${y-7} ${x+10} ${y} L${x+10} ${y+16}Z" fill="#1b130c" ${S(2)}/>${flame(x+5,y+12,.35)}`).join('')}
+  ${[[24,182],[36,186],[170,184]].map(([x,y])=>`<path d="M${x} ${y} V${y-16} M${x-5} ${y-11} H${x+5}" ${S(3)}/>`).join('')}
+  ${[0,1,2,3,4].map(i=>`<rect x="${70+i*14}" y="186" width="4" height="8" fill="${C.bone}" ${S(1.2)}/>${flame(72+i*14,186,.3)}`).join('')}</g>`,
+ hearthhall: ()=>`${halo(100,140,56)}${halo(100,20,26)}${bsh(96)}<g filter="url(#ink)">
+  <path d="M84 70 L86 14 L114 14 L116 70" fill="${C.stone}" ${S(3)}/>${[26,38,50,62].map(y=>`<path d="M86 ${y} H115" stroke="${K}" stroke-width="1.2"/>`).join('')}${smoke(94,8)}${smoke(108,6)}<path d="M84 14 H116" ${S(4)}/>
+  ${wall(8,192,112,182)}${planks([22,36,50,64,136,150,164,178],114,180)}${hatchP('M130 110 L191 111 L192 182 L132 182Z',.6)}
+  <path d="M-4 116 L44 62 L156 60 L204 114 L188 116 L152 76 L48 78 L12 120Z" fill="${C.roof}" ${S(3)}/><path d="M12 120 L48 78 L152 76 L188 116Z" fill="${C.roof}" ${S(2.4)}/>${hatchP('M12 120 L48 78 L152 76 L188 116Z',.55)}
+  <path d="M44 62 l-8 -14 l14 8 M156 60 l8 -14 l-14 8" fill="${C.wood2}" ${S(2.2)}/>
+  <path d="M66 182 L66 136 Q100 104 134 136 L134 182Z" fill="${C.amb}" ${S(3.2)}/><path d="M72 182 L72 140 Q100 114 128 140 L128 182" fill="none" stroke="${C.wood}" stroke-width="4"/>
+  <path d="M84 182 Q86 160 100 150 Q114 160 116 182Z" fill="#e8651e" ${S(2)}/>${flame(100,176,2)}${flame(88,180,.9)}${flame(112,180,1)}
+  ${[[60,138,1],[140,138,0]].map(([x,y,f])=>`<path d="M${x} 182 V${y-10}" stroke="${K}" stroke-width="7"/><path d="M${x} 182 V${y-10}" stroke="${C.wood2}" stroke-width="3.4"/>`).join('')}
+  ${win(20,132,20,20)}${win(160,132,20,20)}
+  ${[30,170].map(x=>`<path d="M${x} 118 V96" ${S(2.4)}/><path d="M${x} 96 h14 v22 l-7 -5 l-7 5z" fill="${C.red}" ${S(2)}/><circle cx="${x+7}" cy="104" r="3" fill="${C.amb}" ${S(1)}/>`).join('')}
+  ${[58,142].map(x=>`<path d="M${x} 84 v6" ${S(1.6)}/>${cage(x,90,.5)}`).join('')}</g>`,
+ ore: ()=>`<ellipse cx="100" cy="178" rx="70" ry="12" fill="url(#hatch)" opacity=".7"/><g filter="url(#ink)">
+  <path d="M34 180 L46 140 L70 120 L92 128 L112 104 L140 116 L160 146 L168 180Z" fill="${C.stone}" ${S(3)}/>${hatchP('M112 104 L140 116 L160 146 L168 180 L116 180Z',.6)}
+  <path d="M60 150 L84 140 L96 152 M104 128 L120 140 L132 136 M120 160 L140 150 L150 164" stroke="#5f8fb0" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M60 150 L84 140 L96 152 M104 128 L120 140 L132 136 M120 160 L140 150 L150 164" stroke="${K}" stroke-width="1.2" fill="none"/>
+  ${[[84,140],[120,140],[140,150],[70,146]].map(([x,y])=>`<path d="M${x} ${y-6} l1.5 4.5 l4.5 1.5 l-4.5 1.5 l-1.5 4.5 l-1.5 -4.5 l-4.5 -1.5 l4.5 -1.5z" fill="#eef3f4" ${S(.8)}/>`).join('')}
+  <path d="M96 120 L118 92" stroke="${K}" stroke-width="5"/><path d="M96 120 L118 92" stroke="${C.wood2}" stroke-width="2"/><path d="M106 86 Q120 84 128 98" fill="none" stroke="${C.iron}" stroke-width="4"/><path d="M106 86 Q120 84 128 98" fill="none" stroke="${K}" stroke-width="1"/>
+  <path d="M150 182 L154 162 L184 162 L188 182Z" fill="${C.wood}" ${S(2.4)}/>${[[158,182],[180,182]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="${C.iron2}" ${S(1.8)}/>`).join('')}${[160,168,176].map(x=>`<path d="M${x} 162 l2 -6 l5 1 l1 5z" fill="#5f8fb0" ${S(1.2)}/>`).join('')}
+  <path d="M40 182 L42 150 M58 182 L56 150 M36 150 H62" stroke="${K}" stroke-width="5"/><path d="M40 182 L42 150 M58 182 L56 150 M36 150 H62" stroke="${C.wood}" stroke-width="2.2"/></g>`,
+};
+
+
 const MOD = (() => {
 const WALL='#6e4b30', TOWER='#5e4630', ROOF='#2f3a52', AMB='#f2a541', STONE='#7b7d78';
 const win=(pts,lit=true)=>{const [a,b,c,d]=pts; return `<path d="M${a} L${b} L${c} L${d}Z" fill="${lit?AMB:'#2a1d12'}" stroke="${K}" stroke-width="2.6"/>`;};
@@ -491,6 +570,6 @@ return { hall };
 })();
 // the Beacon Hall drawing is 300 wide with its ground at y=262; fit it to the 200 concept box
 const beacon = (c, k, l = 1, mods = '') => `<g transform="translate(100 182) scale(0.6) translate(-150 -262)">${MOD.hall(l, mods ? mods.split(',') : [])}</g>`;
-export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather };
+export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;
