@@ -630,6 +630,7 @@ export class Renderer {
       c.filter = 'none';
     }
     if (e.built && e.working) this.drawWorkFx(e, p);
+    if (e.built && e.noRoom && e.owner === this.g.human) { const [hx, hy] = p(e.x, e.y, h + 26); c.font = `${Math.max(9, 11 * z)}px serif`; c.textAlign = 'center'; c.fillStyle = 'rgba(21,16,12,0.8)'; c.fillRect(hx - 38 * z, hy - 11 * z, 76 * z, 14 * z); c.fillStyle = '#f2c777'; c.fillText('No room: build cottages', hx, hy); c.textAlign = 'start'; }
     if (!e.built) { // scaffolding
       c.strokeStyle = 'rgba(200,180,140,0.7)'; c.lineWidth = 1 * z;
       for (let k = 0; k < 4; k++) { const [ax, ay] = p(x0 + k * (x1 - x0) / 3, y1, 0), [bx, by] = p(x0 + k * (x1 - x0) / 3, y1, H); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }

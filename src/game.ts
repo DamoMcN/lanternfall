@@ -17,7 +17,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number; noRoom?: boolean;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -1759,11 +1759,12 @@ export class Game {
       if (this.time < e.folkT) continue;
       let have = 0; for (const f of this.folk) if (f.bldg === e.id) have++;
       if (have >= e.b!.folk!) continue;
-      if (p.food <= 0 || p.supply >= p.cap) { e.folkT = this.time + 10; continue; } // no food or no room: nobody walks in
+      e.noRoom = p.supply >= p.cap; // housing full: nobody new walks in (running out of food does not stop them)
+      if (e.noRoom) { e.folkT = this.time + 10; continue; }
       const hq = this.list.find(h => !h.dead && h.kind === 'bldg' && h.owner === e.owner && h.b!.role === 'hq' && h.built); if (!hq) continue;
       const a = Math.random() * 6.28;
       const nf: Folk = ({ id: this.folkId++, owner: e.owner, bldg: e.id, kind: this.folkKind(e.key), x: hq.x + Math.cos(a) * (hq.size! / 2 + 0.6), y: hq.y + Math.sin(a) * (hq.size! / 2 + 0.6), tx: e.x, ty: e.y, wait: 0, face: 0, state: 'walk', phase: Math.random() * 10 }); this.folkPick(nf, e); this.folk.push(nf);
-      e.folkT = this.time + FOLK_FIRST;
+      e.folkT = this.time + FOLK_FIRST; e.noRoom = false;
     }
   }
   folkTick(dt: number) {

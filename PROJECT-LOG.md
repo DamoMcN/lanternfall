@@ -285,3 +285,7 @@ Template:
 - Asked (Damon): resource buildings should need workers like farms; workers should have food upkeep; people should enter and exit comfort buildings.
 - Decided: a gathering building produces in proportion to its living crew (the townsfolk it keeps), so killing the crew stops output until the HQ sends replacements. Workers and soldiers already ate 0.03 each via supply; townsfolk now eat too. Comfort and infirmary townsfolk walk through the door, stay inside 6-16s (safe) and come back out.
 - Not done: the player's own Wicklings and soldiers do not walk into comfort buildings (would need unit orders); parked unless Damon wants it.
+
+### 2026-12-21 Housing gates townsfolk, food does not
+- Asked (Damon): if housing is full new workers should not arrive; food should not stop them (as read by the coordinator).
+- Decided: `folkSpawnTick` checks housing only; a building whose crew cannot arrive shows "No room: build cottages". Tested: with food 0 two arrive, with full housing none do.
