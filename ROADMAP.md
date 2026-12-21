@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- CODE-MAP.md: where every system lives, so threads stop rereading the code
 - Building windows: each building opens its own floating, draggable window (Stellaris-style), tray of open windows, resources at the top
 - Systems build step 1, tactics core: flanking, melee cap 4, line of fire [[systems-build]]
 - Systems build step 7, sanity, food and comfort buildings [[systems-build]]

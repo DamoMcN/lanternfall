@@ -248,3 +248,8 @@ Template:
 - Found: it picked random spots in the box and went to the nearest unexplored one, so it zigzagged and doubled back.
 - Decided: explore now walks a lawnmower sweep (parallel lanes about 1.6x sight apart along the long side, starting at the corner nearest the scout), skips points whose surroundings are already seen, then visits any unexplored leftovers the lanes missed, and once everything is known patrols the sweep. A spot it can't reach is dropped after a timeout.
 - Shipped: on claude/project-thread-wrbltz (PR 27). Scripted test in unexplored ground: a 60x30 box went from 93s / 300 tiles walked to 45s / 150; 24x24 and 40x40 about equal to before.
+
+### 2026-12-20 Code map
+- Asked (Damon): stop rereading the whole codebase every session.
+- Decided: one CODE-MAP.md in the repo root (per system: files, key functions, where tuning numbers live, gotchas), linked from BRAIN.md. Built with grep and targeted reads against the systems stack plus PRs 27 and 28's base. Rule: whoever adds or moves a system updates it in the same PR.
+- Shipped: CODE-MAP.md and a BRAIN.md link. FILE-MAP.md is not on this branch yet (still in PR 13), so it has no link to the code map; add one when PR 13 merges. Morale numbers are inline in moraleTick (not in tune); noted in the map.
