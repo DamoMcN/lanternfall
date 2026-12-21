@@ -6,6 +6,7 @@ Read this first, then follow the links you need.
 ## Files
 - [PROJECT-LOG.md](PROJECT-LOG.md): append-only history of every session: what was asked, what was decided and why, what shipped. Read the last few entries before starting work.
 - [ROADMAP.md](ROADMAP.md): the board. Headings are columns, bullets are cards, `[[name]]` opens the full brief in `briefs/name.md`.
+- [CODE-MAP.md](CODE-MAP.md): where every system lives (files, functions, tuning numbers, gotchas). Read this before opening source files; keep it updated in the same PR when you add or move a system.
 - [README.md](README.md): how to build and where the source lives.
 
 ## Standing rules

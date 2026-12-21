@@ -224,7 +224,8 @@ export class Renderer {
       if (e.dead || !inView(e)) continue;
       const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') {
-        if (e.owner !== g.human && !g.vis[ti]) continue;
+        if (e.owner !== g.human && (!g.vis[ti] || e.hid)) continue;
+        if (e.inInfirmary || e.carriedBy) continue; // inside the Infirmary or on a medic's back
         const air = e.u!.domain === 'air';
         const own = (e.owner === 0 || e.owner === 1) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
         draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
@@ -285,7 +286,7 @@ export class Renderer {
     // health bars & UI-in-world
     for (const e of g.list) {
       if (e.dead || !inView(e) || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
-      const vis = e.owner === g.human || g.vis[g.tileOf(e.x, e.y)];
+      const vis = e.owner === g.human || (g.vis[g.tileOf(e.x, e.y)] && !e.hid);
       if (!vis) continue;
       const sel = this.selection.has(e.id);
       if (sel || e.hp < e.maxHp * 0.999 || this.hover === e) this.drawHpBar(e, sel);
@@ -418,7 +419,18 @@ export class Renderer {
     if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
     this.blit(sp, px, py, this.cam.zoom);
   }
+  drawOre(e: Ent) {
+    const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y);
+    c.fillStyle = '#14110e'; c.beginPath(); c.ellipse(px, py, 22 * z, 11 * z, 0, 0, Math.PI * 2); c.fill();
+    const glint = 0.55 + 0.45 * Math.sin(this.t * 1.7 + e.id);
+    for (const [dx, dy, w, h] of [[-9, 2, 9, 12], [0, -2, 11, 17], [9, 3, 8, 10], [-3, 5, 7, 8]]) {
+      c.fillStyle = '#4a4a54'; c.beginPath(); c.moveTo(px + dx * z - w * z, py + dy * z); c.lineTo(px + dx * z - w * 0.3 * z, py + dy * z - h * z); c.lineTo(px + dx * z + w * 0.5 * z, py + dy * z - h * 0.8 * z); c.lineTo(px + dx * z + w * z, py + dy * z); c.closePath(); c.fill();
+      c.strokeStyle = '#0d0b0a'; c.lineWidth = 1.5 * z; c.stroke();
+      c.fillStyle = hex('#cfd6e8', 0.35 + 0.4 * glint); c.fillRect(px + dx * z - 1 * z, py + dy * z - h * 0.7 * z, 2.5 * z, 2.5 * z);
+    }
+  }
   drawSeep(e: Ent) {
+    if (e.key === 'ore') { this.drawOre(e); return; }
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y);
     const star = e.data?.star; const lp = this.g.players[this.g.human].faction === 'L';
     c.fillStyle = '#1a1410'; c.beginPath(); c.ellipse(px, py, 22 * z, 11 * z, 0, 0, Math.PI * 2); c.fill();
@@ -723,9 +735,9 @@ export class Renderer {
       // people walk with a small sway; mounts, machines, boats and fliers glide without wobbling
       const steady = u.domain !== 'ground' || ['knight', 'colossus', 'siege', 'boat', 'bigship'].includes(u.shape), ph = (this.t + e.id) * 9;
       const bobY = e.moving && !steady ? Math.abs(Math.sin(ph)) * 1.2 * z : 0, rot = e.moving && !steady ? Math.sin(ph) * 0.045 : 0;
-      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot, 0, 1, e.hitFlash! > 0); return;
+      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot + (e.down ? 1.45 * dir : 0), 0, e.down ? 0.7 : 1, e.hitFlash! > 0); return;
     }
-    c.save(); c.translate(px, py); c.scale(flip * z, z);
+    c.save(); c.translate(px, py); c.scale(flip * z, z); if (e.down) { c.rotate(1.45); c.globalAlpha = 0.7; }
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
     const atk = (e.atkAnim || 0) > 0 ? 1 : 0;
     drawShape(c, u.shape, f, pal, this.t + e.id, atk, e);
@@ -749,7 +761,7 @@ export class Renderer {
     c.fillRect(gx - w / 2, top, w * fr, 3);
     if (e.kind === 'bldg' && !e.built) { c.fillStyle = '#8cf'; c.fillRect(gx - w / 2, top + 4, w * e.progress!, 2); }
     if (e.kind === 'bldg' && e.prod && e.prod.length && e.owner === this.g.human) { const q = e.prod[0]; c.fillStyle = '#fc6'; c.fillRect(gx - w / 2, top + 4, w * q.t / q.total, 2); }
-    if (e.u?.worker && e.carry) { c.fillStyle = e.carryType === 't' ? '#9a6a3a' : '#3be8b0'; c.fillRect(gx - 3, top - 7, 6, 4); }
+    if (e.u?.worker && e.carry) { c.fillStyle = e.carryType === 't' ? '#9a6a3a' : e.carryType === 'm' ? '#b8c2d8' : '#3be8b0'; c.fillRect(gx - 3, top - 7, 6, 4); }
     void sel;
   }
   drawRank(e: Ent) {
@@ -864,11 +876,15 @@ export class Renderer {
       if (e.dead || e.x < minX - 4 || e.x > maxX + 4 || e.y < minY - 4 || e.y > maxY + 4) continue;
       const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') {
-        if (e.owner !== g.human && !g.vis[ti]) continue;
+        if (e.owner !== g.human && (!g.vis[ti] || e.hid)) {
+          // an enemy lantern still shows as a faint glow through the fog: you know something is there, not how many
+          if (e.owner < 2 && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
+          continue;
+        }
         const f = e.owner < 2 ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
         const [px, py] = this.cam.toScreen(e.x, e.y, air ? 1.2 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + e.id * 7);
-        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) : 14) * flick, 'amber', e.u!.light ? 0.85 * share : 0.3); }
+        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); const lk = g.hasLantern(e) ? g.lanternK(e) : 1; if (lk > 0) this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) * lk : 14) * flick, 'amber', (e.u!.light ? 0.85 * share : 0.3) * (lk < 1 ? 0.7 : 1)); }
         else if (f === 'G') this.glowAt(px, py - e.u!.size * 30 * z, 12 + (e.u!.dark || 0) * 4, 'lure', 0.35);
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
@@ -877,7 +893,7 @@ export class Renderer {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
         if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
-      } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
+      } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, e.key === 'ore' ? 16 : 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
         const [px, py] = this.cam.toScreen(e.x, e.y);
         if (e.objKind === 'lighthouse') { const col = e.capOwner! < 0 ? 'white' : g.players[e.capOwner!].faction === 'L' ? 'amber' : 'lure'; this.glowAt(px, py - 86 * z, 60 + 10 * Math.sin(this.t * 2), col, e.capOwner! < 0 ? 0.3 : 0.9); if (e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') this.drawBeam(px, py - 86 * z); }
@@ -1122,7 +1138,7 @@ export class Renderer {
       if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : e.owner === 1 ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
       else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
-      else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
+      else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }
     if (g.dark) for (const h of g.dark.holes) { if (!g.explored[g.tileOf(h.x, h.y)]) continue; m.fillStyle = h.kind === 'pit' ? '#ddd' : h.sealed ? '#665' : g.event?.kind === 'eclipse' ? '#f33' : '#3fd'; const r = h.kind === 'cave' ? 2.4 : 1.6; m.fillRect(h.x - r, h.y - r, r * 2, r * 2); }
     for (const i of g.burning) { if (g.explored[i]) { m.fillStyle = '#f80'; m.fillRect(i % N, (i / N) | 0, 1, 1); } }

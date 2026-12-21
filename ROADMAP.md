@@ -7,6 +7,16 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
+- CODE-MAP.md: where every system lives, so threads stop rereading the code
+- Building windows: each building opens its own floating, draggable window (Stellaris-style), tray of open windows, resources at the top
+- Systems build step 1, tactics core: flanking, melee cap 4, line of fire [[systems-build]]
+- Systems build step 7, sanity, food and comfort buildings [[systems-build]]
+- Systems build steps 6a/6b, economy: HQ levels, Stables, metal, barracks upgrade lines [[systems-build]]
+- Systems build step 5, wounded, medics, infirmary [[systems-build]]
+- Systems build step 4, lantern modes and stealth [[systems-build]]
+- Systems build step 3, morale and routing [[systems-build]]
+- Systems build step 2, people basics: names, rename, officers [[systems-build]]
+- Ink & Ember art style, first pass (Settings > Art style): 4 units + modular Beacon Hall redrawn, ink-hatched darkness, paper grain
 - Ink & Ember: every Watch unit and building hand-drawn; Taken and Candle Saints inked automatically (wax red Saints)
 - Combat: units keep fighting after their target dies (big-map enemy lookup fix); squads follow their bearer's attack order
 - Map sizes: Large 384 (default), Medium 256, Small 128; bases nearer the centre at random angles
@@ -17,6 +27,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
+- Systems build steps 2-7 (people basics, morale, lantern modes, wounded/medics, economy, sanity) [[systems-build]]
+- Ink & Ember: redraw the rest of the Watch and Taken rosters and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
 - Ink & Ember: hand-draw the Taken roster and the Candle Saints; modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
