@@ -4,7 +4,7 @@ export type Domain = 'ground' | 'sea' | 'air';
 export type Armor = 'light' | 'heavy' | 'air' | 'naval' | 'building' | 'hero' | 'beast';
 export type AtkType = 'blade' | 'pierce' | 'siege' | 'magic';
 
-export interface Cost { t: number; o: number }
+export interface Cost { t: number; o: number; m?: number } // timber, oil, metal
 export interface AttackDef {
   type: AtkType; dmg: number; range: number; cd: number;
   targets: Domain[]; splash?: number; proj?: string; minRange?: number; ignite?: number;
@@ -13,7 +13,7 @@ export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
   hp: number; speed: number; cost: Cost; supply: number; time: number; tier: number;
   attack?: AttackDef; sight: number; shape: string; worker?: boolean; hero?: boolean;
-  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean; artAs?: string;
+  light?: number; dark?: number; size: number; desc: string; ability?: string; bearer?: boolean; solo?: boolean; woods?: boolean; artAs?: string; medic?: boolean; upTo?: string; upLine?: 2 | 3; upCost?: Cost;
 }
 export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
@@ -44,9 +44,11 @@ function addU(d: UnitDef) { d.hp = Math.round(d.hp * UNIT_HP_MULT); UNITS[d.key]
 // ---------------- LAMPLIGHTERS ----------------
 addU(U({ key: 'wickling', name: 'Wickling', faction: 'L', hp: 50, speed: 2.3, cost: { t: 50, o: 0 }, time: 11, worker: true, shape: 'worker',
   attack: { type: 'blade', dmg: 4, range: 0.8, cd: 1.2, targets: G }, sight: 6, desc: 'Worker. Gathers timber and oil, builds lanterns and halls.' }));
-addU(U({ key: 'lampguard', name: 'Lampguard', faction: 'L', hp: 120, speed: 2.1, cost: { t: 60, o: 20 }, time: 14, shape: 'infantry',
+addU(U({ key: 'lampguard', upTo: 'warden', upLine: 2, upCost: { t: 40, o: 20, m: 25 }, name: 'Lampguard', faction: 'L', hp: 120, speed: 2.1, cost: { t: 60, o: 20 }, time: 14, shape: 'infantry',
   attack: { type: 'blade', dmg: 11, range: 0.9, cd: 1.0, targets: G }, desc: 'Blade infantry. Strong vs light units.' }));
-addU(U({ key: 'glassbow', name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
+addU(U({ key: 'medic', name: 'Lamp Medic', faction: 'L', hp: 70, speed: 2.7, cost: { t: 40, o: 30 }, time: 12, shape: 'worker', medic: true, sight: 7,
+  desc: 'Carries the wounded to the Infirmary. Does nothing else: no attack. Fetches downed soldiers by itself.' }));
+addU(U({ key: 'glassbow', upTo: 'lensbow', upLine: 2, upCost: { t: 40, o: 30, m: 25 }, name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
   attack: { type: 'blade', dmg: 22, range: 1, cd: 1.4, targets: G }, light: 3, desc: 'Heavy cavalry carrying a burning brazier. Lights the way.' }));
@@ -67,11 +69,28 @@ addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', a
 addU(U({ key: 'wick', name: 'Sister Cinder, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
   attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the swarm, the Taken and other dark things, and lights the area. Other light factions are only lit up. Leads formations: right-click her with units selected and they follow inside her light.' }));
 
-addU(U({ key: 'porter', name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
+addU(U({ key: 'porter', upTo: 'wickrunner', upLine: 2, upCost: { t: 30, o: 30, m: 20 }, name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
+// ---- barracks upgrade lines (level 2 and 3 forms): a person is upgraded INTO these, keeping name and rank. Not trainable.
+addU(U({ key: 'warden', name: 'Warden', faction: 'L', armor: 'heavy', hp: 200, speed: 2.1, cost: { t: 100, o: 50, m: 25 }, time: 14, tier: 1, shape: 'infantry', supply: 1, upTo: 'witchbreaker', upLine: 3, upCost: { t: 70, o: 50, m: 60 },
+  attack: { type: 'blade', dmg: 15, range: 0.9, cd: 1.0, targets: G }, desc: 'Armoured Lampguard with a tower shield and a longer blade. Level 2 line.' }));
+addU(U({ key: 'witchbreaker', name: 'Witchbreaker', faction: 'L', armor: 'heavy', hp: 320, speed: 2.1, cost: { t: 170, o: 100, m: 85 }, time: 16, tier: 2, shape: 'infantry', supply: 1, size: 0.4,
+  attack: { type: 'blade', dmg: 21, range: 1.0, cd: 1.0, targets: G }, light: 3, desc: 'A hardened witch hunter in scavenged plate with a breaking-hammer and his own lantern. Level 3 line.' }));
+addU(U({ key: 'lensbow', name: 'Lensbow', faction: 'L', hp: 95, speed: 2.1, cost: { t: 90, o: 70, m: 25 }, time: 15, tier: 1, shape: 'archer', upTo: 'arbalester', upLine: 3, upCost: { t: 60, o: 50, m: 55 },
+  attack: { type: 'pierce', dmg: 13, range: 6.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Archer with a focusing lens on the bow: longer reach, harder hits. Level 2 line.' }));
+addU(U({ key: 'arbalester', name: 'Arbalester', faction: 'L', armor: 'heavy', hp: 150, speed: 2.1, cost: { t: 150, o: 120, m: 80 }, time: 16, tier: 2, shape: 'archer',
+  attack: { type: 'pierce', dmg: 19, range: 7.0, cd: 1.4, targets: ALL, proj: 'bolt' }, desc: 'Crossbow marksman in light plate. Level 3 line.' }));
+addU(U({ key: 'wickrunner', name: 'Wickrunner', faction: 'L', hp: 120, speed: 2.7, cost: { t: 70, o: 65, m: 20 }, time: 13, tier: 1, shape: 'porter', bearer: true, upTo: 'hearthporter', upLine: 3, upCost: { t: 60, o: 60, m: 50 },
+  attack: { type: 'blade', dmg: 5, range: 0.8, cd: 1.4, targets: G }, light: 5.5, sight: 9, desc: 'A quicker, sturdier porter with a brighter lantern. Level 2 line. Leads a formation.' }));
+addU(U({ key: 'hearthporter', name: 'Hearth Porter', faction: 'L', hp: 190, speed: 2.7, cost: { t: 130, o: 125, m: 70 }, time: 14, tier: 2, shape: 'porter', bearer: true,
+  attack: { type: 'blade', dmg: 7, range: 0.8, cd: 1.4, targets: G }, light: 7, sight: 10, desc: 'A porter carrying a hearth-lantern on a frame. Level 3 line. Leads a formation.' }));
+addU(U({ key: 'lighthold', name: 'Lighthold', faction: 'L', armor: 'heavy', hp: 700, speed: 2.0, cost: { t: 200, o: 160, m: 45 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true, ability: 'shield', upTo: 'lampfather', upLine: 3, upCost: { t: 100, o: 90, m: 90 },
+  attack: { type: 'blade', dmg: 8, range: 0.9, cd: 1.5, targets: G }, light: 7.5, sight: 10, desc: 'A standard-bearer in plate with a hold-fast banner lamp. Level 2 line. [D] Aegis.' }));
+addU(U({ key: 'lampfather', name: 'Lampfather', faction: 'L', armor: 'heavy', hp: 900, speed: 2.0, cost: { t: 300, o: 250, m: 135 }, time: 26, tier: 3, shape: 'bearer', supply: 2, size: 0.4, bearer: true, ability: 'shield',
+  attack: { type: 'blade', dmg: 11, range: 0.9, cd: 1.5, targets: G }, light: 9, sight: 11, desc: 'The oldest bearer of a lamp-line, a walking lighthouse. Level 3 line. [D] Aegis.' }));
 addU(U({ key: 'scout', name: 'Lantern Scout', faction: 'L', hp: 70, speed: 3.6, cost: { t: 45, o: 35 }, time: 12, shape: 'infantry', solo: true, woods: true,
   attack: { type: 'blade', dmg: 5, range: 0.8, cd: 1.2, targets: G }, light: 7, sight: 11, desc: 'Fast hooded runner with a lantern on a long pole: lights up a wide circle wherever it goes. Light fighter. Slips through forests at half speed. Works alone, so it cannot lead or join a formation.' }));
-addU(U({ key: 'lightbearer', name: 'Lightbearer', faction: 'L', armor: 'heavy', hp: 560, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
+addU(U({ key: 'lightbearer', upTo: 'lighthold', upLine: 2, upCost: { t: 80, o: 60, m: 45 }, name: 'Lightbearer', faction: 'L', armor: 'heavy', hp: 560, speed: 2.0, cost: { t: 120, o: 100 }, time: 24, tier: 2, shape: 'bearer', supply: 2, size: 0.4, bearer: true,
   attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, light: 6.5, sight: 9, ability: 'shield', desc: 'Tough standard-bearer with a great lamp. Weak attack. [D] Aegis: a dome that blocks most damage for everyone near it. Leads formations.' }));
 
 // ---------------- GLOAM ----------------
@@ -127,11 +146,17 @@ function addB(d: BldgDef) { d.hp = Math.round(d.hp * 1.4); BLDGS[d.key] = d; }
 const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, faction: 'L', size: 2, hp: 800, cost: { t: 100, o: 0 }, time: 30, tier: 1, sight: 7, role: 'misc', desc: '', ...d } as BldgDef);
 
 addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
-  trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here.' }));
+  trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here. Its built-in Common Room restores a little sanity to people nearby.' }));
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
-addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 10, light: 2.5, role: 'supply', desc: '+10 supply.' }));
+addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 5, light: 2.5, role: 'supply', desc: '+5 supply.' }));
 addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'dropoff', desc: 'Resource drop-off.' }));
-addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'brazier', 'lightbearer'], desc: 'Trains infantry and knights.' }));
+addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'lightbearer'], desc: 'Trains infantry, archers and bearers. Knights now come from the Stables.' }));
+addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
+addB(B({ key: 'infirmary', name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
+addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));
+addB(B({ key: 'tavern', name: 'Hearth Tavern', faction: 'L', size: 3, hp: 900, cost: { t: 150, o: 20 }, time: 30, light: 4, role: 'comfort', desc: 'Warmth and company: restores sanity (+1.5/s) to people within 9 tiles. Comfort only helps people nearby.' }));
+addB(B({ key: 'chapel', name: 'Lamp Chapel', faction: 'L', size: 2, hp: 700, cost: { t: 110, o: 40 }, time: 26, light: 3.5, role: 'comfort2', desc: 'A quiet shrine of lamps: restores sanity (+1.0/s) within 7 tiles and steadies nerves.' }));
+addB(B({ key: 'hearthhall', name: 'Hearth Hall', faction: 'L', size: 3, hp: 1100, cost: { t: 260, o: 80 }, time: 40, tier: 2, light: 5, role: 'comfort3', desc: 'A great communal hall: restores sanity (+2.2/s) within 12 tiles. Tier 2.' }));
 addB(B({ key: 'dockyard', name: 'Dockyard', faction: 'L', size: 3, hp: 1300, cost: { t: 150, o: 0 }, time: 40, light: 3, role: 'dock', shore: true, dropoff: true, trains: ['skiff', 'ironclad'], desc: 'Shipyard. Must touch water.' }));
 addB(B({ key: 'aerie', name: 'Kite Aerie', faction: 'L', size: 3, hp: 1200, cost: { t: 180, o: 60 }, time: 45, light: 3, role: 'air', trains: ['kitelight', 'flarewing', 'dawnbringer'], desc: 'Launches kites, gyros and zeppelins.' }));
 addB(B({ key: 'foundry', name: 'Brass Foundry', faction: 'L', size: 4, hp: 1500, cost: { t: 220, o: 120 }, time: 50, tier: 2, light: 4, role: 'siege', trains: ['sunmortar', 'colossus'], desc: 'Builds siege engines and Colossi.' }));
@@ -156,7 +181,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'tavern', 'chapel', 'hearthhall'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;
@@ -169,14 +194,14 @@ export const PAL = {
 };
 
 // ---------------- BUILDING UPGRADES & RESEARCH ----------------
-export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string }
+export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string; req?: string }
 // one or two specific upgrades per building; effects are read in game.ts via hasUpg()
 export const BLDG_UPGS: Record<string, UpgDef[]> = {
-  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }],
+  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }, { key: 'annex', name: 'Hearth Annex', cost: { t: 120, o: 60 }, time: 30, tier: 2, desc: 'Grows the hall\'s Common Room into a proper hearth room: more sanity restored, over a wider area.' }],
   lamppost: [{ key: 'greatlamp', name: 'Great Lamp', cost: { t: 40, o: 40 }, time: 15, tier: 1, desc: 'A bigger lamp: +40% light radius, +50% health.' }],
-  cottage: [{ key: 'hearth', name: 'Hearthfire', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+6 supply.' }],
+  cottage: [{ key: 'hearth', name: 'Hearthfire', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+3 supply.' }],
   cistern: [{ key: 'refinery', name: 'Refinery', cost: { t: 100, o: 50 }, time: 30, tier: 1, desc: 'Oil delivered here is worth 20% more.' }],
-  barracks: [{ key: 'drill', name: 'Drill Yard', cost: { t: 150, o: 100 }, time: 40, tier: 1, desc: 'Units trained here start with one veteran star.' }],
+  barracks: [{ key: 'line2', name: 'Veteran Lines', cost: { t: 150, o: 100, m: 40 }, time: 40, tier: 1, desc: 'Unlocks the level 2 forms: Warden, Lensbow, Wickrunner, Lighthold. Upgrade units from the command card (costs metal).' }, { key: 'line3', name: 'Master Lines', cost: { t: 250, o: 200, m: 100 }, time: 55, tier: 2, req: 'line2', desc: 'Unlocks the level 3 forms: Witchbreaker, Arbalester, Hearth Porter, Lampfather.' }, { key: 'drill', name: 'Drill Yard', cost: { t: 150, o: 100 }, time: 40, tier: 1, desc: 'Units trained here start with one veteran star.' }],
   dockyard: [{ key: 'drydock', name: 'Dry Dock', cost: { t: 120, o: 60 }, time: 30, tier: 1, desc: 'Repairs your ships within 6 tiles.' }],
   aerie: [{ key: 'winches', name: 'Kite Winches', cost: { t: 120, o: 100 }, time: 30, tier: 1, desc: 'Aircraft launched here fly 20% faster.' }],
   foundry: [{ key: 'bellows', name: 'Great Bellows', cost: { t: 150, o: 150 }, time: 40, tier: 2, desc: 'Builds 35% faster.' }],

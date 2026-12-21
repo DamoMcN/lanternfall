@@ -174,6 +174,8 @@ function updateHud() {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
   $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
+  $('r-m').textContent = 'Metal ' + Math.floor(p.res.m); ($('r-m').parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; // the Gloam have no lines yet
+  const fe = $('r-f'); fe.textContent = 'Food ' + Math.floor(p.food) + ' (' + (p.foodRate >= 0 ? '+' : '') + p.foodRate.toFixed(1) + '/s) · Mood ' + Math.round(p.mood); (fe.parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; fe.style.color = p.food <= 0 ? '#ff7a6a' : p.mood < 40 ? '#ffb347' : '';
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
@@ -243,7 +245,7 @@ function updateSquads() {
       const shown = all.slice(0, 14);
       tray = '<div class="tray">' + shown.map(u => {
         const lead = u === r.leader;
-        const into = (j: number) => !lead && j >= 0 && j < rows.length && (u.u!.solo ? !rows[j].leader : !rows[j].hero || !!rows[j].leader?.u!.bearer); // solo units (scouts) never join; a hero that can't lead takes no units
+        const into = (j: number) => !lead && j >= 0 && j < rows.length && (u.u!.solo ? !rows[j].leader : !rows[j].hero || !!(rows[j].leader?.u!.bearer || rows[j].leader?.officer)); // solo units (scouts) never join; a hero that can't lead takes no units
         const up = into(i - 1), dn = into(i + 1);
         return `<div class="ch${lead ? ' lead' : ''}${R.selection.has(u.id) ? ' act' : ''}" data-u="${u.id}" title="${u.u!.name}${lead ? ' (leads this squad)' : ''}"><img src="${unitPic(u.key!, f, 38)}">${hb(u)}${up ? `<span class="ar up" data-mv="${u.id}" data-to="${i - 1}">▲</span>` : ''}${dn ? `<span class="ar dn" data-mv="${u.id}" data-to="${i + 1}">▼</span>` : ''}</div>`;
       }).join('') + (all.length > shown.length ? `<div class="more">+${all.length - shown.length}</div>` : '') + '</div>';
@@ -282,19 +284,63 @@ function moveToSquad(id: number, to: SquadRow | undefined) {
 let cardSig = '';
 function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
 interface Btn { key: string; label: string; icon?: string; tip: string; act: () => void; dis?: boolean; cost?: { t: number; o: number }; prog?: number }
+type Cost2 = { t: number; o: number; m?: number };
+type CardTab = 'orders' | 'eco' | 'mil' | 'def' | 'sup' | 'train';
+const TAB_NAMES: Record<CardTab, string> = { orders: 'Orders', eco: 'Economy', mil: 'Military', def: 'Defence', sup: 'Support', train: 'Train' };
+const ROLE_TAB: Record<string, CardTab> = { dropoff: 'eco', supply: 'eco', farm: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
+let cardTab: CardTab = 'orders'; let tabCtx = '';
+/** Which tabs the command card offers for the current selection. Training from anywhere is always there. */
+function cardTabs(): CardTab[] {
+  const sel = selected().filter(e => e.owner === game.human); const units = sel.filter(e => e.kind === 'unit');
+  const t: CardTab[] = [];
+  if (units.length) t.push('orders');
+  if (units.some(u => u.u!.worker)) t.push('eco', 'mil', 'def', 'sup');
+  if (!sel.length || units.length) t.push('train');
+  return t;
+}
+function syncTab() {
+  const tabs = cardTabs(); if (!tabs.length) { cardTab = 'orders'; tabCtx = ''; return; }
+  const ctx = tabs.join(); if (ctx !== tabCtx) { cardTab = tabs[0]; tabCtx = ctx; }
+  if (!tabs.includes(cardTab)) cardTab = tabs[0];
+}
+/** Train a unit at the producer with the shortest queue, without selecting the building. */
+function trainAnywhere(k: string) {
+  const prods = game.list.filter(e => !e.dead && e.kind === 'bldg' && e.owner === game.human && e.built && e.b!.trains?.includes(k));
+  if (!prods.length) return; prods.sort((a, b) => a.prod!.length - b.prod!.length); game.train(prods[0].id, k);
+}
 function cardButtons(): Btn[] {
   const sel = selected().filter(e => e.owner === game.human);
-  if (!sel.length) return [];
+  syncTab();
+  if (!sel.length && cardTab !== 'train') return [];
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   const out: Btn[] = [];
   const units = sel.filter(e => e.kind === 'unit');
-  const costStr = (c: { t: number; o: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '');
-  if (units.length) {
+  const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
+  if (cardTab === 'train') {
+    const keys = 'QWERTYUIOZPNMXVC'; const seen = new Set<string>();
+    for (const b of game.list) {
+      if (b.dead || b.kind !== 'bldg' || b.owner !== game.human || !b.built) continue;
+      for (const k of b.b!.trains || []) {
+        if (k.startsWith('tier') || seen.has(k) || !UNITS[k]) continue; seen.add(k);
+        const u = UNITS[k]; const locked = u.tier > p.tier; const n = game.list.filter(e => !e.dead && e.kind === 'bldg' && e.owner === game.human && e.built && e.b!.trains?.includes(k)).length;
+        const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
+        out.push({ key: keys[out.length] || '', label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}<br>Trained at your ${b.b!.name}${n > 1 ? ' with the shortest queue (' + n + ' built)' : ''}.${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => trainAnywhere(k) });
+      }
+    }
+    return out;
+  }
+  if (units.length && cardTab === 'orders') {
     out.push({ key: 'A', label: 'Attack', tip: 'Attack-move: fight anything on the way [A]', act: () => { amoveMode = true; patrolMode = false; } });
     out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
     if (units.some(u => !u.u!.worker)) out.push({ key: 'E', label: 'Explore', tip: '<b>Explore</b> [E]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
+    const upKey = units.find(u => u.u!.upTo)?.key; const upg = upKey ? units.filter(u => u.key === upKey) : []; // one kind at a time, so the price is exact
+    if (upg.length) {
+      const info = game.canUpgradeUnit(upg[0]); const ok = upg.filter(u => game.canUpgradeUnit(u).ok); const to = UNITS[upg[0].u!.upTo!]; const c = upg[0].u!.upCost!;
+      const total: Cost2 = { t: c.t * ok.length, o: c.o * ok.length, m: (c.m || 0) * ok.length };
+      out.push({ key: 'T', label: 'Upgrade: ' + to.name + (ok.length > 1 ? ' ×' + ok.length : ''), tip: `<b>Upgrade to ${to.name}</b> — ${costStr(c)} each${ok.length > 1 ? `<br>${ok.length} units: ${costStr(total)}` : ''}<br>${to.desc}<br>They keep their name and rank.${!info.ok && info.why ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !ok.length || !game.afford(p, total), cost: total, act: () => { game.upgradeUnits(ok.map(u => u.id)); refreshCard(true); } });
+    }
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
     const fbs = units.filter(u => game.fbSpec(u));
@@ -303,9 +349,20 @@ function cardButtons(): Btn[] {
       out.push({ key: 'G', label: 'Firebreak', tip: `<b>Firebreak</b> (${best.u!.name})<br>Click and drag to lay a line of cold water-light up to ${sp.len} tiles long. Fire can't spread across it for 3 minutes.<br>Fliers lay longer lines and recharge faster (${sp.cd}s).${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / sp.cd : undefined, act: () => { R.targeting = 'firebreak'; R.fbStart = null; amoveMode = patrolMode = false; } });
     }
     // bearers & formations
-    const bearers = units.filter(u => u.u!.bearer), shielders = bearers.filter(u => u.u!.ability === 'shield');
-    const nonLeaders = units.filter(u => !u.u!.solo && !(u.u!.bearer && (u.nFollow || 0) > 0));
+    const bearers = units.filter(u => u.u!.bearer || u.officer), shielders = bearers.filter(u => u.u!.ability === 'shield');
+    const nonLeaders = units.filter(u => !u.u!.solo && !((u.u!.bearer || u.officer) && (u.nFollow || 0) > 0));
     if (nonLeaders.length && !(units.length === 1 && bearers.length === 1)) out.push({ key: 'J', label: 'Follow', tip: '<b>Follow a bearer</b><br>Click one of your bearers: these units ring up inside its light and move with it. Shortcut: right-click the bearer.', act: () => { R.targeting = 'follow'; amoveMode = patrolMode = false; } });
+    const lamps = units.filter(u => game.hasLantern(u));
+    if (lamps.length) {
+      const cur = lamps.every(u => (u.lmode || 'open') === (lamps[0].lmode || 'open')) ? (lamps[0].lmode || 'open') : 'mixed';
+      const next = cur === 'open' ? 'hooded' : cur === 'hooded' ? 'out' : 'open';
+      out.push({ key: 'K', label: 'Lantern: ' + (cur === 'mixed' ? 'Mixed' : cur[0].toUpperCase() + cur.slice(1)), tip: `<b>Lantern: ${cur}</b><br>Open: full light, seen from afar as a glow. Hooded: a small light and a faint glow. Out: no light, hidden in the dark, but the dark drains health and snatchers hunt you. In the dark you are only spotted within 3 tiles, or for a few seconds after attacking. [K] cycles.`, act: () => { game.setLantern(lamps.map(u => u.id), next as any); refreshCard(true); } });
+    }
+    const officers = units.filter(u => u.officer);
+    if (officers.length) {
+      const cd = Math.max(0, Math.min(...officers.map(o => o.rallyCd || 0)));
+      out.push({ key: 'R', label: 'Rally', tip: `<b>Rally</b><br>An officer steadies the squad: morale back to 70 and runners nearby return. 45s cooldown.${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / 45 : undefined, act: () => { if (game.cmdRally(officers.map(o => o.id))) refreshCard(true); } });
+    }
     if (shielders.length) {
       const best = shielders.reduce((a, b) => ((a.shieldCd || 0) <= (b.shieldCd || 0) ? a : b)); const cd = Math.max(0, best.shieldCd || 0);
       out.push({ key: 'D', label: f === 'L' ? 'Aegis' : 'Carapace', tip: `<b>${f === 'L' ? 'Aegis' : 'Carapace'}</b><br>A dome around the bearer for 6s: everyone of yours inside takes 80% less damage. 40s cooldown.${cd > 0 ? `<br>Ready in ${Math.ceil(cd)}s` : ''}`, dis: cd > 0, prog: cd > 0 ? 1 - cd / 40 : undefined, act: () => { const r = shielders.filter(s => !(s.shieldCd! > 0)); for (const s of r) game.castShield(s); if (r.length) refreshCard(true); } });
@@ -316,21 +373,23 @@ function cardButtons(): Btn[] {
       out.push({ key: 'M', label: engage ? 'Engage' : f === 'L' ? 'Hold Light' : 'Hold Dark', tip: `<b>Formation mode: ${modeName(engage ? 'engage' : 'hold')}</b><br>${engage ? `Followers chase enemies a little way out of the ${lt}, then come back.` : `Followers only fight from inside the ${lt}, so the ${f === 'L' ? 'dark' : 'light'} can't hurt them.`}<br>Click to switch.`, act: () => { game.setFormationMode(bearers.map(b => b.id), engage ? 'hold' : 'engage'); refreshCard(true); } });
       if (bearers.some(b => (b.nFollow || 0) > 0)) out.push({ key: 'U', label: 'Release', tip: 'Release all followers of the selected bearers.', act: () => { for (const b of bearers) game.cmdRelease(b.id); refreshCard(true); } });
     }
-    if (units.some(u => u.u!.worker)) {
-      const keysList = 'QWERTYUIOZ';
-      BUILD_LIST[f].forEach((k, i) => {
-        const b = BLDGS[k]; const locked = b.tier > p.tier;
-        out.push({ key: keysList[i], label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
-      });
-    }
-  } else {
+  }
+  if (units.length && cardTab !== 'orders' && units.some(u => u.u!.worker)) {
+    const keysList = 'QWERTYUIOZPNMXVC'; let n = 0;
+    BUILD_LIST[f].forEach(k => {
+      const b = BLDGS[k]; if ((ROLE_TAB[b.role] || 'sup') !== cardTab) return;
+      const locked = b.tier > p.tier;
+      out.push({ key: keysList[n++] || '', label: b.name, tip: `<b>${b.name}</b> — ${costStr(b.cost)}<br>${b.desc}${locked ? `<br><span class=lock>Requires tier ${b.tier}</span>` : ''}`, dis: locked || !game.afford(p, b.cost), cost: b.cost, icon: 'b:' + k, act: () => { if (locked) return; R.placing = { key: k, tx: 0, ty: 0, ok: false }; } });
+    });
+  }
+  if (units.length) { /* orders and builds done above */ } else {
     const b = sel[0];
     if (!b.built) { out.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return out; }
-    const keysList = 'QWERTYUIOZ';
+    const keysList = 'QWERTYUIOZPNMXVC';
     (b.b!.trains || []).forEach((k, i) => {
       if (k.startsWith('tier')) {
         const need = k === 'tier2' ? 1 : 2; if (p.tier !== need) return; const c = TIER_COST[k];
-        out.push({ key: keysList[i], label: 'Advance: ' + TIER_NAMES[f][need + 1], tip: `<b>Advance to tier ${need + 1}</b> — ${costStr(c)}<br>Unlocks new units and buildings.`, cost: c, dis: !game.afford(p, c) || b.prod!.some(q => q.key.startsWith('tier')), icon: 'tier', act: () => { game.train(b.id, k); refreshCard(true); } });
+        out.push({ key: keysList[i], label: 'Level ' + ['', 'I', 'II', 'III'][need + 1] + ': ' + TIER_NAMES[f][need + 1], tip: `<b>Raise the HQ to level ${['', 'I', 'II', 'III'][need + 1]} (${TIER_NAMES[f][need + 1]})</b> — ${costStr(c)}<br>Unlocks new buildings and stronger barracks lines. The HQ's level is your tier.`, cost: c, dis: !game.afford(p, c) || b.prod!.some(q => q.key.startsWith('tier')), icon: 'tier', act: () => { game.train(b.id, k); refreshCard(true); } });
         return;
       }
       const u = UNITS[k]; const locked = u.tier > p.tier;
@@ -345,7 +404,7 @@ function cardButtons(): Btn[] {
       out.push({ key: hk, label: info.name, icon, cost: info.cost, tip: `<b>${info.name}</b> — ${costStr(info.cost)} · ${info.time}s<br>${desc}${!info.ok ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !info.ok || !game.afford(p, info.cost), prog: q ? q.t / q.total : undefined, act: () => { game.train(b.id, key); refreshCard(true); } });
     };
     imp('lvl', 'L', 'lvl', `Raise this ${b.b!.name} to the next level: +25% health, +15% ${f === 'L' ? 'light' : 'darkness'} radius, +20% production speed${b.b!.attack ? ', +20% damage, +0.5 range' : ''}.`);
-    (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJ'[i], 'upg', u.desc));
+    (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJG'[i], 'upg', u.desc));
     if (b.b!.role === 'prod') RESEARCH.forEach((r, i) => imp('res:' + r.key, 'XCV'[i], 'res', r.desc + ` (army-wide, level ${game.players[game.human].research[r.key] + 1} of ${r.max})`));
     if (b.b!.super) out.push({ key: 'F', label: 'FIRE', tip: `<b>${b.b!.name}</b><br>${b.charge! >= SUPER_CHARGE ? 'Ready! Click a target.' : 'Charging: ' + Math.floor(b.charge! / SUPER_CHARGE * 100) + '%'}`, dis: b.charge! < SUPER_CHARGE, prog: b.charge! / SUPER_CHARGE, act: () => { R.targeting = b.b!.super!; } });
   }
@@ -353,11 +412,16 @@ function cardButtons(): Btn[] {
 }
 function refreshCard(force = false) {
   if (!R) return;
-  const btns = cardButtons(); const p = game.players[game.human];
-  const sig = btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
+  const btns = cardButtons(); const p = game.players[game.human]; const tabs = cardTabs();
+  const sig = cardTab + tabs.join() + '>' + btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
   if (sig === cardSig && !force) return; cardSig = sig;
   const card = $('card'); card.innerHTML = '';
   const f = p.faction;
+  if (tabs.length > 1 || (tabs.length === 1 && tabs[0] === 'train')) {
+    const bar = document.createElement('div'); bar.className = 'ctabs';
+    for (const t of tabs) { const tb = document.createElement('button'); tb.className = 'ctab' + (t === cardTab ? ' on' : ''); tb.textContent = TAB_NAMES[t]; tb.onclick = ev => { ev.stopPropagation(); cardTab = t; sound.play('ui'); refreshCard(true); }; bar.appendChild(tb); }
+    card.appendChild(bar);
+  }
   for (const b of btns) {
     const el = document.createElement('button'); el.className = 'cb' + (b.dis ? ' dis' : '');
     let icon = '';
@@ -404,22 +468,26 @@ function setupQueueDrag() {
 }
 function updateSelPanel() {
   if (qDrag) return; // don't rebuild under a drag
-  const sel = selected(); const el = $('selinfo');
+  const sel = selected(); const el = $('selinfo'); const prevH = el.dataset.h; el.dataset.h = '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
     const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
-      el.innerHTML = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>
+      const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
       <div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}</div>
+      ${e.down ? `<div class="st enemy">Down${e.inInfirmary ? ' · being treated' : e.carriedBy ? ' · being carried' : ' · ' + Math.ceil(e.downT || 0) + 's left'}</div>` : ''}${own && e.san !== undefined ? `<div class="st">Sanity ${Math.round(e.san)}${e.brokeT! > 0 ? ' · ' + (e.brokeKind === 'freeze' ? 'frozen' : e.brokeKind === 'wander' ? 'wandering' : 'fleeing') : e.san < 25 ? ' · fraying' : ''}${(e.traits || []).length ? ' · ' + e.traits!.map(t => t === 'fearsDark' ? 'fears the dark' : t).join(', ') : ''}</div>` : ''}${own && game.hasLantern(e) ? `<div class="st">Lantern ${e.lmode || 'open'}</div>` : ''}${own && e.morale !== undefined ? `<div class="st">Morale ${Math.round(game.moraleOf(e))}${e.routT! > 0 ? ' · routing' : game.moraleOf(e) < 25 ? ' · shaken' : ''}</div>` : ''}
       <div class="st">${a ? `${a.type} ${a.dmg}${a.splash ? ' splash' : ''} · range ${a.range}` : 'no attack'} · ${u.armor} armour · ${u.domain}</div>
-      <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
+      <div class="ds">${u.desc}</div>${own && u.bearer ? `<div class="st">Formation: ${e.nFollow || 0} following · ${modeName(e.fmode || game.players[game.human].rules.bearers.fmode)}</div>` : ''}${own && e.order!.type === 'follow' ? `<div class="st">Following ${game.get(e.order!.target)?.u?.name || 'a bearer'}</div>` : ''}${e.carry ? `<div class="st">Carrying ${e.carry} ${e.carryType === 'm' ? 'Metal' : RES_NAMES[f as Faction][e.carryType === 't' ? 0 : 1]}</div>` : ''}${!own ? '<div class="st enemy">' + (e.owner === 2 ? 'Neutral' : 'Enemy') + '</div>' : ''}</div></div>`;
+      if (prevH !== html) el.innerHTML = html; el.dataset.h = html;
+      const rb = document.getElementById('renameBtn'); if (rb) rb.onclick = () => { const n = window.prompt('Name this person', e.name || ''); if (n) { game.renameUnit(e.id, n); updateSelPanel(); } };
+      const pb = document.getElementById('promoteBtn'); if (pb) pb.onclick = () => { if (game.promote(e.id)) updateSelPanel(); };
     } else if (e.kind === 'bldg') {
       const b = e.b!;
       let q = '';
       if (own && e.prod!.length) q = '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>';
-      el.innerHTML = `<div class="single"><div class="bigico">${bldgImg(e.key!, game.players[e.owner]?.faction || f, 72, e.level || 1)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length ? `<div class="st">${e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name).join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
-    } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
+      el.innerHTML = `<div class="single"><div class="bigico">${bldgImg(e.key!, game.players[e.owner]?.faction || f, 72, e.level || 1)}</div><div><div class="nm">${b.name} <span class=rank>${['', 'I', 'II', 'III'][e.level || 1]}</span></div>${(e.upgs || []).length || (b.role === 'hq' && f === 'L') ? `<div class="st">${[...(b.role === 'hq' && f === 'L' ? [(e.upgs || []).includes('annex') ? 'Common Room' : 'Common Room (built in)'] : []), ...e.upgs!.map(k => (BLDG_UPGS[e.key] || []).find(u => u.key === k)?.name)].join(' · ')}</div>` : ''}<div class="hp">${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}${!e.built ? ' · building ' + Math.floor(e.progress! * 100) + '%' : ''}</div><div class="ds">${b.desc}</div>${b.trains && own ? '<div class="st">Right-click to set rally point</div>' : ''}${q}</div></div>`;
+    } else if (e.kind === 'res') el.innerHTML = `<div class="single"><div class="bigico">${e.data?.star ? '✦' : e.key === 'ore' ? '⬡' : '◉'}</div><div><div class="nm">${e.data?.star ? 'Starfall Shard' : e.key === 'ore' ? 'Metal Vein' : RES_NAMES[game.players[game.human].faction][1] + ' Seep'}</div><div class="hp">${Math.floor(e.amount!)} left</div></div></div>`;
     else if (e.kind === 'obj') { const nm: any = { lighthouse: ['Ancient Lighthouse', 'Capture with soldiers (not workers or flyers). Floods a huge area with your light or darkness, grants vision and +1.5 oil/s.'], shrine: ['Ember Shrine', 'Capture with soldiers: +15% damage for all your units while held.'], cache: ['Relic Cache', 'Slay its Hollow guardians, then touch it with any ground unit for a random treasure.'], wreck: ['Sunken Wreck', 'Sail a ship over it to salvage treasure.'] }; const n = nm[e.objKind!]; el.innerHTML = `<div class="single"><div class="bigico">${({ lighthouse: '🗼', shrine: '🔥', cache: '🎁', wreck: '⚓' } as any)[e.objKind!]}</div><div><div class="nm">${n[0]}</div><div class="st">${e.capOwner! >= 0 ? (e.capOwner === game.human ? 'Held by you' : 'Held by the enemy') : ''}</div><div class="ds">${n[1]}</div></div></div>`; }
     return;
   }
@@ -435,7 +503,7 @@ function pickAt(sx: number, sy: number): Ent | null {
   for (const e of game.list) {
     if (e.dead) continue; const ti = game.tileOf(e.x, e.y);
     if (e.kind === 'unit') {
-      if (e.owner !== game.human && !game.vis[ti]) continue;
+      if (e.owner !== game.human && (!game.vis[ti] || e.hid)) continue;
       const air = e.u!.domain === 'air';
       const [px, py] = R.cam.toScreen(e.x, e.y); const cy = py - (air ? 48 : 0) * R.cam.zoom - e.u!.size * 30 * R.cam.zoom;
       const r = Math.max(14, e.u!.size * 40) * R.cam.zoom; const d = Math.hypot(sx - px, sy - cy);
@@ -488,9 +556,9 @@ function commandAt(wx: number, wy: number, tgt: Ent | null, shift: boolean) {
   const workers = units.filter(u => u.u!.worker), others = units.filter(u => !u.u!.worker);
   const ti = game.tileOf(wx, wy);
   if (tgt && game.isEnemy(game.human, tgt.owner) && (tgt.kind === 'unit' || tgt.kind === 'bldg')) { game.cmdAttack(ids, tgt.id, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#f55' }); sound.play('ui_attack'); return; }
-  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && tgt.u!.bearer && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
+  if (tgt && tgt.kind === 'unit' && tgt.owner === game.human && (tgt.u!.bearer || tgt.officer) && ids.some(id => id !== tgt.id)) { joinFormation(ids, tgt, shift); return; }
   if (workers.length) {
-    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: '#3be8b0' }); }
+    if (tgt && tgt.kind === 'res') { game.cmdGather(workers.map(w => w.id), tgt.id, 0, shift); R.pings.push({ x: tgt.x, y: tgt.y, t: 0, c: tgt.key === 'ore' ? '#b8c2d8' : '#3be8b0' }); }
     else if (game.inMap(wx, wy) && game.trees[ti] > 0) { game.cmdGather(workers.map(w => w.id), 0, ti, shift); R.pings.push({ x: wx, y: wy, t: 0, c: '#c96' }); }
     else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && (!tgt.built || tgt.hp < tgt.maxHp)) game.cmdRepair(workers.map(w => w.id), tgt.id, shift);
     else if (tgt && tgt.kind === 'bldg' && tgt.owner === game.human && tgt.b!.dropoff) { for (const w of workers) { if (w.carry) game.setOrder(w, { type: 'return' }, shift); else game.cmdMove([w.id], wx, wy, false, shift); } }
@@ -535,7 +603,7 @@ function setupInput() {
     if (R.targeting === 'firebreak' || R.targeting === 'explore') { R.fbStart = [wx, wy]; return; }
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
-      if (t && t.kind === 'unit' && t.owner === game.human && t.u!.bearer) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
+      if (t && t.kind === 'unit' && t.owner === game.human && (t.u!.bearer || t.officer)) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
       else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
@@ -668,7 +736,7 @@ function loadRules() {
     for (const c of CATS) for (const r of c.rules) { const v = saved?.[c.key]?.[r.key]; if (r.opts.some(o => o[0] === v)) rules[c.key][r.key] = v; } } catch { /* ignore */ }
 }
 function togglePause() { paused = !paused; $('btn-pause').textContent = paused ? '▶' : '⏸'; }
-function resize() { const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
+function resize() { document.documentElement.style.setProperty('--ui', String(Math.max(0.55, Math.min(1, window.innerHeight / 780, window.innerWidth / 1280)).toFixed(2))); const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
 
 // ======================================================================= end screen
 function endGame(win: boolean) {

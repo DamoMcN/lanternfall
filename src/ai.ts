@@ -54,7 +54,9 @@ export class AI {
     const want: [string, number, number][] = [ // role, count, min time
       ['prod', 1, 60], ['light', 1, 90], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
     ];
-    if (tier >= 2) want.push(['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
+    want.push(['farm', 2, 200], ['comfort', 1, 420], ['farm', 4, 700], ['comfort2', 1, 800]);
+    if (tier >= 2) want.push(['comfort3', 1, 0]);
+    if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
     if (!broke) for (const [role, n, tmin] of want) {
       if (time < tmin / this.d.maxBuild) continue;
@@ -88,9 +90,9 @@ export class AI {
     }
     // ---- attack waves
     const value = fighters.reduce((s, u) => s + u.u!.cost.t + u.u!.cost.o, 0);
-    const need = 900 + this.waveN * 500 * (this.d.waveGrow / 900);
+    const need = 900 + Math.min(this.waveN, 4) * 500 * (this.d.waveGrow / 900); // capped: a small, resource-starved army must still be sent in eventually
     const timeOk = time > this.d.firstAttack && time - this.lastWave > 90;
-    if (timeOk && (value > need || (time - this.lastWave > 300 && value > need * 0.6))) {
+    if (timeOk && (value > need || (time - this.lastWave > 300 && value > need * 0.6) || (time - this.lastWave > 600 && value > 350))) {
       this.lastWave = time; this.waveN++; this.attacking = true;
       if (this.me !== g.human) g.onEvent('wave', { n: this.waveN });
       const tgt = this.attackTarget();
@@ -255,7 +257,7 @@ export class AI {
     const order: [(b: Ent) => boolean, string][] = [
       [b => b.b!.role === 'prod', 'res:atk'], [b => b.b!.role === 'prod', 'res:arm'], [b => b.b!.role === 'tower', 'upg:lens'],
       [b => b.b!.role === 'hq', 'upg:ballistae'], [b => b.b!.role === 'prod', 'upg:drill'], [b => b.b!.role === 'supply', 'upg:hearth'],
-      [b => b.b!.role === 'hq', 'lvl'], [b => b.b!.role === 'prod', 'res:spd'], [b => b.b!.role === 'tower', 'lvl'], [b => b.b!.role === 'prod', 'lvl'],
+      [b => b.b!.role === 'prod', 'res:spd'], [b => b.b!.role === 'tower', 'lvl'], [b => b.b!.role === 'prod', 'lvl'],
       [b => b.b!.role === 'siege', 'upg:bellows'], [b => b.b!.role === 'super', 'upg:capacitor'], [b => b.b!.role === 'light', 'upg:greatlamp'],
     ];
     for (const [pick, key] of order) {
