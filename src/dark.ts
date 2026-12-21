@@ -2,6 +2,7 @@
 // The swarm lives in holes scattered through the dark: a few packs always roam, a raid now and then,
 // and under the Blood Moon (3 min) every hole floods out. The Taken hold three deep pits and snatch.
 import type { Game, Ent } from './game';
+import { isP } from './game';
 import { N, SCALE, T_WATER, T_ROCK, T_SHALLOW } from './map';
 
 export interface Hole { mouth?: boolean; x: number; y: number; kind: 'swarm' | 'cave' | 'pit'; deep?: boolean; sealed: boolean; open: number; guards: number[]; tallDone?: boolean; tallId?: number; dead?: boolean }
@@ -38,7 +39,7 @@ export class Dark {
   }
   place() {
     const g = this.g, r = g.rng, s = g.starts;
-    const dStart = (x: number, y: number) => Math.min(Math.hypot(x - s[0].x, y - s[0].y), Math.hypot(x - s[1].x, y - s[1].y));
+    const dStart = (x: number, y: number) => Math.min(...s.map(st => Math.hypot(x - st.x, y - st.y)));
     const spaced = (x: number, y: number, d: number) => this.holes.every(h => Math.hypot(h.x - x, h.y - y) >= d);
     const tryPlace = (kind: Hole['kind'], minStart: number, gap: number, score?: (x: number, y: number) => number, mouth = false) => {
       let best: [number, number] | null = null, bs = -1e9;
@@ -86,7 +87,7 @@ export class Dark {
   raidTarget(h: Hole): { x: number; y: number } | null {
     const g = this.g; let best: Ent | null = null, bd = 1e9;
     for (const e of g.list) {
-      if (e.dead || e.owner < 0 || e.owner > 1) continue;
+      if (e.dead || !isP(e.owner)) continue;
       let d = Math.hypot(e.x - h.x, e.y - h.y);
       if (e.kind === 'bldg') { if (e.b!.role === 'light') d -= 8; else if (e.b!.role === 'hq') d += 25; }
       else if (e.kind === 'unit') { if (!e.u!.worker) continue; d += 4; } else continue;
@@ -191,7 +192,7 @@ export class Dark {
         // pick the most alluring light within reach (with a little randomness so they don't all pile on one)
         let best: Ent | null = null, bs = 0;
         for (const e of g.list) {
-          if (e.dead || e.owner < 0 || e.owner > 1 || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
+          if (e.dead || !isP(e.owner) || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
           const d = Math.hypot(e.x - s.x, e.y - s.y); if (d > 70) continue;
           const sc = this.lure(e) / (d + 6) * (e.id === s.tgt ? 1.4 : 1) * (0.8 + Math.random() * 0.4);
           if (sc > bs) { bs = sc; best = e; }
@@ -228,7 +229,7 @@ export class Dark {
       h.guards = h.guards.filter(id => g.get(id));
       // a strong flying light nearby lures the pit's Taken away from home
       let kite: Ent | null = null, kd = 16;
-      for (const e of g.list) if (!e.dead && e.owner < 2 && e.owner >= 0 && e.kind === 'unit' && e.u!.domain === 'air' && (e.u!.light || 0) >= 8) { const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < kd) { kd = d; kite = e; } }
+      for (const e of g.list) if (!e.dead && isP(e.owner) && e.kind === 'unit' && e.u!.domain === 'air' && (e.u!.light || 0) >= 8) { const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < kd) { kd = d; kite = e; } }
       for (const id of h.guards) { const e = g.get(id)!; if (!e.home) continue;
         if (kite) { const k = Math.min(1, 8 / Math.max(1, kd)), j = (id % 5) - 2; const nx = h.x + (kite.x - h.x) * k + j * 0.6, ny = h.y + (kite.y - h.y) * k - j * 0.6; if (Math.hypot(nx - e.home.x, ny - e.home.y) > 1.5) { e.home = { x: nx, y: ny }; if (!e.tgt) { e.order = { type: 'move', x: nx, y: ny }; e.path = undefined; } } }
         else if (Math.hypot(e.home.x - h.x, e.home.y - h.y) > 3) { e.home = { x: h.x + (Math.random() - 0.5) * 2, y: h.y + (Math.random() - 0.5) * 2 }; if (!e.tgt) e.order = { type: 'move', x: e.home.x, y: e.home.y }; } }

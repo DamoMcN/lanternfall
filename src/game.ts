@@ -26,7 +26,11 @@ export interface Ent {
   // resource / objective
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
 }
+/** Owner id of the dark threats (swarm, Taken, wild guards). Real players are every other id >= 0: 0 (you), 1, 3, 4. */
+export const DARK = 2;
+export const isP = (o: number) => o >= 0 && o !== DARK;
 export interface Player {
+  team: number;
   id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
   heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
@@ -55,7 +59,9 @@ export class Game {
   ents = new Map<number, Ent>(); list: Ent[] = []; projs: Proj[] = []; fx: Fx[] = []; zones: Zone[] = [];
   // snatchers: neutral red-eyed things that lurk at the edge of light and drag careless units into the dark
   snatches: { id: number; ex: number; ey: number; t: number; phase: 'watch' | 'drag' | 'gone'; sx: number; sy: number; tx: number; ty: number }[] = [];
-  snatchCd = [150, 150];
+  snatchCd: number[] = [150, 150, 0, 150, 150];
+  /** Owner ids that are playing this match (0 first, then the AIs: 1, 3, 4). */
+  pids: number[] = [0, 1];
   players: Player[] = []; human = 0; starts: { x: number; y: number }[];
   buckets: Ent[][] = []; BN = 16; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
   event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 300; eventIdx = 0; eventOrder: string[];
@@ -64,25 +70,30 @@ export class Game {
   onEvent: (type: string, data?: any) => void = () => { };
   shake = 0; pathBudget = 0; visVersion = 0;
   layout = 'strait';
-  constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string }) {
+  constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string; ais?: number; teams?: boolean }) {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
     this.mut = opts.mutators; this.difficulty = opts.difficulty;
-    const m = generateMap(opts.seed, opts.layout); this.layout = m.layout;
-    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts; this.surf = new Surface(m.grade, m.terrain);
+    const nAI = Math.max(1, Math.min(3, opts.ais || 1)); const m = generateMap(opts.seed, opts.layout, nAI + 1); this.layout = m.layout;
+    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts.length > 2 ? [m.starts[0], m.starts[1], m.starts[0], m.starts[2], m.starts[3]] : m.starts; this.surf = new Surface(m.grade, m.terrain);
+    // starts is indexed by owner id (slot 2 is the dark: a copy of base 0 so distance checks ignore it)
     this.burnt = new Uint8Array(N * N);
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
-    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, raidT: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
+    const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, team: id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, raidT: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
       gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
-    this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(2, 'L', false)];
-    this.players[2].alive = false;
+    // slots: 0 you, 1 first AI, 2 the dark (never a team), 3 and 4 further AIs. Unused slots stay dead and out of `pids`.
+    this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(DARK, 'L', false), mkP(3, af, true), mkP(4, af, true)];
+    this.pids = [0, 1, 3, 4].slice(0, nAI + 1);
+    for (let i = 0; i < 5; i++) if (i !== 0 && !this.pids.includes(i)) this.players[i].alive = false;
+    this.players[DARK].team = 99;
+    // Teams: with 3 AIs it is you + the AI at slot 3 against the other two. Otherwise everyone is on their own.
+    if (opts.teams && nAI === 3) { this.players[3].team = 0; this.players[4].team = 1; }
     const diffMult = { easy: 0.75, normal: 1.0, hard: 1.35 }[opts.difficulty] || 1;
-    this.players[1].gatherMult = diffMult;
-    if (this.mut.goldRush) { this.players[0].gatherMult *= 2; this.players[1].gatherMult *= 2; }
+    for (const q of this.pids) { if (q) this.players[q].gatherMult = diffMult; if (this.mut.goldRush) this.players[q].gatherMult *= 2; }
     // starting bases
-    for (let p = 0; p < 2; p++) {
-      const s = m.starts[p], f = this.players[p].faction;
+    for (const p of this.pids) {
+      const s = this.starts[p], f = this.players[p].faction;
       const hq = this.placeBuilding(p, f === 'L' ? 'beacon' : 'heart', s.x - 2, s.y - 2, true);
       void hq;
       const wk = f === 'L' ? 'wickling' : 'grub';
@@ -124,10 +135,10 @@ export class Game {
     const u = UNITS[key];
     const e = this.addEnt({ kind: 'unit', owner, key, u, x, y, hp: u.hp, maxHp: u.hp, order: { type: 'idle' }, queue: [], cd: 0, xp: 0, rank: 0, facing: 0, z: u.domain === 'air' ? 1 : 0, acquireT: Math.random() * 0.5 });
     if (owner === this.human && !u.hero) e.name = this.makeName();
-    if (owner < 2 && !u.hero && !u.medic) e.san = 80;
-    if (owner < 2 && !u.worker) { e.morale = 70; e.nerve = 0.75 + ((e.id * 2654435761) % 1000) / 2000; } // nerve 0.75-1.25: how hard bad news hits this person
-    if (u.hero && owner < 2) this.players[owner].heroId = e.id;
-    if (owner < 2) this.players[owner].supply += u.supply;
+    if (isP(owner) && !u.hero && !u.medic) e.san = 80;
+    if (isP(owner) && !u.worker) { e.morale = 70; e.nerve = 0.75 + ((e.id * 2654435761) % 1000) / 2000; } // nerve 0.75-1.25: how hard bad news hits this person
+    if (u.hero && isP(owner)) this.players[owner].heroId = e.id;
+    if (isP(owner)) this.players[owner].supply += u.supply;
     return e;
   }
   placeBuilding(owner: number, key: string, tx: number, ty: number, complete: boolean): Ent {
@@ -142,10 +153,12 @@ export class Game {
   syncHqLevel(b: Ent) { if (b.b!.role !== 'hq') return; const t = this.players[b.owner].tier; while ((b.level || 1) < t) { b.level = (b.level || 1) + 1; b.maxHp *= 1.25; b.hp *= 1.25; } }
   recalcSupply() {
     for (const p of this.players) p.cap = 0;
-    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && e.owner < 2) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
+    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && isP(e.owner)) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
     for (const p of this.players) p.cap = Math.min(200, p.cap);
   }
-  isEnemy(a: number, b: number) { return a !== b && a >= 0 && b >= 0; }
+  isEnemy(a: number, b: number) { return a !== b && a >= 0 && b >= 0 && this.players[a].team !== this.players[b].team; }
+  /** Same side but not the same player. */
+  isAlly(a: number, b: number) { return a !== b && isP(a) && isP(b) && this.players[a].team === this.players[b].team; }
   tileOf(x: number, y: number) { return Math.floor(y) * N + Math.floor(x); }
   inMap(x: number, y: number) { return x >= 0 && y >= 0 && x < N && y < N; }
   hasUpg(e: Ent, k: string) { return !!e.upgs && e.upgs.includes(k); }
@@ -161,8 +174,8 @@ export class Game {
     if (this.reveal) { this.vis.fill(1); this.explored.fill(1); }
   }
   bRadMult(e: Ent) { return (1 + 0.15 * ((e.level || 1) - 1)) * (this.hasUpg(e, 'greatlamp') ? 1.4 : 1); }
-  rule(e: Ent, key: string): string { if (e.owner < 0 || e.owner > 1 || !e.u) return ''; return this.players[e.owner].rules[catOf(e.u)][key] || ''; }
-  bearerRule(owner: number, key: string) { return owner >= 0 && owner < 2 ? this.players[owner].rules.bearers[key] : ''; }
+  rule(e: Ent, key: string): string { if (!isP(e.owner) || !e.u) return ''; return this.players[e.owner].rules[catOf(e.u)][key] || ''; }
+  bearerRule(owner: number, key: string) { return isP(owner) ? this.players[owner].rules.bearers[key] : ''; }
   safeR(leader: Ent) { return Math.max(1.2, (leader.u!.light || leader.u!.dark || 3) * 0.6); }
   // a tile where this owner's units take no environmental damage (strong = comfortably inside)
   isSafeTile(owner: number, i: number, strong = false) {
@@ -255,7 +268,7 @@ export class Game {
   // ------------------------------------------------------------ snatchers
   /** How exposed a unit is to the things waiting at the edge of the light (0 = safe). */
   snatchExposure(e: Ent): number {
-    const u = e.u!; if (e.owner > 1 || u.domain !== 'ground' || u.supply >= 3 || e.snatchT! > 0) return 0;
+    const u = e.u!; if (!isP(e.owner) || u.domain !== 'ground' || u.supply >= 3 || e.snatchT! > 0) return 0;
     const i = this.tileOf(e.x, e.y), f = this.players[e.owner].faction;
     if (f === 'L') { const l = this.eff[i]; return l >= 0.42 ? 0 : l >= 0.12 ? 1 : 0.6; } // twilight band at the edge of the light is worst
     if (this.eff[i] >= 0.45) return 0; // the snatchers fear light too
@@ -263,9 +276,9 @@ export class Game {
   }
   snatchSafe(e: Ent) { return this.snatchExposure(e) === 0; }
   updateSnatch(dt: number) {
-    for (let p = 0; p < 2; p++) if (this.snatchCd[p] > 0) this.snatchCd[p] -= dt;
+    for (const p of this.pids) if (this.snatchCd[p] > 0) this.snatchCd[p] -= dt;
     // roll once a second per player: pick an exposed unit, weighted by exposure
-    if (Math.floor(this.time) !== Math.floor(this.time - dt)) for (let p = 0; p < 2; p++) {
+    if (Math.floor(this.time) !== Math.floor(this.time - dt)) for (const p of this.pids) {
       if (this.snatchCd[p] > 0) continue;
       const cands: Ent[] = []; let tot = 0;
       for (const e of this.list) { if (e.dead || e.kind !== 'unit' || e.owner !== p) continue; const x = this.snatchExposure(e); if (x > 0) { cands.push(e); tot += x; } }
@@ -648,7 +661,7 @@ export class Game {
     if (h.u!.ability === 'flare') {
       this.zones.push({ kind: 'flare', x, y, r: 7, t: 0, life: 25, owner: h.owner });
       // the flare burns only things of the dark (the swarm, the Taken, dark sides); other light factions are just lit up
-      this.near(x, y, 7, e => { const dark = e.owner === 2 || (e.owner >= 0 && e.owner < 2 && this.players[e.owner].faction === 'G'); if (dark && this.isEnemy(e.owner, h.owner) && Math.hypot(e.x - x, e.y - y) < 7) { this.damage(e, 140, 'magic', h.owner, h.id); if (e.kind === 'unit') e.blind = 6; } });
+      this.near(x, y, 7, e => { const dark = e.owner === 2 || (isP(e.owner) && this.players[e.owner].faction === 'G'); if (dark && this.isEnemy(e.owner, h.owner) && Math.hypot(e.x - x, e.y - y) < 7) { this.damage(e, 140, 'magic', h.owner, h.id); if (e.kind === 'unit') e.blind = 6; } });
       this.fx.push({ kind: 'nova', x, y, t: 0, life: 1.2, r: 7, c: '#ffe9a8' });
       this.shake = Math.max(this.shake, 6);
       this.onEvent('sfx', { name: 'flare', x, y });
@@ -725,7 +738,7 @@ export class Game {
     this.statTimer -= dt;
     if (this.statTimer <= 0) {
       this.statTimer = 10;
-      for (const p of this.players.slice(0, 2)) {
+      for (const p of this.pids.map(i => this.players[i])) {
         let army = 0, eco = 0;
         for (const e of this.list) if (!e.dead && e.owner === p.id && e.kind === 'unit') { if (e.u!.worker) eco++; else army += e.u!.cost.t + e.u!.cost.o; }
         p.stats.army.push(army); p.stats.eco.push(eco);
@@ -792,7 +805,7 @@ export class Game {
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
     // enemies standing in the dark are only seen from close by
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'unit' || t.owner === h || t.owner > 1) { if (t.hid) t.hid = false; continue; }
+      if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
       if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
       t.hid = hid;
@@ -812,7 +825,7 @@ export class Game {
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
     for (const e of this.list) {
       if (e.dead) continue;
-      if (e.kind === 'unit' && e.owner < 2 && !e.down) { // the fallen are on a bleed-out timer instead of taking darkness damage
+      if (e.kind === 'unit' && isP(e.owner) && !e.down) { // the fallen are on a bleed-out timer instead of taking darkness damage
         const f = this.players[e.owner].faction; const i = this.tileOf(e.x, e.y);
         const air = e.u!.domain === 'air';
         if (f === 'L') {
@@ -829,7 +842,7 @@ export class Game {
         if (e.hp < e.maxHp && e.order!.type === 'idle') e.hp = Math.min(e.maxHp, e.hp + 5 * dt);
       }
       if (e.kind === 'obj') this.updateObjective(e, dt);
-      if (e.kind === 'bldg' && e.built && e.owner < 2) {
+      if (e.kind === 'bldg' && e.built && isP(e.owner)) {
         // buildings in enemy territory decay slowly ("wrong light")
         const f = this.players[e.owner].faction; const i = this.tileOf(e.x, e.y);
         if (f === 'G' && this.eff[i] > 0.75 && this.darkG[i] < 0.2) this.damage(e, 3 * dt, 'light', -1, 0, true);
@@ -841,10 +854,18 @@ export class Game {
     for (const p of this.players) p.dmgBonus = 0;
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && e.capOwner! >= 0 && e.capOwner! < 2) this.players[e.capOwner!].dmgBonus += 0.15;
     // defeat check
-    for (const p of this.players.slice(0, 2)) {
+    for (const id of this.pids) {
+      const p = this.players[id];
       if (!p.alive) continue;
       const has = this.list.some(e => !e.dead && e.owner === p.id && ((e.kind === 'bldg' && e.b!.role !== 'light' && e.b!.role !== 'tower') || (e.kind === 'unit' && e.u!.worker)));
-      if (!has) { p.alive = false; this.winner = 1 - p.id; this.onEvent('gameover', { winner: this.winner }); }
+      if (!has) { p.alive = false; this.onEvent('eliminated', { owner: p.id }); }
+    }
+    // the match ends when you are out, or when only one side is left standing (winner = you if your side won, else an owner id from the winning side)
+    if (this.winner < 0) {
+      const alive = this.pids.filter(i => this.players[i].alive);
+      const sides = new Set(alive.map(i => this.players[i].team));
+      if (!this.players[this.human].alive) { this.winner = alive.length ? alive[0] : 1; this.onEvent('gameover', { winner: this.winner }); }
+      else if (sides.size <= 1) { this.winner = this.human; this.onEvent('gameover', { winner: this.winner }); }
     }
   }
   // formations: count followers, give each a stable slot, cap leader speed to the slowest follower
@@ -865,7 +886,7 @@ export class Game {
     const repairing = new Map<number, number>();
     for (const w of this.list) if (!w.dead && w.kind === 'unit' && w.order!.type === 'build') repairing.set(w.order!.target!, (repairing.get(w.order!.target!) || 0) + 1);
     for (const e of this.list) {
-      if (e.dead || e.owner > 1) continue;
+      if (e.dead || !isP(e.owner)) continue;
       if (e.kind === 'bldg') {
         if (e.built && this.hasUpg(e, 'drydock')) this.near(e.x, e.y, 7, s => { if (s.kind === 'unit' && s.owner === e.owner && s.u!.domain === 'sea' && s.hp < s.maxHp && Math.hypot(s.x - e.x, s.y - e.y) < 6) s.hp = Math.min(s.maxHp, s.hp + 5 * dt); });
         continue;
@@ -924,12 +945,14 @@ export class Game {
   updateObjective(o: Ent, dt: number) {
     const k = o.objKind!;
     if (k === 'lighthouse' || k === 'shrine') {
-      const counts = [0, 0];
-      this.near(o.x, o.y, 4, e => { if (e.kind === 'unit' && e.owner < 2 && !e.u!.worker && e.u!.domain !== 'air' && Math.hypot(e.x - o.x, e.y - o.y) < 4) counts[e.owner]++; });
-      let pusher = -1;
-      if (counts[0] > 0 && counts[1] === 0) pusher = 0; else if (counts[1] > 0 && counts[0] === 0) pusher = 1;
+      const counts = [0, 0, 0, 0, 0];
+      this.near(o.x, o.y, 4, e => { if (e.kind === 'unit' && isP(e.owner) && !e.u!.worker && e.u!.domain !== 'air' && Math.hypot(e.x - o.x, e.y - o.y) < 4) counts[e.owner]++; });
+      // only one side may have soldiers here: the pusher is the biggest owner of that side. capture > 0 is player 0, < 0 any other owner
+      let pusher = -1; const sidesHere = new Set<number>(); for (const q of this.pids) if (counts[q] > 0) sidesHere.add(this.players[q].team);
+      if (sidesHere.size === 1) pusher = this.pids.reduce((b, q) => counts[q] > counts[b] ? q : b, this.pids.find(q => counts[q] > 0)!);
       if (pusher >= 0 && o.capOwner !== pusher) {
-        // capture progress toward pusher: progress sign: + = player0, - = player1
+        // two different owners share the sign (everyone but player 0 counts down), so a point held by someone else is neutralised first
+        if (o.capOwner! >= 0 && o.capOwner !== pusher && (o.capOwner === 0) === (pusher === 0)) { const prev = o.capOwner!; o.capOwner = -1; o.capture = 0; this.onEvent('objlost', { obj: o, owner: prev }); }
         const dir = pusher === 0 ? 1 : -1; const rate = dt / 10 * Math.min(3, 1 + counts[pusher] * 0.25);
         o.capture = Math.max(-1, Math.min(1, o.capture! + dir * rate));
         if (o.capOwner! >= 0 && Math.sign(o.capture!) !== (o.capOwner === 0 ? 1 : -1)) { const prev = o.capOwner!; o.capOwner = -1; this.onEvent('objlost', { obj: o, owner: prev }); }
@@ -939,7 +962,7 @@ export class Game {
       const alive = o.guards!.some(g => this.get(g));
       if (alive) return;
       let taker = -1;
-      this.near(o.x, o.y, 2, e => { if (e.kind === 'unit' && e.owner < 2 && e.u!.domain === 'ground' && Math.hypot(e.x - o.x, e.y - o.y) < 1.8) taker = e.owner; });
+      this.near(o.x, o.y, 2, e => { if (e.kind === 'unit' && isP(e.owner) && e.u!.domain === 'ground' && Math.hypot(e.x - o.x, e.y - o.y) < 1.8) taker = e.owner; });
       if (taker >= 0) {
         const p = this.players[taker]; const roll = this.rng.next();
         let msg = '';
@@ -955,7 +978,7 @@ export class Game {
       }
     } else if (k === 'wreck') {
       let taker = -1;
-      this.near(o.x, o.y, 2.5, e => { if (e.kind === 'unit' && e.owner < 2 && e.u!.domain === 'sea' && Math.hypot(e.x - o.x, e.y - o.y) < 2.2) taker = e.owner; });
+      this.near(o.x, o.y, 2.5, e => { if (e.kind === 'unit' && isP(e.owner) && e.u!.domain === 'sea' && Math.hypot(e.x - o.x, e.y - o.y) < 2.2) taker = e.owner; });
       if (taker >= 0) {
         this.players[taker].res.o += 350; this.players[taker].res.t += 150;
         this.onEvent('relic', { owner: taker, msg: 'Sunken treasure salvaged: +150 / +350', x: o.x, y: o.y });
@@ -982,7 +1005,7 @@ export class Game {
     const leading = (u.bearer || e.officer) && (e.nFollow || 0) > 0;
     if (leading && (o.type === 'amove' || o.type === 'patrol')) {
       let foe = false; const r = this.safeR(e) + 4;
-      this.near(e.x, e.y, r, t => { if (!foe && this.isEnemy(e.owner, t.owner) && t.owner < 2 && (t.kind === 'unit' ? !!t.u!.attack && t.u!.domain === u.domain : !!t.b!.attack) && this.visibleToOwner(e.owner, t) && Math.hypot(t.x - e.x, t.y - e.y) < r) foe = true; });
+      this.near(e.x, e.y, r, t => { if (!foe && this.isEnemy(e.owner, t.owner) && isP(t.owner) && (t.kind === 'unit' ? !!t.u!.attack && t.u!.domain === u.domain : !!t.b!.attack) && this.visibleToOwner(e.owner, t) && Math.hypot(t.x - e.x, t.y - e.y) < r) foe = true; });
       e.tgt = undefined;
       // pause while the followers fight, but never stall for long (enemies may be out of reach)
       if (foe && (e.haltT || 0) < 10) {
@@ -993,7 +1016,7 @@ export class Game {
       if (!foe) e.haltT = Math.max(0, (e.haltT || 0) - dt * 2); else if ((e.haltT || 0) < 16) e.haltT = (e.haltT || 0) + dt; else e.haltT = 0;
     }
     const canAuto = u.attack && !(leading && (o.type === 'amove' || o.type === 'patrol')) && (o.type === 'idle' || o.type === 'amove' || o.type === 'hold' || o.type === 'patrol' || o.type === 'follow');
-    const chase = o.type === 'idle' && e.owner < 2 ? this.rule(e, 'chase') : 'normal';
+    const chase = o.type === 'idle' && isP(e.owner) ? this.rule(e, 'chase') : 'normal';
     if (o.type === 'idle' && !e.anchor && !e.moving) e.anchor = { x: e.x, y: e.y };
     if (canAuto && e.acquireT! <= 0) {
       e.acquireT = 0.4 + Math.random() * 0.2;
@@ -1111,14 +1134,14 @@ export class Game {
     let best: Ent | undefined, bd = 1e9; const atk = e.u?.attack || e.b?.attack; if (!atk) return;
     this.near(e.x, e.y, range + 2, t => {
       if (!this.isEnemy(e.owner, t.owner) || t.dead) return;
-      if (t.owner === 2 && e.owner < 2 && !(t as any).swarm && !(e.order?.type === 'amove' || e.tgt)) { if (t.order?.type === 'idle') return; }
+      if (t.owner === 2 && isP(e.owner) && !(t as any).swarm && !(e.order?.type === 'amove' || e.tgt)) { if (t.order?.type === 'idle') return; }
       if (e.owner === 2 && t.kind === 'bldg' && !(e as any).raider) return;
       if (!this.canTarget(atk, t)) return;
       if (accept && !accept(t)) return;
       if (t.carriedBy || t.inInfirmary) return;
       if (atk.range < 2 && e.u && t.kind === 'unit' && t.u!.domain !== e.u.domain && e.u.domain !== 'air') return;
       if (e.owner === this.human && !this.visibleToOwner(e.owner, t)) return;
-      if (e.owner < 2 && e.owner !== this.human && t.kind === 'unit' && !this.spots(e, t)) return;
+      if (isP(e.owner) && e.owner !== this.human && t.kind === 'unit' && !this.spots(e, t)) return;
       let d = this.distTo(e, t); if (d > range) return;
       if (t.kind === 'bldg') d += 6; // prefer units
       if (t.u?.worker) d += 1.5;
@@ -1186,7 +1209,7 @@ export class Game {
   squadOf(e: Ent): Ent[] { const id = e.squad || e.id; if (!e.squad) return [e]; return this.list.filter(m => !m.dead && m.kind === 'unit' && (m.squad === id || m.id === id)); }
   moraleTick(dt: number) {
     for (const e of this.list) {
-      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.morale === undefined) continue;
+      if (e.dead || e.kind !== 'unit' || !isP(e.owner) || e.morale === undefined) continue;
       if (e.rallyCd! > 0) e.rallyCd! -= dt;
       if (e.routT! > 0) { // running: keep heading for safety, no fighting, then calm down
         e.routT! -= dt; e.tgt = undefined;
@@ -1208,7 +1231,7 @@ export class Game {
     // break checks per squad (once per leader)
     const done = new Set<number>();
     for (const e of this.list) {
-      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.morale === undefined || e.routT! > 0) continue;
+      if (e.dead || e.kind !== 'unit' || !isP(e.owner) || e.morale === undefined || e.routT! > 0) continue;
       const key = e.squad || e.id; if (done.has(key)) continue; done.add(key);
       const m = this.moraleOf(e);
       if (m <= 20) { for (const u of this.squadOf(e)) if (u.morale !== undefined && !(u.routT! > 0)) this.breakUnit(u, true); }
@@ -1248,19 +1271,19 @@ export class Game {
   /** Open = full light, Hooded = a small light, Out = none (hidden in the dark, but the dark hurts). Only lantern carriers have modes. */
   lanternK(e: Ent): number { return e.lmode === 'out' ? 0 : e.lmode === 'hooded' ? 0.4 : 1; }
   /** Light radius a unit carries. Officers always carry a torch (OFFICER_LIGHT at least), even when their unit type has no lamp. */
-  lightOf(e: Ent): number { const l = e.u!.light || 0; return e.officer && e.owner < 2 && this.players[e.owner].faction === 'L' ? Math.max(l, OFFICER_LIGHT) : l; }
-  hasLantern(e: Ent) { return e.kind === 'unit' && !e.u!.worker && e.owner < 2 && this.players[e.owner].faction === 'L' && (!!e.officer || (!!e.u!.light && (e.u!.light >= 4 || !!e.u!.hero))); }
+  lightOf(e: Ent): number { const l = e.u!.light || 0; return e.officer && isP(e.owner) && this.players[e.owner].faction === 'L' ? Math.max(l, OFFICER_LIGHT) : l; }
+  hasLantern(e: Ent) { return e.kind === 'unit' && !e.u!.worker && isP(e.owner) && this.players[e.owner].faction === 'L' && (!!e.officer || (!!e.u!.light && (e.u!.light >= 4 || !!e.u!.hero))); }
   setLantern(ids: number[], mode: 'open' | 'hooded' | 'out') { let n = 0; for (const id of ids) { const e = this.get(id); if (e && e.owner === this.human && this.hasLantern(e)) { e.lmode = mode; n++; } } if (n) { this.lightTimer = 0; } return n; }
   /** Stealth: in any light you can be seen by anyone whose sight reaches. In the dark you are only spotted within 3 tiles (scouts 4.5), or for a few seconds after you attack. */
   spotRange(e: Ent) { return e.key === 'scout' ? 4.5 : 3; }
-  inDarkHidden(t: Ent): boolean { return t.kind === 'unit' && t.owner < 2 && this.players[t.owner].faction === 'L' && t.u!.domain !== 'air' && this.eff[this.tileOf(t.x, t.y)] < 0.25 && !(t.revealT! > 0); }
+  inDarkHidden(t: Ent): boolean { return t.kind === 'unit' && isP(t.owner) && this.players[t.owner].faction === 'L' && t.u!.domain !== 'air' && this.eff[this.tileOf(t.x, t.y)] < 0.25 && !(t.revealT! > 0); }
   /** Can observer e pick out t (unit of another side) at all? */
   spots(e: Ent, t: Ent): boolean { if (!this.inDarkHidden(t)) return true; return Math.hypot(e.x - t.x, e.y - t.y) <= this.spotRange(e); }
   // ------------------------------------------------------------ wounded, medics, infirmary
   hasInfirmary(owner: number) { return this.list.some(b => !b.dead && b.kind === 'bldg' && b.owner === owner && b.built && b.b!.role === 'infirmary'); }
   /** Usually a soldier at 0 HP goes down instead of dying: 70% when an Infirmary stands. Siege, fire, darkness and light kill outright. Light faction only for now. */
   goesDown(t: Ent, type: string, raw: boolean): boolean {
-    if (t.kind !== 'unit' || t.down || t.owner > 1 || t.u!.hero || t.u!.worker || t.summoned || t.u!.domain !== 'ground' || t.u!.medic) return false;
+    if (t.kind !== 'unit' || t.down || !isP(t.owner) || t.u!.hero || t.u!.worker || t.summoned || t.u!.domain !== 'ground' || t.u!.medic) return false;
     if (this.players[t.owner].faction !== 'L' || raw || type === 'siege' || type === 'fire' || !this.hasInfirmary(t.owner)) return false;
     return this.rng.next() < DOWN_CHANCE;
   }
@@ -1341,7 +1364,7 @@ export class Game {
   tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13 };
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Where a person stands: comfort buildings (tavern, chapel, hall, infirmary) restore sanity, but only to people near them. */
-  comfortB: Ent[] = []; farmN = [0, 0];
+  comfortB: Ent[] = []; farmN = [0, 0, 0, 0, 0];
   comfortAt(e: Ent): number {
     let c = 0;
     for (const b of this.comfortB) {
@@ -1359,9 +1382,9 @@ export class Game {
       const hq = this.list.find(b => !b.dead && b.kind === 'bldg' && b.owner === p.id && b.built && b.b!.role === 'hq');
       if (hq && p.res.t < 50 && !hq.prod!.length && !this.list.some(e => !e.dead && e.kind === 'unit' && e.owner === p.id && e.u!.worker)) p.res.t = 50;
     }
-    this.comfortB.length = 0; this.farmN[0] = this.farmN[1] = 0;
+    this.comfortB.length = 0; this.farmN.fill(0);
     for (const b of this.list) {
-      if (b.dead || b.kind !== 'bldg' || !b.built || b.owner > 1) continue;
+      if (b.dead || b.kind !== 'bldg' || !b.built || !isP(b.owner)) continue;
       if (b.key === 'farm') this.farmN[b.owner]++;
       else if (b.b!.role === 'hq' || b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
     }
@@ -1372,10 +1395,10 @@ export class Game {
       p.foodRate = this.farmN[p.id] * 0.45 - (p.supply + folkN) * 0.03; // workers, soldiers and townsfolk all eat
       p.food = Math.max(0, p.food + p.foodRate * dt);
     }
-    const sums = [0, 0], cnts = [0, 0];
+    const sums = [0, 0, 0, 0, 0], cnts = [0, 0, 0, 0, 0];
     const taken: Ent[] = this.list.filter(t => !t.dead && t.owner === 2 && t.key.startsWith('tk'));
     for (const e of this.list) {
-      if (e.dead || e.kind !== 'unit' || e.owner > 1 || e.san === undefined || e.down || e.inInfirmary || e.carriedBy) continue;
+      if (e.dead || e.kind !== 'unit' || !isP(e.owner) || e.san === undefined || e.down || e.inInfirmary || e.carriedBy) continue;
       const p = this.players[e.owner]; if (p.faction !== 'L') continue;
       if (e.brokeT! > 0) {
         e.brokeT! -= dt; this.sysOrder = true;
@@ -1399,7 +1422,7 @@ export class Game {
       sums[e.owner] += e.san; cnts[e.owner]++;
       if (e.san <= 0) this.breakdown(e);
     }
-    for (let i = 0; i < 2; i++) if (cnts[i]) this.players[i].mood = sums[i] / cnts[i];
+    for (const i of this.pids) if (cnts[i]) this.players[i].mood = sums[i] / cnts[i];
   }
   /** Zero sanity: a breakdown (freeze, wander or flee to light), usually with a lasting scar; rarely lost to the dark. No healthy person snaps: this only fires at zero. */
   breakdown(e: Ent) {
@@ -1452,9 +1475,9 @@ export class Game {
     let mult = 1 + (e.rank || 0) * 0.12 + this.players[e.owner]?.dmgBonus || 0;
     if (e.officer) mult += 0.1; mult += this.officerBuff(e);
     if (e.morale !== undefined && this.moraleOf(e) < 25) mult -= 0.2; // shaken
-    if (e.owner < 2 && this.players[e.owner].faction === 'G') { const i = this.tileOf(e.x, e.y); if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) mult += 0.15; if (this.event?.kind === 'eclipse') mult += 0.25; }
-    if (e.owner < 2 && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
-    if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
+    if (isP(e.owner) && this.players[e.owner].faction === 'G') { const i = this.tileOf(e.x, e.y); if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) mult += 0.15; if (this.event?.kind === 'eclipse') mult += 0.25; }
+    if (isP(e.owner) && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
+    if (isP(e.owner)) mult += 0.1 * this.players[e.owner].research.atk;
     if (this.mut.glassCannons) mult *= 2;
     mult *= this.elevMult(e, t, atk);
     const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
@@ -1467,7 +1490,7 @@ export class Game {
     } else {
       if (atk.splash) this.splash(t.x, t.y, atk, e.owner, mult, e.id); else this.damage(t, atk.dmg * mult, atk.type, e.owner, e.id);
       this.onEvent('sfx', { name: atk.type === 'siege' ? 'smash' : 'hit', x: e.x, y: e.y });
-      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#e9eef5' });
+      this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: isP(e.owner) && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#e9eef5' });
     }
   }
   /** High ground: shooting down hits 10% harder per level, shooting up 5% softer. Melee feels half of it. Air units ignore hills. */
@@ -1498,7 +1521,7 @@ export class Game {
     let armor = t.kind === 'bldg' ? 'building' : t.u!.armor;
     let dmg = raw ? amt : amt * ((MULT as any)[type]?.[armor] ?? 1);
     if (!raw && t.kind === 'bldg' && !t.built) dmg *= 1.5;
-    if (!raw && t.kind === 'unit' && t.owner >= 0 && t.owner < 2) {
+    if (!raw && t.kind === 'unit' && isP(t.owner)) {
       dmg *= 1 - 0.08 * this.players[t.owner].research.arm;
       if (this.shieldAt(t.owner, t.x, t.y)) dmg *= 0.2;
     }
@@ -1510,7 +1533,7 @@ export class Game {
       if (t.owner === 2 && t.leash && src) { // pull the camp
         for (const g of this.list) if (!g.dead && g.owner === 2 && g.leash && Math.hypot(g.x - t.x, g.y - t.y) < 5 && !g.tgt) g.tgt = src.id;
       }
-      if (t.owner < 2 && t.u!.worker && src && t.order!.type !== 'attack' && !(t.fleeT! > 0)) {
+      if (isP(t.owner) && t.u!.worker && src && t.order!.type !== 'attack' && !(t.fleeT! > 0)) {
         const r = this.rule(t, 'attacked'); const prev = t.order!.type === 'gather' || t.order!.type === 'build' || t.order!.type === 'return' ? { ...t.order! } : null;
         if (r === 'flee') {
           const home = this.nearestOwnBldg(t, b => !!b.b!.dropoff || b.b!.role === 'hq');
@@ -1518,7 +1541,7 @@ export class Game {
         } else if (r === 'fight' && t.u!.attack && this.canTarget(t.u!.attack, src)) { t.fleeT = 4; this.setOrder(t, { type: 'attack', target: src.id }); if (prev) t.queue = [prev]; }
       }
     }
-    if (t.owner < 2 && srcOwner >= 0 && srcOwner !== t.owner && (t.kind === 'bldg' || t.u?.worker)) this.players[t.owner].raidT = 8;
+    if (isP(t.owner) && srcOwner >= 0 && srcOwner !== t.owner && (t.kind === 'bldg' || t.u?.worker)) this.players[t.owner].raidT = 8;
     if (t.owner === this.human && srcOwner >= 0 && srcOwner !== this.human) this.onEvent('attacked', { x: t.x, y: t.y, bldg: t.kind === 'bldg', worker: t.u?.worker });
     if (t.hp <= 0 && this.goesDown(t, type, raw)) { this.goDown(t); return; }
     if (t.hp <= 0) this.kill(t, srcOwner, false, srcId);
@@ -1527,23 +1550,23 @@ export class Game {
     if (t.dead) return;
     t.dead = true; t.hp = 0; this.ents.delete(t.id);
     if (t.kind === 'unit') {
-      if (t.owner < 2 && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
-      if (t.owner < 2) this.players[t.owner].stats.lost++;
-      if (t.owner < 2 && !silent) this.sanityShock(t.x, t.y, t.owner, t.officer ? 6 : 2.5);
-      if (t.owner < 2 && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
-      if (t.u!.hero && t.owner < 2) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
+      if (isP(t.owner) && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
+      if (isP(t.owner)) this.players[t.owner].stats.lost++;
+      if (isP(t.owner) && !silent) this.sanityShock(t.x, t.y, t.owner, t.officer ? 6 : 2.5);
+      if (isP(t.owner) && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
+      if (t.u!.hero && isP(t.owner)) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
       if ((t.u!.bearer || t.officer) && (t.nFollow || 0) > 0) this.onEvent('bearerdown', { owner: t.owner, x: t.x, y: t.y, n: t.nFollow, rule: this.bearerRule(t.owner, 'leaderDies') });
-      this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: t.owner < 2 ? this.players[t.owner].faction : 'N' });
+      this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
       if (t.u!.domain === 'sea') this.fx.push({ kind: 'splash', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size * 2 });
-      if (t.u!.domain === 'air') this.fx.push({ kind: 'fall', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size, c: t.owner < 2 ? this.players[t.owner].faction : 'N' });
+      if (t.u!.domain === 'air') this.fx.push({ kind: 'fall', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
       // swallow zone: dead Lamplighters become shades
-      if (t.owner < 2 && this.players[t.owner].faction === 'L' && !t.u!.hero) {
+      if (isP(t.owner) && this.players[t.owner].faction === 'L' && !t.u!.hero) {
         for (const z of this.zones) if (z.kind === 'swallow' && Math.hypot(z.x - t.x, z.y - t.y) < z.r && t.u!.domain === 'ground') {
           const s = this.spawnUnit(z.owner, 'shade', t.x, t.y); s.summoned = true; this.players[z.owner].supply -= s.u!.supply; s.order = { type: 'amove', x: t.x, y: t.y };
           this.fx.push({ kind: 'implode', x: t.x, y: t.y, t: 0, life: 0.6, r: 1, c: '#5a2a9a' }); break;
         }
       }
-      if (t.key === 'leviathan' && killerOwner >= 0 && killerOwner < 2) {
+      if (t.key === 'leviathan' && isP(killerOwner)) {
         const p = this.players[killerOwner]; p.res.o += 1000; p.res.t += 600; p.dmgBonus += 0;
         this.onEvent('leviathan_slain', { owner: killerOwner });
         this.fx.push({ kind: 'nova', x: t.x, y: t.y, t: 0, life: 2, r: 8, c: '#66e0ff' }); this.shake = 12;
@@ -1575,7 +1598,7 @@ export class Game {
         if (killer.owner === this.human) this.onEvent('sfx', { name: 'rankup', x: killer.x, y: killer.y });
       }
     }
-    if (killerOwner >= 0 && killerOwner < 2 && t.owner !== killerOwner) this.players[killerOwner].stats.kills++;
+    if (isP(killerOwner) && t.owner !== killerOwner) this.players[killerOwner].stats.kills++;
   }
 
   moveTo(e: Ent, x: number, y: number, dt: number, bldg?: Ent): boolean {
@@ -1617,7 +1640,7 @@ export class Game {
     if (!e.lastPos || this.time - (e.stuckT || 0) > 1.5) { /* noop */ }
     return false;
   }
-  baseSpeed(e: Ent) { const u = e.u!; let s = u.speed * (e.spdMult || 1); if (u.domain === 'ground' && e.owner >= 0 && e.owner < 2) s *= 1 + 0.1 * this.players[e.owner].research.spd; return s; }
+  baseSpeed(e: Ent) { const u = e.u!; let s = u.speed * (e.spdMult || 1); if (u.domain === 'ground' && isP(e.owner)) s *= 1 + 0.1 * this.players[e.owner].research.spd; return s; }
   unitSpeed(e: Ent, dt: number) {
     const u = e.u!; let sp = e.squad ? Math.min(this.baseSpeed(e), this.squadPace(e) * this.baseSpeed(e) / u.speed) : this.baseSpeed(e);
     if ((e.nFollow || 0) > 0 && e.fSpeed) sp = Math.min(sp, e.fSpeed * 0.95); // a formation moves at its slowest member's pace
@@ -1754,7 +1777,7 @@ export class Game {
   folkKind(key: string) { return ({ lumbercamp: 'jack', rendery: 'tar', mine: 'miner', tavern: 'patron', chapel: 'priest', hearthhall: 'patron', infirmary: 'nurse' } as Record<string, string>)[key] || 'patron'; }
   folkSpawnTick() {
     for (const e of this.list) {
-      if (e.dead || e.kind !== 'bldg' || !e.built || !e.b!.folk || e.owner > 1) continue;
+      if (e.dead || e.kind !== 'bldg' || !e.built || !e.b!.folk || !isP(e.owner)) continue;
       const p = this.players[e.owner]; if (e.folkT === undefined) e.folkT = this.time + FOLK_FIRST;
       if (this.time < e.folkT) continue;
       let have = 0; for (const f of this.folk) if (f.bldg === e.id) have++;
@@ -1864,7 +1887,7 @@ export class Game {
     if (t >= 0) e.order = { type: 'gather', tile: t };
   }
   findNearestTree(cx: number, cy: number, r: number, exclude?: number, owner = -1): number {
-    let best = -1, bd = 1e9; const fac = owner >= 0 && owner < 2 ? this.players[owner].faction : '';
+    let best = -1, bd = 1e9; const fac = isP(owner) ? this.players[owner].faction : '';
     for (let y = Math.max(0, cy - r); y <= Math.min(N - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(N - 1, cx + r); x++) {
       const i = y * N + x; if (this.trees[i] <= 0 || i === exclude || this.fire[i] > 0) continue;
       // must have an accessible neighbour
@@ -2095,7 +2118,7 @@ export class Game {
       this.leviathanSpawned = true;
       // find deep water near middle of strait
       let best = -1, bd = 1e9;
-      for (let i = 0; i < N * N; i++) if (this.terrain[i] === T_WATER) { const x = i % N, y = (i / N) | 0; const d = -Math.min(Math.hypot(x - this.starts[0].x, y - this.starts[0].y), Math.hypot(x - this.starts[1].x, y - this.starts[1].y)) + (this.terrain[i - 1] === T_WATER && this.terrain[i + 1] === T_WATER && this.terrain[i - N] === T_WATER && this.terrain[i + N] === T_WATER ? 0 : 50); if (d < bd) { bd = d; best = i; } }
+      for (let i = 0; i < N * N; i++) if (this.terrain[i] === T_WATER) { const x = i % N, y = (i / N) | 0; const d = -Math.min(...this.starts.map(st => Math.hypot(x - st.x, y - st.y))) + (this.terrain[i - 1] === T_WATER && this.terrain[i + 1] === T_WATER && this.terrain[i - N] === T_WATER && this.terrain[i + N] === T_WATER ? 0 : 50); if (d < bd) { bd = d; best = i; } }
       if (best >= 0) {
         const lv = this.spawnUnit(2, 'leviathan', (best % N) + 0.5, ((best / N) | 0) + 0.5);
         lv.home = { x: lv.x, y: lv.y };
@@ -2121,7 +2144,7 @@ export class Game {
     if (e.acquireT! <= 0) {
       e.acquireT = 0.8;
       let best: Ent | undefined, bd = 1e9;
-      this.near(e.x, e.y, 10, t => { if (t.owner >= 0 && t.owner < 2) { const d = this.distTo(e, t); if (d < 9 && d < bd) { bd = d; best = t; } } });
+      this.near(e.x, e.y, 10, t => { if (isP(t.owner)) { const d = this.distTo(e, t); if (d < 9 && d < bd) { bd = d; best = t; } } });
       e.tgt = best?.id;
     }
     const t = this.get(e.tgt);

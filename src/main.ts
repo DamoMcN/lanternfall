@@ -1,7 +1,7 @@
 // Lanternfall — entry point, UI and input
 import { LAYOUTS } from './map';
 import { setupScreens, SETTINGS, startMist } from './menu';
-import { Game, Ent, Mutators } from './game';
+import { Game, Ent, Mutators, isP } from './game';
 import { Renderer, unitPic, bldgPic, portraitCount } from './render';
 import { AI } from './ai';
 import { Sound } from './audio';
@@ -11,7 +11,7 @@ import { N, setMapSize, MAP_SIZES } from './map';
 
 const $ = (id: string) => document.getElementById(id)!;
 const sound = new Sound();
-let game: Game, R: Renderer, ai: AI;
+let game: Game, R: Renderer, ai: AI, ais: AI[] = [];
 let speed = 1, paused = false, running = false;
 let lastAlert: { x: number; y: number } | null = null, lastAttackMsg = -99;
 let amoveMode = false, patrolMode = false;
@@ -43,12 +43,14 @@ const TIPS: [number, string, string][] = [
 function tips() { const f = game.players[game.human].faction; while (tipIdx < TIPS.length && game.time >= TIPS[tipIdx][0]) { const t = TIPS[tipIdx++]; if (t[2] === 'both' || t[2] === f) { announce('Tip: ' + t[1], false, 'tip'); break; } } }
 
 // ======================================================================= menu
-const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random', size: 'large' };
+const menuState = { faction: 'L' as Faction, difficulty: 'normal', mut: {} as Mutators, seed: Math.floor(Math.random() * 99999), layout: 'random', size: 'large', ais: 1, teams: false };
 function applySettings() { sound.setMuted(!SETTINGS.sound); sound.voiceOn = SETTINGS.voice; const m = document.getElementById('btn-mute'); if (m) m.textContent = sound.muted ? '🔇' : '🔊'; }
 function setupMenu() {
   setupScreens(applySettings); applySettings(); startMist($('mistcv') as HTMLCanvasElement, () => $('menu').style.display !== 'none');
   document.querySelectorAll<HTMLElement>('[data-faction]').forEach(el => el.onclick = () => { menuState.faction = el.dataset.faction as Faction; document.querySelectorAll('[data-faction]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui_select'); });
   document.querySelectorAll<HTMLElement>('[data-diff]').forEach(el => el.onclick = () => { menuState.difficulty = el.dataset.diff!; document.querySelectorAll('[data-diff]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
+  document.querySelectorAll<HTMLElement>('[data-ais]').forEach(el => el.onclick = () => { menuState.ais = +el.dataset.ais!; $('seed').dispatchEvent(new Event('change')); document.querySelectorAll('[data-ais]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
+  document.querySelectorAll<HTMLElement>('[data-teams]').forEach(el => el.onclick = () => { menuState.teams = el.dataset.teams === '1'; document.querySelectorAll('[data-teams]').forEach(e => e.classList.toggle('on', e === el)); sound.init(); sound.play('ui'); });
   document.querySelectorAll<HTMLElement>('[data-mut]').forEach(el => el.onclick = () => { const k = el.dataset.mut! as keyof Mutators; (menuState.mut as any)[k] = !menuState.mut[k]; el.classList.toggle('on', !!menuState.mut[k]); sound.init(); sound.play('ui'); });
   ($('seed') as HTMLInputElement).value = String(menuState.seed);
   $('start').onclick = () => { sound.init(); menuState.seed = parseInt(($('seed') as HTMLInputElement).value) || 1; menuState.layout = ($('layout') as HTMLSelectElement).value; startGame(); };
@@ -82,7 +84,7 @@ function setupSandbox() {
     if (b.dataset.side) { sbSide = +b.dataset.side; sbSpawn = ''; }
     else if (b.dataset.u) sbSpawn = sbSpawn === b.dataset.u ? '' : b.dataset.u;
     else if (b.dataset.t === 'reveal') { game.reveal = !game.reveal; if (!game.reveal) game.computeVis(); }
-    else if (b.dataset.t === 'ai') ai.off = !ai.off;
+    else if (b.dataset.t === 'ai') { const off = !ai.off; for (const a of ais) a.off = off; }
     else if (b.dataset.t === 'kill') { for (const id of R.selection) { const e = game.get(id); if (e) game.damage(e, 1e9, 'magic', -1, 0, true); } }
     else if (b.dataset.t === 'heal') { for (const id of R.selection) { const e = game.get(id); if (e) e.hp = e.maxHp; } }
     else if (b.dataset.t === 'tier') { const p = game.players[game.human]; while (p.tier < 3) { p.tier++; game.onEvent('tier', { owner: game.human, tier: p.tier }); } refreshCard(true); }
@@ -94,9 +96,9 @@ function startGame() {
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
   menuState.faction = 'L';
   setMapSize(MAP_SIZES[menuState.size] || 384);
-  game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout });
+  game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout, ais: menuState.size === 'small' ? 1 : menuState.ais, teams: menuState.teams && menuState.size !== 'small' && menuState.ais === 3 });
   R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
-  ai = new AI(game, 1);
+  ais = game.pids.filter(q => q !== game.human).map(q => new AI(game, q)); ai = ais[0];
   loadRules(); $('behav').style.display = 'none'; closeAllBWins();
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
@@ -164,7 +166,7 @@ function onGameEvent(type: string, d: any) {
     case 'pitsealed': announce('The deep pit is sealed.', true, 'good'); break;
     case 'meteors': announce('Meteors streak across the sky!', false, 'event'); break;
     case 'wave': if (game.difficulty !== 'hard') { announce('An enemy war party is on the move!', true, 'warn'); sound.play('horn'); } break;
-    case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner === 1 - d.winner); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;
+    case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner !== d.winner && game.isEnemy(d.winner, e.owner)); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;
   }
 }
 
@@ -604,7 +606,7 @@ function updateSelPanel() {
   el.style.display = !sel.length || sel.every(e => e.kind === 'bldg' && e.owner === game.human) ? 'none' : '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
-    const e = sel[0]; const own = e.owner === game.human; const f = e.owner >= 0 && e.owner < 2 ? game.players[e.owner].faction : 'N';
+    const e = sel[0]; const own = e.owner === game.human; const f = isP(e.owner) ? game.players[e.owner].faction : 'N';
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
       const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
@@ -880,7 +882,7 @@ function endGame(win: boolean) {
   $('end').style.display = 'flex';
   $('end-title').textContent = win ? 'VICTORY' : 'DEFEAT';
   $('end-title').style.color = win ? '#ffd27a' : '#ff6060';
-  const me = game.players[game.human], them = game.players[1 - game.human];
+  const me = game.players[game.human], them = game.players[game.pids.filter(q => game.isEnemy(game.human, q)).sort((x, y) => game.players[y].stats.army.length - game.players[x].stats.army.length || game.players[y].stats.kills - game.players[x].stats.kills)[0] ?? 1];
   const row = (n: string, a: any, b: any) => `<tr><td>${n}</td><td>${a}</td><td>${b}</td></tr>`;
   $('end-stats').innerHTML = `<table><tr><th></th><th>You</th><th>Enemy</th></tr>${row('Time', fmtTime(game.time), '')}${row('Units trained', me.stats.trained, them.stats.trained)}${row('Kills', me.stats.kills, them.stats.kills)}${row('Losses', me.stats.lost, them.stats.lost)}${row('Buildings', me.stats.built, them.stats.built)}${row('Resources gathered', Math.floor(me.stats.gathered), Math.floor(them.stats.gathered))}</table>`;
   const cv = $('chart') as HTMLCanvasElement; const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
@@ -904,7 +906,7 @@ function frame(now: number) {
     if (!paused) {
       if (slowmo > 0) slowmo -= dt;
       acc += dt * speed * (slowmo > 0 ? 0.3 : 1); const step = 1 / 30; let n = 0;
-      while (acc >= step && n < 8) { for (const e of game.list) if (e.kind === 'unit') { e.px = e.x; e.py = e.y; } game.update(step); ai.update(step); acc -= step; n++; }
+      while (acc >= step && n < 8) { for (const e of game.list) if (e.kind === 'unit') { e.px = e.x; e.py = e.y; } game.update(step); for (const a of ais) a.update(step); acc -= step; n++; }
       if (game.winner >= 0) game.updateFx(0);
       if (n >= 8) acc = 0;
     }
@@ -927,5 +929,5 @@ function frame(now: number) {
 }
 
 setupMenu(); setupInput(); resize(); requestAnimationFrame(frame);
-(window as any).__lw = { unitPic, get game() { return game; }, get R() { return R; }, get ai() { return ai; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
+(window as any).__lw = { unitPic, get game() { return game; }, get R() { return R; }, get ai() { return ai; }, get ais() { return ais; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
 void N;

@@ -1,5 +1,5 @@
 // Computer opponent. One brain, three difficulty settings, works for either faction.
-import { Game, Ent } from './game';
+import { Game, Ent, isP } from './game';
 import { BLDGS, UNITS, BUILD_LIST, TIER_COST } from './data';
 import { N } from './map';
 
@@ -18,7 +18,7 @@ export class AI {
     this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
     const f = g.players[me].faction;
     for (const k of BUILD_LIST[f]) this.role[BLDGS[k].role] = k;
-    const s = g.starts[me], o = g.starts[1 - me];
+    const s = g.starts[me]; let o = s, od = 1e9; for (const q of g.pids) if (g.isEnemy(me, q)) { const d = Math.hypot(g.starts[q].x - s.x, g.starts[q].y - s.y); if (d < od) { od = d; o = g.starts[q]; } }
     this.rallyPt = { x: s.x + (o.x - s.x) * 0.15, y: s.y + (o.y - s.y) * 0.15 };
     this.lastWave = 0;
     // the AI's own standing orders for formations: keep the wave together if a bearer falls
@@ -26,6 +26,7 @@ export class AI {
     g.players[me].rules.bearers.fmode = g.difficulty === 'easy' ? 'hold' : 'engage';
   }
   get p() { return this.g.players[this.me]; }
+  foe(owner: number) { return isP(owner) && this.g.isEnemy(this.me, owner); }
   mine(kind: 'unit' | 'bldg') { return this.g.list.filter(e => !e.dead && e.owner === this.me && e.kind === kind); }
   off = false;
   update(dt: number) {
@@ -72,7 +73,7 @@ export class AI {
     const hero = g.get(this.p.heroId);
     if (!hero && this.p.heroDeadT <= 0 && time > 240 && !hq.prod!.some(q => UNITS[q.key]?.hero)) g.train(hq.id, this.p.faction === 'L' ? 'wick' : 'murk');
     if (hero && this.p.heroCd <= 0) {
-      let n = 0, sx = 0, sy = 0; g.near(hero.x, hero.y, 8, e => { if (e.kind === 'unit' && g.isEnemy(this.me, e.owner) && e.owner < 2) { n++; sx += e.x; sy += e.y; } });
+      let n = 0, sx = 0, sy = 0; g.near(hero.x, hero.y, 8, e => { if (e.kind === 'unit' && g.isEnemy(this.me, e.owner) && isP(e.owner)) { n++; sx += e.x; sy += e.y; } });
       if (n >= 3) g.useAbility(hero.id, sx / n, sy / n);
     }
     // ---- army production (save up for tier advances when due)
@@ -211,7 +212,7 @@ export class AI {
   produce(bldgs: Ent[], units: Ent[]) {
     const g = this.g; const f = this.p.faction;
     // enemy composition
-    const enemy = g.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === 1 - this.me && !e.u!.worker);
+    const enemy = g.list.filter(e => !e.dead && e.kind === 'unit' && this.foe(e.owner) && !e.u!.worker);
     const air = enemy.filter(e => e.u!.domain === 'air').length, heavy = enemy.filter(e => e.u!.armor === 'heavy').length, light = enemy.filter(e => e.u!.armor === 'light').length;
     const tot = Math.max(8, enemy.length);
     const mine = (k: string) => units.filter(u => u.key === k).length;
@@ -283,7 +284,7 @@ export class AI {
     const g = this.g;
     for (const b of bldgs) {
       let t: Ent | undefined;
-      g.near(b.x, b.y, 11, e => { if (!t && e.kind === 'unit' && e.owner === 1 - this.me && !e.u!.worker && Math.hypot(e.x - b.x, e.y - b.y) < 11) t = e; });
+      g.near(b.x, b.y, 11, e => { if (!t && e.kind === 'unit' && this.foe(e.owner) && !e.u!.worker && Math.hypot(e.x - b.x, e.y - b.y) < 11) t = e; });
       if (t) return t;
     }
     return undefined;
@@ -291,14 +292,14 @@ export class AI {
   attackTarget() {
     const g = this.g; const s = g.starts[this.me];
     let best: Ent | undefined, bd = 1e9;
-    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.owner === 1 - this.me) { const d = Math.hypot(e.x - s.x, e.y - s.y) + (e.b!.role === 'light' ? 10 : 0); if (d < bd) { bd = d; best = e; } }
+    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && this.foe(e.owner)) { const d = Math.hypot(e.x - s.x, e.y - s.y) + (e.b!.role === 'light' ? 10 : 0); if (d < bd) { bd = d; best = e; } }
     return best;
   }
   bestStrike() {
     const g = this.g; let best: { x: number; y: number } | null = null, bv = 0;
     for (const e of g.list) {
-      if (e.dead || e.owner !== 1 - this.me || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
-      let v = 0; g.near(e.x, e.y, 5, o => { if (o.owner === 1 - this.me && Math.hypot(o.x - e.x, o.y - e.y) < 5) v += o.kind === 'bldg' ? 300 : (o.u!.cost.t + o.u!.cost.o); });
+      if (e.dead || !this.foe(e.owner) || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
+      let v = 0; g.near(e.x, e.y, 5, o => { if (this.foe(o.owner) && Math.hypot(o.x - e.x, o.y - e.y) < 5) v += o.kind === 'bldg' ? 300 : (o.u!.cost.t + o.u!.cost.o); });
       if (v > bv) { bv = v; best = { x: e.x, y: e.y }; }
     }
     return best;

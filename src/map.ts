@@ -50,7 +50,7 @@ export const LAYOUTS: Record<string, string> = {
 
 // Every map is 180-degree rotationally symmetric so both sides are fair. The layout picks where the
 // water goes; the seed also turns and flips the whole map, so bases land in different corners.
-export function generateMap(seed: number, layoutPick = 'random'): GenMap {
+export function generateMap(seed: number, layoutPick = 'random', players = 2): GenMap {
   const rng = new RNG(seed);
   const keys = Object.keys(LAYOUTS);
   const layout = LAYOUTS[layoutPick] ? layoutPick : keys[Math.floor(rng.next() * keys.length)];
@@ -70,7 +70,13 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   const starts = SCALE > 1 ? [{ x: Math.round(mid + Math.cos(bAng) * bR) + j, y: Math.round(mid + Math.sin(bAng) * bR) + j2 }] : [{ x: 20 + j, y: 20 + j2 }];
   starts.push({ x: N - 1 - starts[0].x, y: N - 1 - starts[0].y });
   const s0 = starts[0];
-  const distBase = (x: number, y: number) => Math.min(Math.hypot(x - s0.x, y - s0.y), Math.hypot(x - starts[1].x, y - starts[1].y));
+  // 3rd and 4th base (when more than one AI plays): the first base turned a quarter circle round the centre, plus its 180-degree mirror.
+  // The terrain is only symmetric by half turns, so these two are fair to each other but not exact copies of bases 1 and 2.
+  if (players > 2) {
+    const e = { x: Math.round(mid - (s0.y - mid)), y: Math.round(mid + (s0.x - mid)) };
+    starts.push(e); starts.push({ x: N - 1 - e.x, y: N - 1 - e.y });
+  }
+  const distBase = (x: number, y: number) => Math.min(...starts.map(q => Math.hypot(x - q.x, y - q.y)));
   // river distance field from meandering paths (stamped on one half, the mirror gives the other)
   const riv = new Float32Array(N * N).fill(99);
   const stampPath = (x: number, y: number, tx: number, ty: number, wig: number) => {
@@ -188,23 +194,25 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
       if (bestRoute) for (const c of bestRoute) clearArea(terrain, trees, c % N, (c / N) | 0, 1.2, true); // trees never wall the workers out
     }
   };
-  baseFeatures(starts[0], 1); baseFeatures(starts[1], -1);
+  baseFeatures(starts[0], 1); baseFeatures(starts[1], -1); if (starts.length > 2) { baseFeatures(starts[2], 1); baseFeatures(starts[3], -1); }
   // every base needs open water for docks: carve a channel to the biggest body of water
   const comp = waterComponents(terrain);
+  for (const sc of starts.length > 2 ? [s0, starts[2]] : [s0]) {
   if (comp.biggest >= 0) {
     // nearest body of water big enough for a dock (not only the biggest: on a 384 map that can be 150+ tiles away)
     let best = -1, bd = 1e9;
-    for (let i = 0; i < N * N; i++) if (comp.id[i] >= 0 && comp.size[comp.id[i]] > 150) { const d = Math.hypot(i % N - s0.x, ((i / N) | 0) - s0.y); if (d < bd) { bd = d; best = i; } }
+    for (let i = 0; i < N * N; i++) if (comp.id[i] >= 0 && comp.size[comp.id[i]] > 150) { const d = Math.hypot(i % N - sc.x, ((i / N) | 0) - sc.y); if (d < bd) { bd = d; best = i; } }
     if (best >= 0 && bd > 11) {
-      const tx = best % N, ty = (best / N) | 0; const a = Math.atan2(ty - s0.y, tx - s0.x);
+      const tx = best % N, ty = (best / N) | 0; const a = Math.atan2(ty - sc.y, tx - sc.x);
       // a winding creek rather than a straight canal
-      const sx = s0.x + Math.cos(a) * 9, sy = s0.y + Math.sin(a) * 9; const L = Math.hypot(tx - sx, ty - sy); const ph = rng.range(0, 6), amp = Math.min(6, L / 6);
+      const sx = sc.x + Math.cos(a) * 9, sy = sc.y + Math.sin(a) * 9; const L = Math.hypot(tx - sx, ty - sy); const ph = rng.range(0, 6), amp = Math.min(6, L / 6);
       for (let k = 0; k <= L * 1.5; k++) {
         const f = k / (L * 1.5); const off = Math.sin(f * Math.PI * 2.5 + ph) * amp * Math.sin(f * Math.PI);
         const cx = sx + (tx - sx) * f - Math.sin(a) * off, cy = sy + (ty - sy) * f + Math.cos(a) * off;
         for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) setT(Math.round(cx) + ox, Math.round(cy) + oy, T_WATER);
       }
     }
+  }
   }
   // objectives: mirrored pairs, nudged per seed, moved onto land (or water for wrecks)
   const pair = (kind: string, x: number, y: number, data?: any) => {
@@ -256,10 +264,10 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   }
   // bridges: walk a few routes between the bases; short water crossings get a bridge, long ones a ford
   const routes: [number, number][] = [[mid, mid], [mid - rng.range(18, 34) * SCALE, mid + rng.range(18, 34) * SCALE], [mid + rng.range(18, 34) * SCALE, mid - rng.range(18, 34) * SCALE]];
-  const bridgeRoute = (wx: number, wy: number) => {
+  const bridgeRoute = (wx: number, wy: number, from = s0, to = starts[1]) => {
     const pts: [number, number][] = [];
     const seg = (ax: number, ay: number, bx: number, by: number) => { const L = Math.ceil(Math.hypot(bx - ax, by - ay) * 2); for (let k = 0; k <= L; k++) pts.push([ax + (bx - ax) * k / L, ay + (by - ay) * k / L]); };
-    seg(s0.x, s0.y, wx, wy); seg(wx, wy, starts[1].x, starts[1].y);
+    seg(from.x, from.y, wx, wy); seg(wx, wy, to.x, to.y);
     let run: [number, number][] = []; let before: [number, number] | null = null;
     const wetT = (x: number, y: number) => { const t = terrain[y * N + x]; return t === T_WATER || t === T_SHALLOW; };
     const flush = () => {
@@ -284,10 +292,12 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
     for (const [x, y] of pts) { const t = terrain[Math.round(y) * N + Math.round(x)]; if (t === T_WATER) run.push([x, y]); else { flush(); before = [x, y]; } }
     flush();
   };
-  const linked = () => groundLinked(terrain, s0, starts[1]);
+  const linked = () => starts.slice(1).every(q => groundLinked(terrain, s0, q));
   const nRoutes = layout === 'highlands' || layout === 'isles' ? 3 : rng.int(1, 3);
   for (let k = 0; k < nRoutes; k++) bridgeRoute(routes[k][0], routes[k][1]);
-  for (let k = 0; k < 10 && !linked(); k++) bridgeRoute(rng.range(30, 98) * SCALE, rng.range(30, 98) * SCALE);
+  for (let k = 0; k < 10 && !groundLinked(terrain, s0, starts[1]); k++) bridgeRoute(rng.range(30, 98) * SCALE, rng.range(30, 98) * SCALE);
+  // every extra base gets walked to from base 1 (a bridge or ford over any water in between)
+  for (let q = 2; q < starts.length; q++) for (let k = 0; k < 8 && !groundLinked(terrain, s0, starts[q]); k++) bridgeRoute((s0.x + starts[q].x) / 2 + (k ? rng.range(-12, 12) * SCALE : 0), (s0.y + starts[q].y) / 2 + (k ? rng.range(-12, 12) * SCALE : 0), s0, starts[q]);
   // keep base areas clear of anything the bridging touched
   for (const s of starts) clearArea(terrain, trees, s.x, s.y, 7, true);
   // hills: terraced ground with slopes and a few cliffs (turns some tiles to rock, so it runs after bridging)

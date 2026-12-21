@@ -298,3 +298,13 @@ Template:
 - Asked: Damon liked the communal cottage (fixed the bell cupola overlapping a chimney) and wants it as the FINAL level, with two worse-to-live-in houses below it.
 - Decided: level I hovel (mouldy thatch, wattle walls, boarded window), level II two-family timber house (patched roof, two doors, lean-to), level III communal longhouse. Cottage joins `LEVELLED` in `sprites.ts` so the art follows `e.level`, which the existing building level-up already sets. No gameplay change: +5 housing at every level.
 - Shipped: on PR #33 (`src/art/ink.js`, `src/sprites.ts`). Classic art ignores levels.
+### 2026-12-21 Several AI opponents
+- Asked (Damon): "multiple AIs in the same game". Later: they can all look the same, told apart only by colour like today.
+- Decided: Skirmish gets "Number of AIs" (1-3) and "Sides" (free-for-all, or teams: you + 1 AI vs 2 AIs, only with 3 AIs). Owner ids stay 0/1 for the old two players and 2 stays the dark, so the extra AIs are owners 3 and 4 (`isP()` replaces every `owner < 2` test; the dark keeps id 2 because swarm/Taken code is built on it). All AIs use the Saints art; rings and minimap dots are red for foes and blue for allies. Extra bases: a quarter turn round the centre from base 0, plus its mirror; the map stays half-turn symmetric only, so 3-4 player games are fair between the extra bases but not exact copies. Small maps stay 2 players. Nearest-enemy targeting for every AI; match ends when only one side is left.
+- Shipped: branch claude/project-thread-gwg2s3. tools/sim-multi.mjs runs AI-vs-AI with any count. Known: AIs have no diplomacy (in free-for-all they all hate everyone, nearest first), extra bases may not have a dock channel if no large water is near, no per-AI names in the UI yet.
+
+### 2026-12-21 Merge PRs 32, 33, 34 and export (Opus reviewer)
+- Asked (Damon): "Once everything is done you can merge and export, I will try it when I'm home."
+- Decided: reviewed PR 34 (several AIs): sound, no fixes needed. Merged 32 -> 33 -> 34 into main. Conflicts: `art/ink.js` INK_L (kept the cottage set and added lumbercamp/rendery/mine), `hasLantern`/`lightOf` and the lamp glow list (kept PR 32's officer torch, switched its `owner < 2` checks to PR 34's `isP`), `folkSpawnTick` owner check -> `isP` so AIs 3/4 get townsfolk, docs kept from both sides.
+- Shipped: main updated; tested headless on the merged build: 1 AI, 3 AIs FFA and 3 AIs 2v2, 12-minute matches, no errors. Fresh export in /mnt/project-files/exports/.
+- Known: all AI opponents share the Saints look (allies vs enemies only differ on rings/minimap); AI doesn't build the gathering buildings.
