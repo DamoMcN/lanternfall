@@ -144,7 +144,8 @@ export class Renderer {
     c.putImageData(img, 0, 0);
     // worn tracks radiating from each base, and a trodden yard around the hall
     { let sd = (this.g.starts[0] ? (this.g.starts[0].x * 73 + this.g.starts[0].y * 131) | 0 : 7) + 11; const rnd = () => ((sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296);
-      for (const st of this.g.starts) {
+      for (const [si, st] of this.g.starts.entries()) {
+        if (si === 2 && this.g.starts.length > 2) continue; // slot 2 is the dark's copy of base 0, not a base
         c.fillStyle = 'rgba(112,88,54,0.30)'; c.beginPath(); c.ellipse(st.x * TEX, st.y * TEX, 6.5 * TEX, 4.5 * TEX, 0, 0, Math.PI * 2); c.fill();
         for (let k = 0; k < 3; k++) {
           let a = rnd() * Math.PI * 2, x = st.x, y = st.y; c.strokeStyle = 'rgba(104,82,50,0.42)'; c.lineWidth = TEX * 1.05; c.lineCap = 'round'; c.beginPath(); c.moveTo(x * TEX, y * TEX);
