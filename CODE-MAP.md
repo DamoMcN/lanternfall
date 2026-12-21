@@ -55,7 +55,7 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 
 **Light, fog, vision**
 - `computeLight` (light/dark field `eff[]`), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
-- Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit look follows the Sandbox reveal style (PR 28).
+- Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit land uses the Sandbox reveal look (merged, PR 28).
 
 **Economy / metal / HQ levels / barracks lines**
 - `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.
