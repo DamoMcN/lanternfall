@@ -257,3 +257,8 @@ Template:
 - Asked (Damon): stop rereading the whole codebase every session.
 - Decided: one CODE-MAP.md in the repo root (per system: files, key functions, where tuning numbers live, gotchas), linked from BRAIN.md. Built with grep and targeted reads against the systems stack plus PRs 27 and 28's base. Rule: whoever adds or moves a system updates it in the same PR.
 - Shipped: CODE-MAP.md and a BRAIN.md link. FILE-MAP.md is not on this branch yet (still in PR 13), so it has no link to the code map; add one when PR 13 merges. Morale numbers are inline in moraleTick (not in tune); noted in the map.
+
+### 2026-12-21 Merge and export
+- Asked (Damon): "merge and export".
+- Shipped: PRs 26 (systems 16-25 + tuning + HQ Common Room), 27 (building windows), 29 (CODE-MAP.md) and 28 (explored-land look, merge conflict resolved) merged into main; fresh exports in /mnt/project-files/exports/ (lanternfall-systems-2026-12-21.html and Windows zip). CODE-MAP fog entry updated.
+- Known: melee cap can read 5 in contact for a moment in the 10-vs-1 test (usually 4); timber runs out in long matches (trees do not regrow yet).
