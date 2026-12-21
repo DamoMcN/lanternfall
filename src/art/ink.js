@@ -604,7 +604,7 @@ CMN.house3=()=>`${halo(100,128,62)}${halo(100,150,36)}${bsh(88)}<g transform="tr
  <path d="M200 140 L214 184 L206 184 L194 144Z" fill="${C.wood}" ${S(2.4)}/>${[150,160,170,180].map((y,i)=>`<path d="M${196+i*5} ${y} h10" stroke="${K}" stroke-width="2.6"/>`).join('')}<path d="M194 128 V144 M200 128 V144" ${S(2)}/>
  <path d="M60 188 L68 168 L76 188" fill="none" ${S(2.4)}/><path d="M60 178 Q68 192 78 178Z" fill="${C.iron2}" ${S(2.2)}/>${flame(68,187,.6)}
  <path d="M-2 184 L0 164 Q14 158 28 164 L30 184Z" fill="${C.stone}" ${S(2.6)}/>${[170,177].map(y=>`<path d="M0 ${y} H29" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M14 160 L28 164 L30 184 L14 184Z',.55)}<ellipse cx="14" cy="164" rx="14" ry="4" fill="#1b130c" ${S(2.2)}/><path d="M2 164 V138 M26 164 V138" ${S(3)}/><path d="M0 140 L14 128 L28 140Z" fill="${C.roof}" ${S(2.2)}/><path d="M14 140 V154" stroke="${K}" stroke-width="1.2"/><path d="M10 154 H18 L17 161 H11Z" fill="${C.wood2}" ${S(1.6)}/>
- ${cmBarrel(176,190)}${cmHay(-12,186)}${crow(14,48)}${crow(176,100)}</g></g>`;
+ ${cmBarrel(176,190)}${cmHay(-12,186)}${crow(58,50)}${crow(176,100)}</g></g>`;
 
 const cmSag=(x1,x2,y,n=12)=>{let o='';for(let i=0;i<n;i++){const x=x1+(x2-x1)*i/n;o+=`<path d="M${x} ${y} l${2+(i%3)} ${6+(i%4)*2}" stroke="${K}" stroke-width="1.2"/>`;}return o;};
 const cmThatch=(pts,seed=0)=>`<path d="${pts}" fill="#8a7640" ${S(3)}/>`;
