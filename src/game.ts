@@ -156,6 +156,11 @@ export class Game {
     for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && isP(e.owner)) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
     for (const p of this.players) p.cap = Math.min(200, p.cap);
   }
+  /** Damage ledger between players (for AI grudges and opportunism). `hurt[victim][attacker]` fades with a 90 s half-ish life; `fightT[a][b]` is when a and b last hit each other. */
+  private hurt: { v: number; t: number }[][] = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => ({ v: 0, t: 0 })));
+  fightT: number[][] = Array.from({ length: 5 }, () => Array(5).fill(-999));
+  hurtBy(victim: number, attacker: number) { const h = this.hurt[victim][attacker]; return h.v * Math.exp(-(this.time - h.t) / 90); }
+  noteHit(victim: number, attacker: number, amt: number) { const h = this.hurt[victim][attacker]; h.v = this.hurtBy(victim, attacker) + amt; h.t = this.time; this.fightT[victim][attacker] = this.fightT[attacker][victim] = this.time; }
   isEnemy(a: number, b: number) { return a !== b && a >= 0 && b >= 0 && this.players[a].team !== this.players[b].team; }
   /** Same side but not the same player. */
   isAlly(a: number, b: number) { return a !== b && isP(a) && isP(b) && this.players[a].team === this.players[b].team; }
@@ -1542,6 +1547,7 @@ export class Game {
       }
     }
     if (isP(t.owner) && srcOwner >= 0 && srcOwner !== t.owner && (t.kind === 'bldg' || t.u?.worker)) this.players[t.owner].raidT = 8;
+    if (isP(t.owner) && isP(srcOwner) && this.isEnemy(srcOwner, t.owner)) this.noteHit(t.owner, srcOwner, amt);
     if (t.owner === this.human && srcOwner >= 0 && srcOwner !== this.human) this.onEvent('attacked', { x: t.x, y: t.y, bldg: t.kind === 'bldg', worker: t.u?.worker });
     if (t.hp <= 0 && this.goesDown(t, type, raw)) { this.goDown(t); return; }
     if (t.hp <= 0) this.kill(t, srcOwner, false, srcId);

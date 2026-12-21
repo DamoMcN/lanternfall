@@ -308,3 +308,8 @@ Template:
 - Decided: reviewed PR 34 (several AIs): sound, no fixes needed. Merged 32 -> 33 -> 34 into main. Conflicts: `art/ink.js` INK_L (kept the cottage set and added lumbercamp/rendery/mine), `hasLantern`/`lightOf` and the lamp glow list (kept PR 32's officer torch, switched its `owner < 2` checks to PR 34's `isP`), `folkSpawnTick` owner check -> `isP` so AIs 3/4 get townsfolk, docs kept from both sides.
 - Shipped: main updated; tested headless on the merged build: 1 AI, 3 AIs FFA and 3 AIs 2v2, 12-minute matches, no errors. Fresh export in /mnt/project-files/exports/.
 - Known: all AI opponents share the Saints look (allies vs enemies only differ on rings/minimap); AI doesn't build the gathering buildings.
+
+### 2026-12-21 Smarter free-for-all targeting
+- Asked (Damon): factions will hate each other and may target each other more in future, but AI should already be more than "attack the closest".
+- Decided: each AI scores every foe: closeness, weakness (finish the weak), threat (only if they outgun us), opportunism (they just fought a third party), revenge (damage they did us in the last ~90 s, strongest weight), plus a `GRUDGES` hook for faction hatred (empty until factions have personalities). Pick is kept ~25 s with a stickiness bonus so armies don't flip-flop; per-AI weights get +-30% random so AIs differ. Defence and super strikes still treat all foes alike. With one foe nothing changes.
+- Shipped: branch claude/ai-targeting. 24-min 3-AI free-for-all: AIs picked different targets, dog-piled the weakest player and eliminated it at 19.6 min, no errors. Faction grudges and AI pacts added to the backlog.

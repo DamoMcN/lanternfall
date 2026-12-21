@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Smarter AI targeting in free-for-all: weakest/threat/revenge/opportunism scoring instead of nearest
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -38,6 +39,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
+- Faction grudges: some factions hate others and target them more (hook exists: `GRUDGES` in ai.ts); needs faction personalities first
+- AI diplomacy / temporary pacts in free-for-all
 - Farmers as townsfolk / food redesign (waiting on Damon's food decision)
 - AI builds Lumber Camp / Rendery / Mine
 - Rocky badlands biome with metal, Outposts, charcoal faction (Damon's idea, later)

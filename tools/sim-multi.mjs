@@ -19,7 +19,7 @@ const out = await page.evaluate(async ([mins]) => {
   const ev = []; const old = g.onEvent; g.onEvent = (t, d) => { if (t === 'eliminated' || t === 'gameover') ev.push(`${(g.time / 60).toFixed(1)}m ${t} ${JSON.stringify(d)}`); old(t, d); };
   for (let step = 0; step < mins * 60 * 30; step++) {
     g.update(1 / 30); for (const a of all) a.update(1 / 30);
-    if (step % (30 * 120) === 0) log.push((g.time / 60).toFixed(0) + 'm ' + g.pids.map(p => { const us = g.list.filter(e => !e.dead && e.owner === p && e.kind === 'unit'); const bs = g.list.filter(e => !e.dead && e.owner === p && e.kind === 'bldg'); return `P${p}${g.players[p].alive ? '' : 'x'} u${us.length} b${bs.length} k${g.players[p].stats.kills}`; }).join('  '));
+    if (step % (30 * 120) === 0) log.push((g.time / 60).toFixed(0) + 'm ' + g.pids.map(p => { const us = g.list.filter(e => !e.dead && e.owner === p && e.kind === 'unit'); const bs = g.list.filter(e => !e.dead && e.owner === p && e.kind === 'bldg'); return `P${p}${g.players[p].alive ? '' : 'x'} u${us.length} b${bs.length} k${g.players[p].stats.kills} f${all.find(a => a.me === p)?.focus}`; }).join('  '));
     if (g.winner >= 0) { log.push('WINNER ' + g.winner + ' at ' + (g.time / 60).toFixed(1) + 'm'); break; }
   }
   return log.concat(ev).join('\n');

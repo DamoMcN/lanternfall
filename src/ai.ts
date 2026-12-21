@@ -10,9 +10,12 @@ const DIFFS: Record<string, Diff> = {
   hard: { tick: 0.6, workers: 30, firstAttack: 300, waveGrow: 1300, maxBuild: 1.4, micro: true, expand: 25 },
 };
 
+/** Faction-pair grudges, keyed by my faction code + theirs (e.g. 'LG'). Empty until factions get personalities. */
+const GRUDGES: Record<string, number> = {};
+
 const role0 = (b: Ent) => b.b!.role;
 export class AI {
-  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; rallyPt: { x: number; y: number };
+  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; focus = -1; focusT = -999; w = { close: 1 * (0.7 + Math.random() * 0.6), weak: 0.8 * (0.7 + Math.random() * 0.6), threat: 0.6 * (0.7 + Math.random() * 0.6), busy: 0.7 * (0.7 + Math.random() * 0.6), revenge: 1.5 * (0.7 + Math.random() * 0.6) }; rallyPt: { x: number; y: number };
   role: Record<string, string> = {};
   constructor(public g: Game, me: number) {
     this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
@@ -289,10 +292,49 @@ export class AI {
     }
     return undefined;
   }
+  /**
+   * Which enemy player to go after (matters with 2+ foes). Each foe gets a score; the best wins and is kept for ~25 s
+   * (plus a stickiness bonus) so the army does not flip-flop. Parts: closeness, weakness, threat (the strongest foe,
+   * but only when it outguns us), opportunism (just fought someone else), revenge (damage they did to us recently)
+   * and `grudge()` (per-faction hatred, empty for now). Weights get a random +-30% per AI so each one plays differently.
+   */
+  pickFoe(): number {
+    const g = this.g, now = g.time;
+    if (this.focus >= 0 && now - this.focusT < 25 && g.players[this.focus].alive && this.foe(this.focus)) return this.focus;
+    const foes = g.pids.filter(q => q !== this.me && g.players[q].alive && this.foe(q));
+    if (!foes.length) return this.focus = -1;
+    if (foes.length === 1) { this.focusT = now; return this.focus = foes[0]; }
+    const s = g.starts[this.me];
+    const power = new Map<number, number>(), nearest = new Map<number, number>();
+    for (const q of g.pids) { power.set(q, 0); nearest.set(q, 1e9); }
+    for (const e of g.list) {
+      if (e.dead || !isP(e.owner)) continue;
+      if (e.kind === 'unit' && !e.u!.worker) power.set(e.owner, power.get(e.owner)! + e.u!.cost.t + e.u!.cost.o);
+      else if (e.kind === 'bldg') { power.set(e.owner, power.get(e.owner)! + 40); const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < nearest.get(e.owner)!) nearest.set(e.owner, d); }
+    }
+    const mine = Math.max(300, power.get(this.me)!), maxP = Math.max(...foes.map(q => power.get(q)!), 1);
+    const dMin = Math.min(...foes.map(q => nearest.get(q)!)), dMax = Math.max(...foes.map(q => nearest.get(q)!));
+    let best = foes[0], bs = -1e9;
+    for (const q of foes) {
+      const closeS = dMax > dMin ? 1 - (nearest.get(q)! - dMin) / (dMax - dMin) : 0.5;
+      const weakS = 1 - power.get(q)! / maxP;
+      const threatS = Math.min(1, Math.max(0, power.get(q)! / mine - 1)); // only when they are stronger than us
+      const busyS = Math.max(0, 1 - (now - Math.max(...g.pids.filter(o => o !== this.me && o !== q).map(o => g.fightT[q][o]), -999)) / 60); // they hit or were hit by a third party within the last minute
+      const revengeS = Math.min(1.5, g.hurtBy(this.me, q) / 400);
+      const w = this.w;
+      const score = closeS * w.close + weakS * w.weak + threatS * w.threat + busyS * w.busy + revengeS * w.revenge + this.grudge(q) + (q === this.focus ? 0.4 : 0);
+      if (score > bs) { bs = score; best = q; }
+    }
+    this.focusT = now; return this.focus = best;
+  }
+  /** Hook for faction-vs-faction hatred (e.g. the Watch hunt the Taken-touched, the Mirror House despise Foxfire). 0 = indifferent; try +-0.5 for a mild grudge. */
+  grudge(foe: number): number { return GRUDGES[this.p.faction + this.g.players[foe].faction] || 0; }
   attackTarget() {
     const g = this.g; const s = g.starts[this.me];
+    const want = this.pickFoe();
     let best: Ent | undefined, bd = 1e9;
-    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && this.foe(e.owner)) { const d = Math.hypot(e.x - s.x, e.y - s.y) + (e.b!.role === 'light' ? 10 : 0); if (d < bd) { bd = d; best = e; } }
+    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && this.foe(e.owner) && (want < 0 || e.owner === want)) { const d = Math.hypot(e.x - s.x, e.y - s.y) + (e.b!.role === 'light' ? 10 : 0); if (d < bd) { bd = d; best = e; } }
+    if (!best && want >= 0) { this.focusT = -999; for (const e of g.list) if (!e.dead && e.kind === 'bldg' && this.foe(e.owner)) { const d = Math.hypot(e.x - s.x, e.y - s.y); if (d < bd) { bd = d; best = e; } } }
     return best;
   }
   bestStrike() {
