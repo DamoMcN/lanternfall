@@ -570,6 +570,43 @@ return { hall };
 })();
 // the Beacon Hall drawing is 300 wide with its ground at y=262; fit it to the 200 concept box
 const beacon = (c, k, l = 1, mods = '') => `<g transform="translate(100 182) scale(0.6) translate(-150 -262)">${MOD.hall(l, mods ? mods.split(',') : [])}</g>`;
-export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall };
+// communal cottage: several families under one roof (concept-art/ink-ember/cmn.part.js)
+// ---- Communal cottage (Ink & Ember, witch-hunter Watch): a longhouse where several families live under one roof ----
+const cmSlate=(x1,x2,x3,x4,yT,yB,col=C.roof)=>{let o=`<path d="M${x1} ${yB} L${x2} ${yT} L${x3} ${yT} L${x4} ${yB}Z" fill="${col}" ${S(3)}/>`;for(let y=yT+7,r=0;y<yB;y+=7,r++){const t=(y-yT)/(yB-yT),l=x2+(x1-x2)*t,rr=x3+(x4-x3)*t;o+=`<path d="M${l+2} ${y} H${rr-2}" stroke="${K}" stroke-width="1.1" opacity=".75"/>`;for(let x=l+5+(r%2)*4;x<rr-3;x+=8)o+=`<path d="M${x} ${y} v7" stroke="${K}" stroke-width=".8" opacity=".6"/>`;}return o+hatchP(`M${(x2+x3)/2} ${yT} L${x3} ${yT} L${x4} ${yB} L${(x1+x4)/2} ${yB}Z`,.5);};
+const cmArch=(x,y,w,h)=>`M${x} ${y} V${y-h+w*.7} Q${x+w*.04} ${y-h+w*.2} ${x+w/2} ${y-h} Q${x+w*.96} ${y-h+w*.2} ${x+w} ${y-h+w*.7} V${y}Z`;
+const cmChim=(x,y,h)=>`<path d="M${x} ${y} L${x+1} ${y-h} H${x+15} L${x+16} ${y}Z" fill="${C.stone}" ${S(2.6)}/><path d="M${x+8} ${y-h} V${y}" stroke="${K}" stroke-width="0"/>${[1,2,3].map(i=>`<path d="M${x+1} ${y-h+i*h/4} H${x+15}" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP(`M${x+8} ${y-h} H${x+15} L${x+16} ${y} H${x+8}Z`,.55)}<path d="M${x-2} ${y-h} H${x+18}" ${S(3)}/>${smoke(x+8,y-h-3)}`;
+const cmDoor=(x,y,w,h,col)=>`<path d="${cmArch(x,y,w,h)}" fill="${col}" ${S(2.8)}/>${[1,2,3].map(i=>`<path d="M${x+w*i/4} ${y} V${y-h+w*.55}" stroke="${K}" stroke-width="1.1" opacity=".7"/>`).join('')}<path d="M${x} ${y-h*.55} H${x+w} M${x} ${y-h*.28} H${x+w}" stroke="${C.iron2}" stroke-width="2.2"/><circle cx="${x+w-4}" cy="${y-h*.4}" r="1.5" fill="${C.amb}"/><path d="M${x+w/2+w*.3} ${y-h+4} l-4 4" stroke="${K}" stroke-width="0"/>`;
+const cmCharm=(x,y)=>`<path d="M${x-5} ${y} a5 5 0 1 1 10 0" fill="none" stroke="${C.iron}" stroke-width="2.6"/><path d="M${x-5} ${y} a5 5 0 1 1 10 0" fill="none" stroke="${K}" stroke-width=".8"/><path d="M${x-5} ${y} v2 M${x+5} ${y} v2" stroke="${K}" stroke-width="1.6"/>`;
+const cmShut=(x,y,w,h,col)=>`<path d="M${x} ${y} V${y+h} H${x-w} V${y+1}Z M${x+w*0} ${y}" fill="${col}" ${S(2)}/>`;
+const cmWin=(x,y,w,h,col)=>`${cmShut(x,y,5,h,col)}${cmShut(x+w+5,y,5,h,col).replace(/H[-\d.]+ V/,m=>m)}${win(x,y,w,h)}`;
+const cmCloth=(x,y,w,h,col)=>`<path d="M${x} ${y} H${x+w} L${x+w} ${y+h} L${x+w*.5} ${y+h-4} L${x} ${y+h}Z" fill="${col}" ${S(1.8)}/><path d="M${x+w*.5} ${y} v${h-3}" stroke="${K}" stroke-width=".8" opacity=".5"/>`;
+const cmBarrel=(x,y)=>`<path d="M${x} ${y} Q${x-3} ${y-9} ${x} ${y-18} H${x+14} Q${x+17} ${y-9} ${x+14} ${y}Z" fill="${C.wood2}" ${S(2.2)}/><path d="M${x-1} ${y-5} H${x+15} M${x-1} ${y-13} H${x+15}" stroke="${K}" stroke-width="1.8"/>`;
+const cmHay=(x,y)=>`<path d="M${x} ${y} L${x+2} ${y-14} L${x+22} ${y-15} L${x+24} ${y}Z" fill="#d9b44a" ${S(2.4)}/><path d="M${x+4} ${y-7} H${x+21} M${x+8} ${y-14} l-1 14 M${x+16} ${y-15} l1 15" stroke="${K}" stroke-width="1.1"/>`;
+const CMN={};
+CMN.cottage=()=>`${halo(100,128,62)}${halo(100,150,36)}${bsh(88)}<g transform="translate(100 184) scale(.86) translate(-100 -184)"><g filter="url(#ink)">
+ ${cmSlate(-2,34,166,202,48,104)}<path d="M-2 105 H202" ${S(3.6)}/>
+ ${cmChim(44,78,32)}${cmChim(88,64,24)}${cmChim(142,78,32)}
+ <path d="M96 52 L98 34 L112 34 L114 52Z" fill="${C.wood}" ${S(2.4)}/><path d="M92 36 L105 22 L118 36Z" fill="${C.roof}" ${S(2.4)}/><path d="M100 42 q5 8 10 0 l-1 -4 h-8z" fill="#b08a3a" ${S(1.6)}/><path d="M105 22 V12" ${S(2)}/>${cage(105,6,.55)}
+ <path d="M8 144 L10 104 H192 L194 144Z" fill="${C.cloth}" ${S(3)}/>
+ ${[10,69,129,192].map(x=>`<path d="M${x} 104 V144" stroke="${C.wood}" stroke-width="5"/><path d="M${x} 104 V144" stroke="${K}" stroke-width="1"/>`).join('')}
+ <path d="M10 104 L69 144 M69 104 L10 144 M129 104 L192 144 M192 104 L129 144" stroke="${C.wood}" stroke-width="3.2"/><path d="M69 124 H129" stroke="${C.wood}" stroke-width="3.2"/>
+ ${hatchP('M100 104 H192 L194 144 H100Z',.35)}
+ ${cmWin(24,108,14,16,C.red)}${cmWin(150,108,14,16,'#2f7a66')}
+ <path d="M86 106 H114 V126 Q100 132 86 126Z" fill="${C.amb}" ${S(2.6)}/><path d="M100 106 V129 M86 117 H114" stroke="${K}" stroke-width="1.6"/>
+ <path d="M4 144 H198" ${S(5)}/><path d="M6 128 H196" ${S(3.4)}/>${Array.from({length:17},(_,i)=>`<path d="M${12+i*11} 128 V144" stroke="${K}" stroke-width="2"/>`).join('')}<path d="M6 128 H196" stroke="${C.wood2}" stroke-width="1.4"/>
+ ${cmCloth(46,129,13,22,C.red)}${cmCloth(138,129,14,24,'#2f7a66')}${cmCloth(18,129,11,18,'#c9a02a')}${cmCloth(166,129,12,20,'#c9a02a')}${cmCloth(76,129,10,16,C.cloth)}
+ <path d="M12 184 L14 144 L190 144 L192 184Z" fill="${C.stone}" ${S(3)}/>${[154,164,174].map((y,r)=>`<path d="M13 ${y} H191" stroke="${K}" stroke-width="1.1"/>${Array.from({length:10},(_,i)=>`<path d="M${22+i*18+(r%2?9:0)} ${y} v-10" stroke="${K}" stroke-width=".9"/>`).join('')}`).join('')}
+ ${hatchP('M102 144 H190 L192 184 H102Z',.55)}
+ ${cmDoor(26,184,20,34,C.red)}${cmCharm(36,146)}${cmDoor(154,184,20,34,'#2f7a66')}${cmCharm(164,146)}
+ <path d="${cmArch(84,184,32,44)}" fill="#3b1c0c" ${S(3.2)}/><path d="M86 184 Q100 160 114 184Z" fill="${C.amb}" opacity=".8"/>${flame(100,181,1.1)}<path d="M84 184 V160 Q84 146 100 140 Q116 146 116 160 V184" fill="none" stroke="${C.iron2}" stroke-width="2.6"/>${cmCharm(100,137)}
+ ${win(54,158,12,14)}${win(136,158,12,14)}
+ ${[[52,152],[148,152]].map(([x,y])=>`<path d="M${x} ${y-8} V${y}" ${S(1.6)}/>${cage(x+(x<100?4:-2),y,.42)}`).join('')}
+ <path d="M200 140 L214 184 L206 184 L194 144Z" fill="${C.wood}" ${S(2.4)}/>${[150,160,170,180].map((y,i)=>`<path d="M${196+i*5} ${y} h10" stroke="${K}" stroke-width="2.6"/>`).join('')}<path d="M194 128 V144 M200 128 V144" ${S(2)}/>
+ <path d="M60 188 L68 168 L76 188" fill="none" ${S(2.4)}/><path d="M60 178 Q68 192 78 178Z" fill="${C.iron2}" ${S(2.2)}/>${flame(68,187,.6)}
+ <path d="M-2 184 L0 164 Q14 158 28 164 L30 184Z" fill="${C.stone}" ${S(2.6)}/>${[170,177].map(y=>`<path d="M0 ${y} H29" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M14 160 L28 164 L30 184 L14 184Z',.55)}<ellipse cx="14" cy="164" rx="14" ry="4" fill="#1b130c" ${S(2.2)}/><path d="M2 164 V138 M26 164 V138" ${S(3)}/><path d="M0 140 L14 128 L28 140Z" fill="${C.roof}" ${S(2.2)}/><path d="M14 140 V154" stroke="${K}" stroke-width="1.2"/><path d="M10 154 H18 L17 161 H11Z" fill="${C.wood2}" ${S(1.6)}/>
+ ${cmBarrel(176,190)}${cmHay(-12,186)}${crow(14,48)}${crow(176,100)}</g></g>`;
+
+
+export const INK_L = { ...W2, cottage: CMN.cottage, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;
