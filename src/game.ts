@@ -1547,7 +1547,7 @@ export class Game {
       }
     }
     if (isP(t.owner) && srcOwner >= 0 && srcOwner !== t.owner && (t.kind === 'bldg' || t.u?.worker)) this.players[t.owner].raidT = 8;
-    if (isP(t.owner) && isP(srcOwner) && this.isEnemy(srcOwner, t.owner)) this.noteHit(t.owner, srcOwner, amt);
+    if (isP(t.owner) && isP(srcOwner) && this.isEnemy(srcOwner, t.owner)) this.noteHit(t.owner, srcOwner, dmg); // damage after armour
     if (t.owner === this.human && srcOwner >= 0 && srcOwner !== this.human) this.onEvent('attacked', { x: t.x, y: t.y, bldg: t.kind === 'bldg', worker: t.u?.worker });
     if (t.hp <= 0 && this.goesDown(t, type, raw)) { this.goDown(t); return; }
     if (t.hp <= 0) this.kill(t, srcOwner, false, srcId);
