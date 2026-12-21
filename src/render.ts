@@ -6,6 +6,7 @@ import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
 import { Gpu } from './gpu';
 import { SETTINGS } from './menu';
+import { Surface, LIFT } from './surface';
 preload();
 
 export const TW = 64, TH = 32;
@@ -21,11 +22,26 @@ function inkOutline(src: HTMLCanvasElement) {
 
 export class Camera {
   x = 0; y = 0; zoom = 1; W = 800; H = 600;
-  toScreen(wx: number, wy: number, wz = 0) { return [((wx - wy) * TW / 2 - this.x) * this.zoom + this.W / 2, ((wx + wy) * TH / 2 - wz * 40 - this.y) * this.zoom + this.H / 2]; }
+  /** the shape of the ground; set once the graphics card is drawing hills (the canvas fallback stays flat) */
+  surf: Surface | null = null;
+  /** Where a point of the world lands on screen. Height lifts it: ground, units, buildings and fx all ride the hills. */
+  toScreen(wx: number, wy: number, wz = 0) {
+    const h = this.surf ? this.surf.height(wx, wy) * LIFT : 0;
+    return [((wx - wy) * TW / 2 - this.x) * this.zoom + this.W / 2, ((wx + wy) * TH / 2 - wz * 40 - h - this.y) * this.zoom + this.H / 2];
+  }
+  /** The ground point under a screen position. With hills the lift is undone by a search (the lifted ground is monotone on screen). */
   toWorld(sx: number, sy: number) {
     const ix = (sx - this.W / 2) / this.zoom + this.x, iy = (sy - this.H / 2) / this.zoom + this.y;
-    const a = ix / (TW / 2), b = iy / (TH / 2);
-    return [(a + b) / 2, (b - a) / 2];
+    const sf = this.surf;
+    if (!sf) { const a = ix / (TW / 2), b = iy / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
+    // on the diagonal c = wx - wy fixed, walk s = wx + wy until the lifted ground meets the screen row
+    const c = ix / (TW / 2) / 1, lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c);
+    let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
+    for (let i = 0; i < 22; i++) {
+      const s = (lo + hi) / 2, h = sf.height((s + c) / 2, (s - c) / 2) * LIFT;
+      if (s * TH / 2 - h < iy) lo = s; else hi = s;
+    }
+    const s = (lo + hi) / 2; return [(s + c) / 2, (s - c) / 2];
   }
   centerOn(wx: number, wy: number) { this.x = (wx - wy) * TW / 2; this.y = (wx + wy) * TH / 2; }
   clamp() {
@@ -72,7 +88,7 @@ export class Renderer {
       const wm = document.createElement('canvas'); wm.width = wm.height = N; const wx = wm.getContext('2d')!; const wi = wx.createImageData(N, N);
       for (let i = 0; i < N * N; i++) { const t = g.terrain[i]; const v = t === T_WATER ? 255 : t === T_SHALLOW ? 150 : 0; wi.data[i * 4] = wi.data[i * 4 + 1] = wi.data[i * 4 + 2] = v; wi.data[i * 4 + 3] = 255; }
       wx.putImageData(wi, 0, 0);
-      gp.init(canvas, this.tex, this.dark, this.glow, this.glowSprites, wm).then(() => { this.gpu = gp; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
+      gp.init(g.surf, canvas, this.tex, this.dark, this.glow, this.glowSprites, wm).then(() => { this.gpu = gp; this.cam.surf = g.surf; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
     }
   }
   makeGlow(kind: string) {
@@ -100,8 +116,16 @@ export class Renderer {
   }
   buildTexture() {
     const c = this.texCtx; const img = c.createImageData(N * TEX, N * TEX); const data = img.data;
-    const S = N * TEX;
+    const S = N * TEX; const sf = this.g.surf, hv = sf.hv, V = sf.V;
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+      // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
+      const hx = px / TEX, hy = py / TEX, ix = Math.min(N - 1, hx | 0), iy = Math.min(N - 1, hy | 0), ux = hx - ix, uy = hy - iy, kk = iy * V + ix;
+      const h00 = hv[kk], h10 = hv[kk + 1], h01 = hv[kk + V], h11 = hv[kk + V + 1];
+      const hh = (h00 * (1 - ux) + h10 * ux) * (1 - uy) + (h01 * (1 - ux) + h11 * ux) * uy;
+      const gx = (h10 - h00) * (1 - uy) + (h11 - h01) * uy, gy = (h01 - h00) * (1 - ux) + (h11 - h10) * ux;
+      let lit = 0.9 + 0.8 * (0.9 * gx + 0.45 * gy) + 0.02 * hh; lit = lit < 0.58 ? 0.58 : lit > 1.38 ? 1.38 : lit;
+      const gm = Math.hypot(gx, gy) / TEX; let ink = 0;
+      if (gm > 0.004) { const dm = Math.abs(hh - Math.floor(hh) - 0.5); ink = 1 - dm / (gm * 1.3); ink = ink < 0 ? 0 : ink * 0.55; }
       // bilinear blend between tile colors for soft transitions
       const fx = px / TEX - 0.5, fy = py / TEX - 0.5; const x0 = Math.max(0, Math.floor(fx)), y0 = Math.max(0, Math.floor(fy));
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
@@ -110,7 +134,7 @@ export class Renderer {
       const k = (py * S + px) * 4;
       for (let ch = 0; ch < 3; ch++) {
         const v = (a[ch] * (1 - tx) + b[ch] * tx) * (1 - ty) + (cc[ch] * (1 - tx) + d[ch] * tx) * ty;
-        data[k + ch] = Math.max(0, Math.min(255, v + noise));
+        data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) + 12 * ink * 0));
       }
       data[k + 3] = 255;
     }
@@ -144,7 +168,7 @@ export class Renderer {
   }
   buildMini() {
     const c = this.miniBase.getContext('2d')!; const img = c.createImageData(N, N);
-    for (let i = 0; i < N * N; i++) { const col = this.tileColor(i); const tr = this.g.trees[i] > 0; if (this.g.terrain[i] === T_BRIDGE) { img.data[i * 4] = 150; img.data[i * 4 + 1] = 110; img.data[i * 4 + 2] = 60; img.data[i * 4 + 3] = 255; continue; } img.data[i * 4] = tr ? 20 : col[0] * 1.2; img.data[i * 4 + 1] = tr ? 50 : col[1] * 1.2; img.data[i * 4 + 2] = tr ? 30 : col[2] * 1.2; img.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < N * N; i++) { const col = this.tileColor(i); const tr = this.g.trees[i] > 0; if (this.g.terrain[i] === T_BRIDGE) { img.data[i * 4] = 150; img.data[i * 4 + 1] = 110; img.data[i * 4 + 2] = 60; img.data[i * 4 + 3] = 255; continue; } const sf = this.g.surf, lv = sf.grade ? sf.grade[i] : 0, k = 1.2 * (0.8 + 0.12 * lv); img.data[i * 4] = tr ? 20 + 6 * lv : col[0] * k; img.data[i * 4 + 1] = tr ? 50 + 8 * lv : col[1] * k; img.data[i * 4 + 2] = tr ? 30 + 6 * lv : col[2] * k; img.data[i * 4 + 3] = 255; }
     c.putImageData(img, 0, 0);
   }
 
@@ -193,8 +217,8 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // visible tile range
     const corners = [cam.toWorld(0, 0), cam.toWorld(cam.W, 0), cam.toWorld(0, cam.H), cam.toWorld(cam.W, cam.H)];
-    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 2);
-    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 4);
+    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 5);
+    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 7);
     const z = cam.zoom;
     // water shimmer
     ctx.globalCompositeOperation = 'lighter';

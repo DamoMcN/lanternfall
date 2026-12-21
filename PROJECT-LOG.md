@@ -262,3 +262,9 @@ Template:
 - Asked (Damon): "merge and export".
 - Shipped: PRs 26 (systems 16-25 + tuning + HQ Common Room), 27 (building windows), 29 (CODE-MAP.md) and 28 (explored-land look, merge conflict resolved) merged into main; fresh exports in /mnt/project-files/exports/ (lanternfall-systems-2026-12-21.html and Windows zip). CODE-MAP fog entry updated.
 - Known: melee cap can read 5 in contact for a moment in the 10-vs-1 test (usually 4); timber runs out in long matches (trees do not regrow yet).
+
+### 2026-12-21 Elevation
+- Asked (Damon): add elevation, "1000x better" than the ChatGPT build; use that build only as reference and write it myself.
+- Decided: a continuous height field (0..3 levels) of terraces joined by slopes, cliffs are steep tiles that become impassable rock, so there are no vertical faces to get wrong. Steepest slope 0.6 levels per tile, which keeps the lifted ground from folding and makes clicking exact (screen position is monotone, so the inverse is a binary search). Bases sit on flat level-1 plateaus, shores slope to the water. Rules: slope speed, +10% / -5% damage per level (melee half), +0.5 sight per level, terrain blocks line of fire, high ground steadies morale, lamps reach a little further from height, buildings need flat ground (range <= 0.4; docks, lamp posts and watchtowers may stand on slopes).
+- Shipped: branch claude/project-thread-vdfv6u. New src/relief.ts and src/surface.ts; the WebGL layer draws one displaced mesh for ground, darkness, water and fog; hillshade and ink contour lines baked into the ground texture; minimap shaded by height. Tested: click round-trip error under 0.0001 tiles over 6000 random points, 8-minute AI-vs-AI match with no errors.
+- Known: the `?canvas` fallback draws flat (rules still use the hills); AI does not seek high ground yet; no cliff face art or sound yet; only checked on Medium maps in a headless browser.

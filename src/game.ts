@@ -4,6 +4,7 @@ import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath, lastCut as pathCut } from './path';
 import { Dark } from './dark';
+import { Surface } from './surface';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
 export interface Ent {
@@ -41,7 +42,7 @@ export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
-  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array;
+  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface;
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
@@ -63,7 +64,7 @@ export class Game {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
     this.mut = opts.mutators; this.difficulty = opts.difficulty;
     const m = generateMap(opts.seed, opts.layout); this.layout = m.layout;
-    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts;
+    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts; this.surf = new Surface(m.grade, m.terrain);
     this.burnt = new Uint8Array(N * N);
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
@@ -330,6 +331,7 @@ export class Game {
       if (this.trees[i] > 0 || this.occ[i]) return { ok: false, why: 'Blocked' };
       if (!this.explored[i] && owner === this.human) return { ok: false, why: 'Unexplored' };
     }
+    if (!b.shore && key !== 'lamppost' && key !== 'watchtower' && this.surf.range(tx, ty, b.size, b.size) > 0.4) return { ok: false, why: 'Ground too steep' };
     if (b.shore) {
       for (let y = ty - 1; y <= ty + b.size; y++) for (let x = tx - 1; x <= tx + b.size; x++) {
         if (x >= tx && x < tx + b.size && y >= ty && y < ty + b.size) continue;
@@ -745,11 +747,11 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) stamp(L, e.x, e.y, e.b!.light * this.bRadMult(e) * evL * nightL * done);
+        if (e.b!.light) stamp(L, e.x, e.y, e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)));
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
-        if (e.u!.light && !e.u!.worker && (e.u!.light >= 4 || e.u!.hero)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, e.u!.light * lm * evL * nightL, 0.9); }
+        if (e.u!.light && !e.u!.worker && (e.u!.light >= 4 || e.u!.hero)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, e.u!.light * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)), 0.9); }
         if (e.u!.dark && (e.u!.dark >= 3)) stamp(D, e.x, e.y, e.u!.dark * evD, 0.9);
       } else if (e.kind === 'obj' && (e.objKind === 'lighthouse') && e.capOwner! >= 0) {
         const f = this.players[e.capOwner!].faction;
@@ -776,10 +778,10 @@ export class Game {
     for (const e of this.list) {
       if (e.dead || e.owner !== h) continue;
       if (e.kind === 'unit') {
-        let s = e.u!.sight * fogMult;
+        let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
         if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !e.u!.light) s = Math.max(3, s * 0.6);
         reveal(e.x, e.y, s);
-      } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) : 3) * fogMult + e.size! / 2);
+      } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) : 3) * fogMult + e.size! / 2 + 0.5 * this.surf.height(e.x, e.y));
     }
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
     // enemies standing in the dark are only seen from close by
@@ -1187,9 +1189,10 @@ export class Game {
       const n = e.nerve || 1;
       let d = 0;
       if (e.flankMorale) { d -= e.flankMorale * 4 * n; e.flankMorale = 0; }
-      let foes = 0, friends = 0;
-      this.near(e.x, e.y, 8, t => { if (t.kind !== 'unit' || t.dead || !t.u!.attack || Math.hypot(t.x - e.x, t.y - e.y) > 8) return; if (this.isEnemy(e.owner, t.owner)) foes++; else if (t.owner === e.owner) friends++; });
+      let foes = 0, friends = 0, fsum = 0;
+      this.near(e.x, e.y, 8, t => { if (t.kind !== 'unit' || t.dead || !t.u!.attack || Math.hypot(t.x - e.x, t.y - e.y) > 8) return; if (this.isEnemy(e.owner, t.owner)) { foes++; fsum += this.surf.height(t.x, t.y); } else if (t.owner === e.owner) friends++; });
       if (foes > friends * 1.5 + 1) d -= 1.5 * n * dt; // outnumbered
+      if (foes) { const adv = this.surf.height(e.x, e.y) - fsum / foes; if (adv > 0.5) d += 0.5 * Math.min(adv, 2) * dt; else if (adv < -0.5) d -= 0.35 * Math.min(-adv, 2) * dt; } // holding the high ground steadies people
       if (this.eff[this.tileOf(e.x, e.y)] < 0.2 && this.players[e.owner].faction === 'L') d -= 0.8 * n * dt; // out in the dark
       if (e.hp < e.maxHp * 0.3) d -= 0.8 * n * dt;
       if (foes === 0) { d += 2 * dt; const L = e.squad ? this.get(e.squad) : undefined; if (e.officer || (L && L.officer)) d += 1 * dt; } // calm: slow recovery, officers steady it
@@ -1416,12 +1419,14 @@ export class Game {
     if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame') return true;
     const x0 = e.x, y0 = e.y, x1 = t.x, y1 = t.y; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
     const ex = this.tileOf(x0, y0), tx = this.tileOf(x1, y1);
+    const hE = this.surf.height(x0, y0) + 0.6, hT = this.surf.height(x1, y1) + 0.6; // eye heights, in levels
     let thick = 0, last = -1;
     for (let k = 1; k < n; k++) {
       const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; const i = this.tileOf(x, y);
       if (i === last) continue; last = i; // samples every half tile, so count each tile once
       if (i === ex || i === tx) continue;
       if (this.terrain[i] === T_ROCK) return false;
+      if (this.surf.height(x, y) > hE + (hT - hE) * k / n + 0.18) return false; // a ridge between shooter and target
       const o = this.occ[i]; if (o) { const b = this.ents.get(o); if (b && b.kind === 'bldg' && b !== t) return false; }
       if (this.trees[i] > 0) { if (++thick >= 2) return false; } else thick = 0; // one tree tile is thin cover, two in a row is a wall
     }
@@ -1441,6 +1446,7 @@ export class Game {
     if (e.owner < 2 && this.players[e.owner].faction === 'L') { if (this.eff[this.tileOf(e.x, e.y)] > 0.5) mult += 0.2; if (this.event?.kind === 'aurora') mult += 0.2; }
     if (e.owner >= 0 && e.owner < 2) mult += 0.1 * this.players[e.owner].research.atk;
     if (this.mut.glassCannons) mult *= 2;
+    mult *= this.elevMult(e, t, atk);
     const fm = this.flankMult(e, t); if (fm > 1) { mult *= fm; t.flankedT = 6; t.flankMorale = (t.flankMorale || 0) + (fm >= FLANK_BACK ? 2 : 1); if (t.owner === this.human || e.owner === this.human) this.fx.push({ kind: 'text', x: t.x, y: t.y, t: 0, life: 0.7, text: fm >= FLANK_BACK ? 'Backstab' : 'Flanked', c: '#ffb347', z: 1 }); }
     e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4; // attacking gives you away for a few seconds
     if (atk.proj) {
@@ -1454,6 +1460,15 @@ export class Game {
       this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.3, c: e.owner < 2 && this.players[e.owner].faction === 'L' ? '#ffd27a' : '#e9eef5' });
     }
   }
+  /** High ground: shooting down hits 10% harder per level, shooting up 5% softer. Melee feels half of it. Air units ignore hills. */
+  elevMult(e: Ent, t: Ent, atk: AttackDef): number {
+    if (e.u?.domain === 'air' || t.u?.domain === 'air') return 1;
+    const d = this.surf.height(e.x, e.y) - this.surf.height(t.x, t.y);
+    if (Math.abs(d) < 0.15) return 1;
+    return Math.max(0.7, Math.min(1.35, 1 + (d > 0 ? d * 0.10 : d * 0.05) * (atk.range < 2 ? 0.5 : 1)));
+  }
+  /** How much higher e stands than the ground at (x, y), in levels. */
+  heightOver(e: Ent, x: number, y: number) { return this.surf.height(e.x, e.y) - this.surf.height(x, y); }
   splash(x: number, y: number, atk: AttackDef, owner: number, mult: number, src: number) {
     const r = atk.splash || 0.5;
     this.near(x, y, r + 2, t => {
@@ -1598,6 +1613,10 @@ export class Game {
     if ((e.nFollow || 0) > 0 && e.fSpeed) sp = Math.min(sp, e.fSpeed * 0.95); // a formation moves at its slowest member's pace
     sp *= dt;
     if (u.domain === 'ground') { const t = this.terrain[this.tileOf(e.x, e.y)]; if (t === T_MARSH || t === T_SHALLOW) sp *= 0.7; else if (t === T_SAND) sp *= 0.9; if (u.woods && this.trees[this.tileOf(e.x, e.y)] > 0) sp *= 0.5; }
+    if (u.domain === 'ground' && e.facing !== undefined) { // hills: slower uphill, a touch faster downhill
+      const sl = this.surf.slope(e.x, e.y, Math.cos(e.facing), Math.sin(e.facing));
+      sp *= sl > 0 ? 1 - Math.min(0.6, sl) * 0.6 : 1 + Math.min(0.6, -sl) * 0.15;
+    }
     if (e.slowT! > 0) { sp *= 0.5; e.slowT! -= dt; }
     return sp;
   }

@@ -3,6 +3,7 @@
 import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, UniformGroup, Matrix, Filter, Rectangle } from 'pixi.js';
 import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
+import { Surface, LIFT } from './surface';
 import { SETTINGS } from './menu';
 
 const VERT = `
@@ -139,7 +140,7 @@ void main() {
 export class Gpu {
   app = new Application(); ready = false;
   world = document.createElement('canvas'); worldCtx = this.world.getContext('2d')!;
-  ground!: Sprite; worldSprite!: Sprite; dark!: Mesh<MeshGeometry, Shader>; glows = new Container();
+  ground!: Mesh<MeshGeometry, Shader> | Mesh; worldSprite!: Sprite; dark!: Mesh<MeshGeometry, Shader>; glows = new Container();
   darkTex!: Texture; glowTex!: Texture; groundTex!: Texture; worldTex!: Texture;
   glowKinds: Record<string, Texture> = {}; pool: Sprite[] = []; used = 0;
   shadows = new Container(); shadowTex!: Texture; spool: Sprite[] = []; sused = 0;
@@ -153,15 +154,17 @@ export class Gpu {
   fog!: Mesh<MeshGeometry, Shader>; weather = new Container(); flashSp!: Sprite; dropTex!: Texture; ringTex!: Texture;
   drops: { sp: Sprite; x: number; y: number; s: number }[] = []; rings: { sp: Sprite; t: number }[] = []; ringAcc = 0;
 
-  async init(host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
+  async init(surf: Surface, host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
     const cv = this.app.canvas; cv.style.cssText = 'position:fixed;inset:0;display:block;pointer-events:none';
     host.parentElement!.insertBefore(cv, host);
     this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'nearest';
-    this.ground = new Sprite(this.groundTex);
     this.darkTex = Texture.from(dark); this.darkTex.source.scaleMode = 'linear';
     this.glowTex = Texture.from(glow); this.glowTex.source.scaleMode = 'linear';
-    const geom = new MeshGeometry({ positions: new Float32Array([0, 0, N, 0, N, N, 0, N]), uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+    // one mesh for the whole map, shared by the ground, the darkness, the water and the fog: a grid with a vertex at every
+    // tile corner, each pushed up the screen by its height (lifting a point h levels = sliding it -0.75*LIFT/24*h tiles along both axes)
+    const geom = this.terrainGeom(surf);
+    this.ground = new Mesh({ geometry: geom, texture: this.groundTex });
     const shader = Shader.from({ gl: { vertex: VERT, fragment: FRAG }, resources: { uDark: this.darkTex.source, uGlow: this.glowTex.source, u: this.uni } });
     this.dark = new Mesh({ geometry: geom, shader });
     // water
@@ -186,6 +189,20 @@ export class Gpu {
     this.makeWorld(window.innerWidth, window.innerHeight);
     this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
     this.ready = true;
+  }
+  terrainGeom(surf: Surface) {
+    const V = N + 1, pos = new Float32Array(V * V * 2), uv = new Float32Array(V * V * 2), k = LIFT / 32;
+    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
+      const i = (y * V + x) * 2, h = surf.hv[y * V + x];
+      pos[i] = x - k * h; pos[i + 1] = y - k * h; uv[i] = x / N; uv[i + 1] = y / N;
+    }
+    // each tile splits along the corner (x+1,y) to (x,y+1), the same diagonal Surface.height uses
+    const idx = new Uint32Array(N * N * 6); let q = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const a = y * V + x, b = a + 1, c = a + V, d = c + 1;
+      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c;
+    }
+    return new MeshGeometry({ positions: pos, uvs: uv, indices: idx });
   }
   makeWorld(w: number, h: number) {
     this.world.width = w; this.world.height = h;
@@ -271,8 +288,8 @@ export class Gpu {
     if (groundDirty) this.groundTex.source.update();
     if (overlaysDirty) { this.darkTex.source.update(); this.glowTex.source.update(); }
     this.worldTex.source.update();
-    const [a, b, c, d, e, f] = tile, k = this.groundTex.width / N;
-    this.ground.setFromMatrix(new Matrix(a / k, b / k, c / k, d / k, e, f));
+    const [a, b, c, d, e, f] = tile;
+    this.ground.setFromMatrix(new Matrix(a, b, c, d, e, f));
     this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.fog.setFromMatrix(new Matrix(a, b, c, d, e, f));
     this.gradeU.uniforms.uTime = time;
     this.uni.uniforms.uTime = time;
