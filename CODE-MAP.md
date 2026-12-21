@@ -11,6 +11,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 | `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table). |
 | `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). |
 | `src/behaviour.ts` | Behaviour tab: per-category unit rules (`CATS`, `catOf`, `defaultRules`). |
+| `src/relief.ts`, `src/surface.ts` | Elevation: `makeRelief` builds the hills and cliffs at map generation; `Surface` is the height field shared by rules and drawing. |
 | `src/map.ts`, `src/path.ts` | Map generation (`MAP_SIZES`, `LAYOUTS`, tile types) and pathfinding. |
 | `src/render.ts` | All canvas drawing (`Renderer.draw()`), `drawShape()` for classic unit art, `bldgPic/unitPic` for UI portraits. |
 | `src/gpu.ts` | PixiJS layer (ground, fog/darkness shaders, glows). `?canvas` turns it off. |
@@ -68,6 +69,12 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 
 **Gloam / Taken / map events**
 - `dark.ts` `Dark.place/update/sendPack/updateStalkers/updatePits`; consts `SWARM_CAP`, `BLOOD_PACK_EVERY`. Game side: `updateEvents`, `updateObjective`, `updateSnatch`, `updateLeviathan`, `updateZones`, `updateFire`.
+
+**Elevation (hills, cliffs, high ground)**
+- `relief.ts` `makeRelief` (called at the end of `map.ts` generate): height field `grade` 0..3 levels as terraced shelves joined by slopes, symmetric between the two sides, bases flat on level 1, shores slope to the water, cliffs = steep tiles turned into `T_ROCK` (`GenMap.cliffs`). Consts `MAX_GRADE`, `MAX_STEP=0.6` (steepest grade change per tile).
+- `surface.ts` `Surface` (`game.surf`): corner heights `hv`, `height(x,y)`, `slope`, `range` (footprint flatness), `level` per tile. `LIFT=24` px per level at zoom 1. Corner steps are clamped to 0.6 so the lifted ground never folds.
+- Rules in `game.ts`: slope speed in `unitSpeed`, `elevMult` (+10%/-5% damage per level, melee half, air ignores), `heightOver`, sight +0.5/level in `computeVis`, `lineOfFire` blocked by terrain above the eye line, morale steadier on high ground (`moraleTick`), lamp radius x(1+0.05*height) in `computeLight`, `canPlace` rejects footprints with `surf.range > 0.4` ("Ground too steep").
+- Drawing: `Camera.toScreen` subtracts the lift, `Camera.toWorld` undoes it by binary search (only when `cam.surf` is set, i.e. WebGL on; the `?canvas` fallback draws flat but still plays with hills). `gpu.ts` `terrainGeom` builds one displaced (N+1)^2 mesh shared by ground, darkness, water and fog. `render.ts` `buildTexture` bakes hillshade (light from upper left) and an ink contour on each slope midline; `buildMini` shades the minimap by height.
 
 ## Render layers (`Renderer.draw`)
 Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings via `drawBuilding`/`drawBldgArt`, units via `drawUnit`) -> darkness/fog -> glows (`drawEmissive`, `drawEyes`, `drawMotes`) -> fx/projectiles/zones -> HP bars, rank, queues -> minimap (`drawMinimap`). Placement/targeting overlays near the end. `drawLevel` shows building level add-ons, `drawTower/drawSpire` special buildings.

@@ -1,3 +1,4 @@
+import { makeRelief } from './relief';
 // Map generation: 2-player rotationally symmetric worlds in several layouts (strait, rivers, lakes, isles, highlands)
 // Maps were 128x128 until 2026-12-16; Damon asked for about 3x. SCALE stretches the old 128-tile layout numbers.
 // Skirmish picks Large (384, default), Medium (256) or Small (128, the old size); call setMapSize before generating or starting a game.
@@ -39,7 +40,7 @@ export function fbm(rng: RNG, size: number, cells: number[], weights: number[]) 
 
 export interface MapObj { kind: string; x: number; y: number; data?: any }
 export interface GenMap {
-  terrain: Uint8Array; trees: Float32Array; deco: Uint8Array; height: Float32Array;
+  terrain: Uint8Array; trees: Float32Array; deco: Uint8Array; height: Float32Array; grade: Float32Array; cliffs: number;
   starts: { x: number; y: number }[]; objs: MapObj[]; layout: string;
 }
 export const T_BRIDGE = 7;
@@ -289,13 +290,15 @@ export function generateMap(seed: number, layoutPick = 'random'): GenMap {
   for (let k = 0; k < 10 && !linked(); k++) bridgeRoute(rng.range(30, 98) * SCALE, rng.range(30, 98) * SCALE);
   // keep base areas clear of anything the bridging touched
   for (const s of starts) clearArea(terrain, trees, s.x, s.y, 7, true);
+  // hills: terraced ground with slopes and a few cliffs (turns some tiles to rock, so it runs after bridging)
+  const relief = makeRelief(seed, terrain, trees, starts, objs.map(o => ({ x: o.x, y: o.y, r: o.kind === 'seep' || o.kind === 'ore' ? 2 : 3.5 })), linked);
   // spin and flip the whole map so bases land in different corners
   const rot = rng.int(0, 3), flip = rng.next() < 0.5;
   const tf = (x: number, y: number): [number, number] => { let a = x, b = y; if (flip) [a, b] = [b, a]; for (let k = 0; k < rot; k++) [a, b] = [N - 1 - b, a]; return [a, b]; };
   const re = <T extends Uint8Array | Float32Array>(arr: T): T => { const out = new (arr.constructor as any)(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [a, b] = tf(x, y); out[b * N + a] = arr[y * N + x]; } return out; };
   const tfP = (q: { x: number; y: number }) => { const fx = Math.floor(q.x), fy = Math.floor(q.y); const [a, b] = tf(fx, fy); return { x: a + (q.x - fx), y: b + (q.y - fy) }; };
   return {
-    terrain: re(terrain), trees: re(trees), deco: re(deco), height: re(height), layout,
+    terrain: re(terrain), trees: re(trees), deco: re(deco), height: re(height), grade: re(relief.grade), cliffs: relief.cliffs, layout,
     starts: starts.map(tfP), objs: objs.map(o => ({ ...o, ...tfP(o) })),
   };
 }
