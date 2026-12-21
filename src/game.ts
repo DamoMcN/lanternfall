@@ -38,6 +38,7 @@ export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightn
 export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
 
 export const PROMOTE_RANK = 3, DOWN_CHANCE = 0.7, DOWN_TIME = 90, HEAL_TIME = 20;
+export const OFFICER_LIGHT = 4; // officers always carry a torch of at least this radius
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
@@ -751,7 +752,7 @@ export class Game {
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
-        if (e.u!.light && !e.u!.worker && (e.u!.light >= 4 || e.u!.hero)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, e.u!.light * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)), 0.9); }
+        if (this.hasLantern(e)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, this.lightOf(e) * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)), 0.9); }
         if (e.u!.dark && (e.u!.dark >= 3)) stamp(D, e.x, e.y, e.u!.dark * evD, 0.9);
       } else if (e.kind === 'obj' && (e.objKind === 'lighthouse') && e.capOwner! >= 0) {
         const f = this.players[e.capOwner!].faction;
@@ -779,7 +780,7 @@ export class Game {
       if (e.dead || e.owner !== h) continue;
       if (e.kind === 'unit') {
         let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
-        if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !e.u!.light) s = Math.max(3, s * 0.6);
+        if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !this.lightOf(e)) s = Math.max(3, s * 0.6);
         reveal(e.x, e.y, s);
       } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) : 3) * fogMult + e.size! / 2 + 0.5 * this.surf.height(e.x, e.y));
     }
@@ -1240,7 +1241,9 @@ export class Game {
   // ------------------------------------------------------------ lantern modes and stealth
   /** Open = full light, Hooded = a small light, Out = none (hidden in the dark, but the dark hurts). Only lantern carriers have modes. */
   lanternK(e: Ent): number { return e.lmode === 'out' ? 0 : e.lmode === 'hooded' ? 0.4 : 1; }
-  hasLantern(e: Ent) { return e.kind === 'unit' && !e.u!.worker && !!e.u!.light && (e.u!.light >= 4 || !!e.u!.hero) && e.owner < 2 && this.players[e.owner].faction === 'L'; }
+  /** Light radius a unit carries. Officers always carry a torch (OFFICER_LIGHT at least), even when their unit type has no lamp. */
+  lightOf(e: Ent): number { const l = e.u!.light || 0; return e.officer && e.owner < 2 && this.players[e.owner].faction === 'L' ? Math.max(l, OFFICER_LIGHT) : l; }
+  hasLantern(e: Ent) { return e.kind === 'unit' && !e.u!.worker && e.owner < 2 && this.players[e.owner].faction === 'L' && (!!e.officer || (!!e.u!.light && (e.u!.light >= 4 || !!e.u!.hero))); }
   setLantern(ids: number[], mode: 'open' | 'hooded' | 'out') { let n = 0; for (const id of ids) { const e = this.get(id); if (e && e.owner === this.human && this.hasLantern(e)) { e.lmode = mode; n++; } } if (n) { this.lightTimer = 0; } return n; }
   /** Stealth: in any light you can be seen by anyone whose sight reaches. In the dark you are only spotted within 3 tiles (scouts 4.5), or for a few seconds after you attack. */
   spotRange(e: Ent) { return e.key === 'scout' ? 4.5 : 3; }

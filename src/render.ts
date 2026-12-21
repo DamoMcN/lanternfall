@@ -379,7 +379,7 @@ export class Renderer {
     for (const e of g.list) {
       if (e.dead) continue;
       if (e.kind === 'bldg' && e.built && e.b!.light && g.players[e.owner].faction === 'L') lamps.push(e.x, e.y, e.b!.light * g.bRadMult(e) * 1.5);
-      else if (e.kind === 'unit' && e.u!.light && e.u!.light >= 3) lamps.push(e.x, e.y, e.u!.light * 1.3);
+      else if (e.kind === 'unit' && g.lightOf(e) >= 3) lamps.push(e.x, e.y, g.lightOf(e) * 1.3);
       else if (e.kind === 'obj' && e.objKind === 'lighthouse' && e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') lamps.push(e.x, e.y, 10);
     }
     if (!lamps.length) return;
@@ -893,7 +893,7 @@ export class Renderer {
   drawEmissive(minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, z = this.cam.zoom;
     // lamp-carrying units bunched together share their glow, so a crowd doesn't stack into a white blob
-    const lamps = g.list.filter(e => !e.dead && e.kind === 'unit' && e.u!.light && e.owner < 2 && g.players[e.owner].faction === 'L');
+    const lamps = g.list.filter(e => !e.dead && e.kind === 'unit' && g.lightOf(e) && e.owner < 2 && g.players[e.owner].faction === 'L');
     const crowd = new Map<number, number>();
     for (const a of lamps) { let n = 0; for (const b of lamps) if (b !== a && Math.abs(b.x - a.x) < 2 && Math.abs(b.y - a.y) < 2 && Math.hypot(b.x - a.x, b.y - a.y) < 2) n++; crowd.set(a.id, n); }
     for (const e of g.list) {
@@ -908,7 +908,7 @@ export class Renderer {
         const f = e.owner < 2 ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
         const [px, py] = this.cam.toScreen(e.x, e.y, air ? 1.2 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + e.id * 7);
-        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); const lk = g.hasLantern(e) ? g.lanternK(e) : 1; if (lk > 0) this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) * lk : 14) * flick, 'amber', (e.u!.light ? 0.85 * share : 0.3) * (lk < 1 ? 0.7 : 1)); }
+        if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); const lk = g.hasLantern(e) ? g.lanternK(e) : 1; if (lk > 0) this.glowAt(px, py - e.u!.size * 30 * z, (g.lightOf(e) ? 14 + g.lightOf(e) * 10 * (0.6 + 0.4 * share) * lk : 14) * flick, 'amber', (g.lightOf(e) ? 0.85 * share : 0.3) * (lk < 1 ? 0.7 : 1)); }
         else if (f === 'G') this.glowAt(px, py - e.u!.size * 30 * z, 12 + (e.u!.dark || 0) * 4, 'lure', 0.35);
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);

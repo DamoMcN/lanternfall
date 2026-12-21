@@ -49,6 +49,7 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 
 **People, ranks, officers**
 - `Ent.name/rank/xp/officer`; `promote`, `canPromote`, `upgradeUnits` (barracks upgrade into level 2/3 forms, keeps name and rank).
+- Officers always carry a torch: `lightOf(e)` (min radius `OFFICER_LIGHT=4`, exported const near top of game.ts) is used by `computeLight`, `hasLantern`, and the render glow/shadow code, so lantern modes (open/hooded/out) apply to them too.
 - `PROMOTE_RANK=3` (officer needs rank 3). XP/rank gain is in `kill`.
 
 **Lantern modes / stealth**
