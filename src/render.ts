@@ -1,5 +1,5 @@
 // Isometric canvas renderer
-import { Game, Ent, Order } from './game';
+import { Game, Ent, Order, Folk } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
@@ -259,6 +259,10 @@ export class Renderer {
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: e.x + e.y, f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: e.x + e.y + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
+    for (const f of g.folk) { // townsfolk: small uncontrolled people around work and comfort buildings
+      if (!inView(f as any)) continue; const ti = g.tileOf(f.x, f.y); if (f.owner !== g.human && !g.vis[ti]) continue; if (!g.explored[ti]) continue;
+      draws.push({ d: f.x + f.y + 0.55, f: gpu ? () => this.dynDraw('f' + f.id, f.x, f.y, 22, 40, 12, () => this.drawFolk(f)) : () => this.drawFolk(f) });
+    }
     // formation rings: the safe area each of your bearers holds
     for (const e of g.list) {
       if (e.dead || e.kind !== 'unit' || !e.u!.bearer || e.owner !== g.human || !inView(e)) continue;
@@ -478,6 +482,28 @@ export class Renderer {
     c.strokeStyle = hex('#b8782a', 0.35 + 0.15 * Math.sin(t * 1.5 + e.id)); c.lineWidth = 1.6 * z; c.beginPath(); c.ellipse(px - 4 * z, py - 2 * z, 9 * z, 3.6 * z, 0, Math.PI * 1.1, Math.PI * 1.8); c.stroke(); // dull sheen
     for (let k = 0; k < 2; k++) { const ph = (t * 0.35 + k * 0.5 + e.id * 0.13) % 1; const bx = px + (k ? 7 : -8) * z, by = py + (k ? 1 : -1) * z; c.strokeStyle = hex('#8a6a3a', 0.6 * (1 - ph)); c.lineWidth = 1 * z; c.beginPath(); c.arc(bx, by - ph * 3 * z, (1.5 + 3 * ph) * z, 0, Math.PI * 2); c.stroke(); }
     for (let k = 0; k < 2; k++) { const ph = (t * 0.2 + k / 2 + e.id * 0.07) % 1; c.fillStyle = `rgba(40,34,30,${0.35 * (1 - ph)})`; c.beginPath(); c.arc(px + 3 * z + Math.sin(ph * 5 + k) * 3 * z, py - 4 * z - ph * 26 * z, (3 + ph * 7) * z, 0, Math.PI * 2); c.fill(); }
+  }
+  /** A townsperson: a small inked figure in a long coat, with the tool of their trade, and a little work animation. */
+  drawFolk(f: Folk) {
+    const c = this.ctx, z = this.cam.zoom, t = this.t; const [px, py] = this.cam.toScreen(f.x, f.y);
+    const moving = f.wait <= 0, ph = t * (f.state === 'flee' ? 14 : 7) + f.phase, bob = moving ? Math.abs(Math.sin(ph)) * 1.6 * z : 0, dir = Math.cos(f.face) >= 0 ? 1 : -1;
+    const coat = ({ jack: '#6a4a2a', tar: '#2e2a26', miner: '#5a5a58', patron: '#7a3a2e', priest: '#d8cba8', nurse: '#cfc6b4' } as Record<string, string>)[f.kind] || '#6a4a2a';
+    const hat = ({ jack: '#3a2a1a', tar: '#15100c', miner: '#8a7a50', patron: '#2f3340', priest: '#cfc6b4', nurse: '#e6dccb' } as Record<string, string>)[f.kind] || '#2f3340';
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(px, py + 1 * z, 6 * z, 2.6 * z, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#15100c'; c.lineWidth = 1.3 * z; c.lineJoin = 'round';
+    const top = py - 17 * z - bob;
+    if (moving) { const sw = Math.sin(ph) * 2.2 * z; c.beginPath(); c.moveTo(px - 1.5 * z, py - 6 * z); c.lineTo(px - 1.5 * z + sw, py); c.moveTo(px + 1.5 * z, py - 6 * z); c.lineTo(px + 1.5 * z - sw, py); c.stroke(); }
+    c.fillStyle = coat; c.beginPath(); c.moveTo(px - 4 * z, py - 2 * z - bob * 0.3); c.lineTo(px - 3 * z, top + 5 * z); c.lineTo(px + 3 * z, top + 5 * z); c.lineTo(px + 4 * z, py - 2 * z - bob * 0.3); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#d9b99a'; c.beginPath(); c.arc(px, top + 3.2 * z, 2.7 * z, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = hat; c.beginPath(); c.ellipse(px, top + 1.6 * z, 4.6 * z, 1.5 * z, 0, 0, Math.PI * 2); c.fill(); c.stroke(); c.fillRect(px - 2 * z, top - 2 * z, 4 * z, 3.4 * z); c.strokeRect(px - 2 * z, top - 2 * z, 4 * z, 3.4 * z);
+    // tool, swung when working
+    const swing = f.state === 'work' ? Math.sin(t * 9 + f.phase) * 0.7 : 0.25; const hx = px + dir * 3.5 * z, hy = top + 8 * z;
+    c.strokeStyle = '#15100c'; c.lineWidth = 1.6 * z; c.beginPath(); c.moveTo(hx, hy);
+    const tl = f.kind === 'jack' ? 9 : f.kind === 'miner' ? 9 : f.kind === 'tar' ? 12 : f.kind === 'priest' ? 8 : 5;
+    const ex = hx + dir * Math.cos(-1.1 + swing * dir) * tl * z, ey = hy + Math.sin(-1.1 + swing * dir) * tl * z; c.lineTo(ex, ey); c.stroke();
+    if (f.kind === 'jack' || f.kind === 'miner') { c.fillStyle = '#9aa0a8'; c.fillRect(ex - 2 * z, ey - 1.5 * z, 4 * z, 2.4 * z); }
+    else if (f.kind === 'priest' || f.kind === 'nurse') { c.fillStyle = '#f2a541'; c.beginPath(); c.arc(ex, ey, 1.8 * z, 0, Math.PI * 2); c.fill(); }
+    else if (f.kind === 'patron') { c.fillStyle = '#c9a34a'; c.fillRect(ex - 1.5 * z, ey - 2 * z, 3 * z, 3.4 * z); }
   }
   drawHole(h: any) {
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(h.x, h.y);

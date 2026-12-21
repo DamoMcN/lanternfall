@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Resource buildings (Lumber Camp, Oil Rendery, Mine), tree regrowth, grimmer tar pits, townsfolk around work/comfort buildings, officers always carry a torch
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -38,6 +39,9 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
+- Farmers as townsfolk / food redesign (waiting on Damon's food decision)
+- AI builds Lumber Camp / Rendery / Mine
+- Rocky badlands biome with metal, Outposts, charcoal faction (Damon's idea, later)
 - 3-4 sides on one map (more AIs) for the Large map
 - Map look: animated water, ground detail; better terrain (cliffs, chokepoints); last swarm holes to caves
 - Campaign: one persistent map across ~4 regions [[campaign]]
