@@ -123,7 +123,7 @@ export class Renderer {
       const h00 = hv[kk], h10 = hv[kk + 1], h01 = hv[kk + V], h11 = hv[kk + V + 1];
       const hh = (h00 * (1 - ux) + h10 * ux) * (1 - uy) + (h01 * (1 - ux) + h11 * ux) * uy;
       const gx = (h10 - h00) * (1 - uy) + (h11 - h01) * uy, gy = (h01 - h00) * (1 - ux) + (h11 - h10) * ux;
-      let lit = 1 + 1.25 * (0.9 * gx + 0.45 * gy) + 0.04 * hh; lit = lit < 0.58 ? 0.58 : lit > 1.38 ? 1.38 : lit;
+      let lit = 0.9 + 0.8 * (0.9 * gx + 0.45 * gy) + 0.02 * hh; lit = lit < 0.58 ? 0.58 : lit > 1.38 ? 1.38 : lit;
       const gm = Math.hypot(gx, gy) / TEX; let ink = 0;
       if (gm > 0.004) { const dm = Math.abs(hh - Math.floor(hh) - 0.5); ink = 1 - dm / (gm * 1.3); ink = ink < 0 ? 0 : ink * 0.55; }
       // bilinear blend between tile colors for soft transitions
