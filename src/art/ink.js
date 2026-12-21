@@ -630,16 +630,16 @@ CMN.house1=()=>`${halo(100,150,34)}${bsh(62)}<g filter="url(#ink)">
 // level 2: a two-family timber house, crowded but standing
 CMN.house2=()=>`${halo(100,140,50)}${bsh(80)}<g filter="url(#ink)">
  <path d="M96 100 L98 58 L114 56 L116 104Z" fill="${C.stone}" ${S(2.6)}/>${[66,78,90].map(y=>`<path d="M97 ${y} H115" stroke="${K}" stroke-width="1"/>`).join('')}<path d="M92 58 H120" ${S(3)}/>${smoke(106,52)}${smoke(111,28)}
- <path d="M26 184 L30 118 L174 116 L178 184Z" fill="${C.cloth}" ${S(3)}/>
+ <path d="M26 184 L30 118 L174 116 L178 184Z" fill="#a89470" ${S(3)}/><path d="M36 128 L60 124 M120 126 L168 124 M40 170 L66 166 M138 172 L170 168" stroke="${K}" stroke-width="1.2" opacity=".5"/>
  ${[30,78,128,174].map(x=>`<path d="M${x} 118 V184" stroke="${C.wood}" stroke-width="5"/>`).join('')}<path d="M30 118 L78 184 M78 118 L30 184 M128 118 L174 184 M174 118 L128 184" stroke="${C.wood}" stroke-width="2.8" opacity=".85"/><path d="M30 150 H174" stroke="${C.wood}" stroke-width="3.2"/>
  <path d="M40 124 L62 130 L58 142 L38 138Z M142 134 L166 128 L168 142 L146 146Z" fill="#7a6a58" opacity=".8"/>
  ${hatchP('M102 117 L174 116 L178 184 L102 184Z',.45)}
- <path d="M12 122 L100 58 L190 120 L174 120 L100 72 L28 124Z" fill="${C.roof}" ${S(3)}/><path d="M28 124 L100 72 L174 120Z" fill="${C.roof}" ${S(2.4)}/>
- ${[0,1,2,3].map(r=>`<path d="M${40+r*4} ${112-r*10} H${160-r*4}" stroke="${K}" stroke-width="1.1" opacity=".7"/>`).join('')}${hatchP('M100 72 L174 120 L100 120Z',.5)}
- <path d="M52 112 L74 92 L92 106 L72 114Z" fill="#8a7640" ${S(2.2)}/><path d="M128 100 L150 112 L134 120 L118 108Z" fill="#8a7640" ${S(2.2)}/>${[[60,104],[70,100],[138,108]].map(([x,y])=>`<path d="M${x} ${y} l3 7" stroke="${K}" stroke-width="1"/>`).join('')}
+ <path d="M12 122 L100 58 L190 120 L174 120 L100 72 L28 124Z" fill="#8a7640" ${S(3)}/><path d="M28 124 L100 72 L174 120Z" fill="#8a7640" ${S(2.4)}/>
+ ${[0,1,2,3].map(r=>`<path d="M${40+r*4} ${112-r*10} L${44+r*4} ${116-r*10} M${60+r*5} ${112-r*10} L${64+r*5} ${116-r*10} M${90+r*3} ${112-r*10} L${94+r*3} ${116-r*10} M${130-r*4} ${112-r*10} L${134-r*4} ${116-r*10}" stroke="${K}" stroke-width="1.2" opacity=".7"/>`).join('')}${hatchP('M100 72 L174 120 L100 120Z',.5)}
+ <path d="M52 112 L74 92 L92 106 L72 114Z" fill="${C.roof}" ${S(2.2)}/><path d="M128 100 L150 112 L134 120 L118 108Z" fill="${C.roof}" ${S(2.2)}/><path d="M104 96 Q114 90 124 98" stroke="#4f7a2c" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/>${[[60,104],[70,100],[138,108]].map(([x,y])=>`<path d="M${x} ${y} l3 7" stroke="${K}" stroke-width="1"/>`).join('')}
  <path d="M12 122 L8 132 M190 120 L194 130" ${S(2)}/>
- ${cmWin(44,126,13,14,'#6a5a44')}${cmWin(142,126,13,14,'#3d5e56')}
- ${cmDoor(60,184,19,34,'#8a3a22')}${cmCharm(69,148)}${cmDoor(122,184,19,34,'#3d5e56')}${cmCharm(131,148)}
+ ${cmWin(44,126,13,14,'#5a4a38')}${cmWin(142,126,13,14,'#5a4a38')}
+ ${cmDoor(60,184,19,34,'#6a4a30')}${cmCharm(69,148)}${cmDoor(122,184,19,34,'#4a6a60')}${cmCharm(131,148)}
  <path d="M60 184 H79 M122 184 H141" stroke="${K}" stroke-width="0"/>
  <path d="M84 184 V160 H100 V184Z" fill="${C.wood}" ${S(2.2)}/><path d="M84 160 L100 176 M100 160 L84 176" stroke="${K}" stroke-width="1" opacity=".6"/>
  ${win(104,160,12,12)}
