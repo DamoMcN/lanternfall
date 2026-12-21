@@ -1773,7 +1773,8 @@ export class Game {
       let danger = 0, dx = 0, dy = 0;
       this.near(f.x, f.y, 7, m => { if (m.kind === 'unit' && !m.dead && m.owner !== f.owner && !m.down && m.u!.attack) { const d = Math.hypot(m.x - f.x, m.y - f.y); if (d < 7) { danger = Math.max(danger, 7 - d); dx += m.x - f.x; dy += m.y - f.y; if (d < 1.4 && Math.random() < dt * 1.5) danger = 99; } } });
       if (danger >= 99) { this.folk.splice(k, 1); b.folkT = Math.max(b.folkT || 0, this.time + FOLK_RESPAWN); this.sanityShock(f.x, f.y, f.owner, 1.5, 6); this.onEvent('sfx', { name: 'hit', x: f.x, y: f.y }); continue; }
-      const hq = this.nearestOwnBldg(f as any, h => h.b!.role === 'hq');
+      // only look up the HQ when running or arriving there (a full building scan, too costly for every townsperson every frame)
+      const hq = danger > 0 || f.state === 'flee' ? this.nearestOwnBldg(f as any, h => h.b!.role === 'hq') : undefined;
       if (danger > 0 && hq) { f.state = 'flee'; f.tx = hq.x; f.ty = hq.y; f.wait = 0; }
       else if (f.state === 'flee') { f.state = 'walk'; f.wait = 0; this.folkPick(f, b); }
       let sp = f.state === 'flee' ? 3.2 : 1.1;
