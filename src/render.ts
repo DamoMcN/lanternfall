@@ -130,18 +130,34 @@ export class Renderer {
       const fx = px / TEX - 0.5, fy = py / TEX - 0.5; const x0 = Math.max(0, Math.floor(fx)), y0 = Math.max(0, Math.floor(fy));
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
       const a = this.tileColor(y0 * N + x0), b = this.tileColor(y0 * N + x1), cc = this.tileColor(y1 * N + x0), d = this.tileColor(y1 * N + x1);
+      // big soft patches (mossy, dry, bare) so wide flat ground doesn't read as one flat colour
+      const pa = Math.sin(hx * 0.21 + Math.sin(hy * 0.17) * 1.7) * Math.sin(hy * 0.19 + Math.sin(hx * 0.13) * 1.9), pb = Math.sin(hx * 0.071 + 1.3) * Math.sin(hy * 0.083 - 0.7);
+      const pm = 1 + 0.075 * pa + 0.05 * pb, pg = 1 + 0.06 * pa - 0.04 * pb;
       const n = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1; const noise = (n < 0 ? n + 1 : n) * 14 - 7;
       const k = (py * S + px) * 4;
       for (let ch = 0; ch < 3; ch++) {
         const v = (a[ch] * (1 - tx) + b[ch] * tx) * (1 - ty) + (cc[ch] * (1 - tx) + d[ch] * tx) * ty;
-        data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) + 12 * ink * 0));
+        data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) * (ch === 1 ? pg : pm)));
       }
       data[k + 3] = 255;
     }
     c.putImageData(img, 0, 0);
+    // worn tracks radiating from each base, and a trodden yard around the hall
+    { let sd = (this.g.starts[0] ? (this.g.starts[0].x * 73 + this.g.starts[0].y * 131) | 0 : 7) + 11; const rnd = () => ((sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296);
+      for (const st of this.g.starts) {
+        c.fillStyle = 'rgba(112,88,54,0.30)'; c.beginPath(); c.ellipse(st.x * TEX, st.y * TEX, 6.5 * TEX, 4.5 * TEX, 0, 0, Math.PI * 2); c.fill();
+        for (let k = 0; k < 3; k++) {
+          let a = rnd() * Math.PI * 2, x = st.x, y = st.y; c.strokeStyle = 'rgba(104,82,50,0.42)'; c.lineWidth = TEX * 1.05; c.lineCap = 'round'; c.beginPath(); c.moveTo(x * TEX, y * TEX);
+          const len = 12 + rnd() * 12; for (let u = 0; u < len; u += 1.5) { a += (rnd() - 0.5) * 0.5; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5; const ti = Math.floor(y) * N + Math.floor(x); if (ti < 0 || ti >= N * N || this.g.terrain[ti] !== T_GRASS && this.g.terrain[ti] !== T_DIRT) break; c.lineTo(x * TEX, y * TEX); }
+          c.stroke();
+        }
+      }
+    }
     // details: grass tufts, flowers, pebbles, foam
     for (let i = 0; i < N * N; i++) {
       const t = this.g.terrain[i], x = (i % N) * TEX, y = ((i / N) | 0) * TEX, d = this.g.deco[i];
+      if (t === T_GRASS && d % 61 === 7 && this.g.trees[i] === 0) { const lx = x + 1, ly = y + 3 + (d % 3); c.fillStyle = 'rgba(14,10,8,0.55)'; c.fillRect(lx + 1, ly + 2, 7, 2); c.fillStyle = '#6a4a2c'; c.fillRect(lx, ly, 7, 2); c.fillStyle = '#8a6a44'; c.fillRect(lx, ly, 7, 1); c.fillStyle = '#c9a56a'; c.fillRect(lx + 6, ly, 1, 2); }
+      if (t === T_GRASS && d % 47 === 3) { c.fillStyle = 'rgba(70,64,60,0.85)'; c.fillRect(x + 2, y + 4, 3, 2); c.fillStyle = 'rgba(120,114,104,0.9)'; c.fillRect(x + 2, y + 4, 2, 1); }
       if (ink() && t === T_GRASS) { // inked grass ticks and bright little flowers
         if (d % 3 === 0) { c.strokeStyle = 'rgba(22,36,14,0.4)'; c.lineWidth = 0.7; c.beginPath();
         const gx = x + (d % 5) + 1.5, gy = y + ((d >> 2) % 4) + 4.5; c.moveTo(gx - 1.5, gy - 3); c.lineTo(gx, gy); c.lineTo(gx + 1, gy - 3.5); c.stroke(); }
@@ -237,7 +253,7 @@ export class Renderer {
       if (!g.explored[i]) continue;
       if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => g.cliffMask[i] ? this.drawCliff(x, y, i) : this.drawRock(x, y, i) });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
@@ -443,6 +459,28 @@ export class Renderer {
         c.fillStyle = '#2a2a32'; c.beginPath(); c.moveTo(qx + w * 0.6, qy - h * 0.7); c.lineTo(qx + w, qy - h * 0.1); c.lineTo(qx + w * 0.5, qy + w * 0.35); c.lineTo(qx + w * 0.1, qy - h * 0.45); c.closePath(); c.fill();
         if ((d + k) % 4 === 0) { c.fillStyle = '#3a5a3a'; c.fillRect(qx - w * 0.4, qy - h * 0.85, w * 0.5, 2); }
       }
+    });
+    if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
+    this.blit(sp, px, py, this.cam.zoom);
+  }
+  /** A face of cliff: a tall layered slab of rock standing on the slope, ink-outlined, lit from the upper left. */
+  drawCliff(x: number, y: number, i: number) {
+    const d = this.g.deco[i] & 31; const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
+    const sp = this.sprite('cliff' + d, 76, 100, 38, 82, c => {
+      const H = 36 + (d % 7) * 6, W = 33, jag = (k: number) => (((d * 7 + k * 13) % 11) - 5) * 1.5;
+      // the shadow it throws on the slope below
+      c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.moveTo(-W, 4); c.lineTo(0, 22); c.lineTo(W, 4); c.lineTo(0, -10); c.closePath(); c.fill();
+      // left face (lit) and right face (shade), the two sides that face the viewer
+      c.fillStyle = '#5b5a63'; c.beginPath(); c.moveTo(-W, 0); c.lineTo(-W + 2, -H * 0.8 + jag(1)); c.lineTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(0, 16); c.closePath(); c.fill();
+      c.fillStyle = '#34343d'; c.beginPath(); c.moveTo(W, 0); c.lineTo(W - 2, -H * 0.75 + jag(4)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(0, 16); c.closePath(); c.fill();
+      // a pale top edge
+      c.fillStyle = '#7a7a82'; c.beginPath(); c.moveTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(0, -H * 1.12 + jag(6)); c.closePath(); c.fill();
+      // strata: ink lines following the face, and a few cracks
+      c.strokeStyle = 'rgba(14,12,10,0.55)'; c.lineWidth = 1.1;
+      for (let k = 1; k < 5; k++) { const yy = -H * k / 5 + jag(k + 7); c.beginPath(); c.moveTo(-W + 3, yy + 1); c.lineTo(-W * 0.5, yy + 6 + jag(k)); c.lineTo(0, yy + 14); c.lineTo(W * 0.5, yy + 7 + jag(k + 2)); c.lineTo(W - 3, yy + 1); c.stroke(); }
+      c.beginPath(); c.moveTo(-W * 0.3, -H * 0.5); c.lineTo(-W * 0.34, -H * 0.15 + 8); c.moveTo(W * 0.3, -H * 0.4); c.lineTo(W * 0.25, 4); c.stroke();
+      if (d % 3 === 0) { c.fillStyle = '#4a6a3a'; c.fillRect(-W * 0.5, -H * 0.99, W * 0.7, 2); }
+      c.strokeStyle = 'rgba(14,12,10,0.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-W, 0); c.lineTo(-W + 2, -H * 0.8 + jag(1)); c.lineTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 1.12 + jag(6)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(W - 2, -H * 0.75 + jag(4)); c.lineTo(W, 0); c.lineTo(0, 16); c.closePath(); c.stroke();
     });
     if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
     this.blit(sp, px, py, this.cam.zoom);

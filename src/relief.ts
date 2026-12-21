@@ -15,7 +15,7 @@ export const MAX_STEP = 0.6;
 const wet = (t: number) => t === T_WATER || t === T_SHALLOW;
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export interface Relief { grade: Float32Array; cliffs: number }
+export interface Relief { grade: Float32Array; cliffs: number; /** 1 where a tile is cliff rock (made by the hills, not natural rock) */ mask: Uint8Array }
 
 export function makeRelief(
   seed: number, terrain: Uint8Array, trees: Float32Array,
@@ -80,15 +80,32 @@ export function makeRelief(
   const t0 = terrain.slice(), tr0 = trees.slice();
   const openBefore = reach(terrain, starts[0]);
   let cliffs = 0;
-  for (const amt of [0.5, 0.58, 0.66, 0.76, 1]) {
+  for (const amt of [0.44, 0.5, 0.58, 0.66, 0.76, 1]) {
     terrain.set(t0); trees.set(tr0);
     cliffs = work(amt);
     if (amt >= 1) { cliffs = 0; break; }
     if (linked() && reach(terrain, starts[0]) >= openBefore * 0.93) break;
   }
+  // ramps: open a pass through every long cliff band, and its half-turn twin, so plateaus have a few deliberate entrances
+  const mask = new Uint8Array(size);
+  for (let i = 0; i < size; i++) if (terrain[i] === T_ROCK && t0[i] !== T_ROCK) mask[i] = 1;
+  if (cliffs > 0) {
+    const cand: number[] = []; for (let i = 0; i < size; i++) if (mask[i]) cand.push(i);
+    for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(rng.next() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
+    const ramps: { x: number; y: number }[] = []; const open = (cx: number, cy: number) => {
+      for (let y = Math.max(1, cy - 3); y <= Math.min(N - 2, cy + 3); y++) for (let x = Math.max(1, cx - 3); x <= Math.min(N - 2, cx + 3); x++) {
+        const j = y * N + x; if (mask[j] && Math.hypot(x - cx, y - cy) <= 2.6) { terrain[j] = t0[j] === T_ROCK ? T_DIRT : t0[j]; mask[j] = 0; }
+      }
+    };
+    for (const i of cand) {
+      if (!mask[i]) continue; const x = i % N, y = (i / N) | 0;
+      if (ramps.some(r => Math.hypot(r.x - x, r.y - y) < 17)) continue;
+      ramps.push({ x, y }); const m = mirror(i); ramps.push({ x: m % N, y: (m / N) | 0 }); open(x, y); open(m % N, (m / N) | 0);
+    }
+  }
   // a thin ring of cleared ground around each cliff keeps trees from poking through the rock
   for (let i = N + 1; i < size - N - 1; i++) if (terrain[i] === T_ROCK && !(t0[i] === T_ROCK)) for (const o of [-1, 1, -N, N]) trees[i + o] = 0;
-  return { grade, cliffs };
+  return { grade, cliffs, mask };
 }
 
 /** How many tiles a ground unit starting at p can reach. */
