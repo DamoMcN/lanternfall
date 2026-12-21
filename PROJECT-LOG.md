@@ -313,3 +313,9 @@ Template:
 - Asked (Damon): factions will hate each other and may target each other more in future, but AI should already be more than "attack the closest".
 - Decided: each AI scores every foe: closeness, weakness (finish the weak), threat (only if they outgun us), opportunism (they just fought a third party), revenge (damage they did us in the last ~90 s, strongest weight), plus a `GRUDGES` hook for faction hatred (empty until factions have personalities). Pick is kept ~25 s with a stickiness bonus so armies don't flip-flop; per-AI weights get +-30% random so AIs differ. Defence and super strikes still treat all foes alike. With one foe nothing changes.
 - Shipped: branch claude/ai-targeting. 24-min 3-AI free-for-all: AIs picked different targets, dog-piled the weakest player and eliminated it at 19.6 min, no errors. Faction grudges and AI pacts added to the backlog.
+
+### 2026-12-21 Merge PR 35 (AI target scoring) and export (Opus reviewer)
+- Asked (Damon): "Sure" to merging PR 35 after review.
+- Decided: merged as-is (fast-forward onto main) with the reviewer's fix (damage ledger counts damage after armour).
+- Shipped: main updated, play link https://claude.ai/artifact/3MueTbMQ1i9kRFksav7nKV, exports lanternfall-ai-targeting-2026-12-21.html and Lanternfall-ai-targeting-2026-12-21-win64.zip in /mnt/project-files/exports/.
+- Known: AI enemy picks rarely change (closeness + stickiness); tune if FFA feels static.

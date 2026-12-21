@@ -6,7 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Smarter AI targeting in free-for-all: weakest/threat/revenge/opportunism scoring instead of nearest
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -48,6 +47,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- Merged 2026-12-21 (PR 35): smarter AI targeting in free-for-all: weakest/threat/revenge/opportunism scoring instead of nearest
 - Merged 2026-12-21 (PRs 32-34): resource buildings + townsfolk + officer torches; cottage levels (hovel, two-family house, communal longhouse); 1-3 AI opponents with free-for-all or 2v2 teams
 - Ink & Ember art style, first pass (PR 14): Settings > Art style, 4 units + modular Beacon Hall hand-inked, ink-hatched darkness, paper grain
 - Dark threats: swarm caves and holes (Angler placeholder), 3-minute Blood Moon, Taken as a small AI faction in pits, snatchers that follow light, Kitelight decoys, Candle Saints stand-in rival, flare spares light factions
