@@ -260,7 +260,7 @@ export class Renderer {
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: e.x + e.y + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
     for (const f of g.folk) { // townsfolk: small uncontrolled people around work and comfort buildings
-      if (!inView(f as any)) continue; const ti = g.tileOf(f.x, f.y); if (f.owner !== g.human && !g.vis[ti]) continue; if (!g.explored[ti]) continue;
+      if (!inView(f as any)) continue; const ti = g.tileOf(f.x, f.y); if (f.owner !== g.human && !g.vis[ti]) continue; if (!g.explored[ti] || f.state === 'in') continue;
       draws.push({ d: f.x + f.y + 0.55, f: gpu ? () => this.dynDraw('f' + f.id, f.x, f.y, 22, 40, 12, () => this.drawFolk(f)) : () => this.drawFolk(f) });
     }
     // formation rings: the safe area each of your bearers holds

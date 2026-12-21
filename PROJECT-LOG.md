@@ -280,3 +280,8 @@ Template:
 - Decided: one perf fix. `folkTick` scanned every building for the HQ for every townsperson every frame; now it only looks the HQ up while a townsperson is fleeing. No correctness bugs found in the torch, gathering, regrowth or drop-off changes; tsc clean.
 - Shipped: fix pushed to claude/project-thread-y8oliq, dist rebuilt. Tested headless: camp/rendery rates (+101 timber, +78 oil in 2 min), townsfolk spawn, 7-minute run with no errors, folkTick 0.02 ms for 60 townsfolk.
 - Known: gathering buildings need no workers and never stop while trees last (strong for 120 timber, check in playtest); regrown trees can close paths players cleared through woods.
+
+### 2026-12-21 Crews, upkeep and doorways (feedback on PR 32)
+- Asked (Damon): resource buildings should need workers like farms; workers should have food upkeep; people should enter and exit comfort buildings.
+- Decided: a gathering building produces in proportion to its living crew (the townsfolk it keeps), so killing the crew stops output until the HQ sends replacements. Workers and soldiers already ate 0.03 each via supply; townsfolk now eat too. Comfort and infirmary townsfolk walk through the door, stay inside 6-16s (safe) and come back out.
+- Not done: the player's own Wicklings and soldiers do not walk into comfort buildings (would need unit orders); parked unless Damon wants it.

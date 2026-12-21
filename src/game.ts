@@ -41,7 +41,7 @@ export const PROMOTE_RANK = 3, DOWN_CHANCE = 0.7, DOWN_TIME = 90, HEAL_TIME = 20
 export const OFFICER_LIGHT = 4; // officers always carry a torch of at least this radius
 export const REGROW_TIME = 360; // seconds before a felled tree grows back
 export const FOLK_RESPAWN = 90, FOLK_FIRST = 6; // seconds before a townsperson replaces one who died / first arrives after a building opens
-export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'in'; phase: number }
+export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'enter' | 'in'; phase: number }
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
@@ -1368,7 +1368,8 @@ export class Game {
     for (const p of this.players) {
       if (p.faction !== 'L') continue;
       if (p.raidT > 0) p.raidT = Math.max(0, p.raidT - dt);
-      p.foodRate = this.farmN[p.id] * 0.45 - p.supply * 0.03;
+      let folkN = 0; for (const f of this.folk) if (f.owner === p.id) folkN++;
+      p.foodRate = this.farmN[p.id] * 0.45 - (p.supply + folkN) * 0.03; // workers, soldiers and townsfolk all eat
       p.food = Math.max(0, p.food + p.foodRate * dt);
     }
     const sums = [0, 0], cnts = [0, 0];
@@ -1738,9 +1739,10 @@ export class Game {
       } else {
         for (const r of this.list) if (!r.dead && r.kind === 'res' && r.key === (kind === 'm' ? 'ore' : 'seep') && (r.amount || 0) > 0) { const d = Math.hypot(r.x - e.x, r.y - e.y); if (d <= reach && d < bd) { bd = d; src = r; } }
       }
-      e.working = tile >= 0 || !!src;
+      let crew = 0; for (const f of this.folk) if (f.bldg === e.id) crew++;
+      e.working = (tile >= 0 || !!src) && crew > 0; // no crew, no output: the camp waits for replacements from the HQ
       if (!e.working) continue;
-      e.workAcc = (e.workAcc || 0) + (b.rate || 0.5) * dt * this.players[e.owner].gatherMult;
+      e.workAcc = (e.workAcc || 0) + (b.rate || 0.5) * (crew / Math.max(1, b.folk || 1)) * dt * this.players[e.owner].gatherMult;
       const whole = Math.floor(e.workAcc); if (whole < 1) continue; e.workAcc -= whole;
       const p = this.players[e.owner];
       if (kind === 't') { this.trees[tile] -= whole; if (this.trees[tile] <= 0) { this.trees[tile] = 0; this.burnt[tile] = 1; this.regrow.set(tile, this.time + REGROW_TIME); this.onEvent('treefell', tile); } p.res.t += whole; }
@@ -1769,6 +1771,10 @@ export class Game {
     for (let k = this.folk.length - 1; k >= 0; k--) {
       const f = this.folk[k]; const b = this.get(f.bldg);
       if (!b || b.dead || b.kind !== 'bldg') { this.folk.splice(k, 1); continue; }
+      if (f.state === 'in') { // inside a comfort building: safe, out of sight, then steps back out of the door
+        f.wait -= dt; if (f.wait <= 0) { f.state = 'walk'; f.x = b.x + (Math.random() - 0.5); f.y = b.y + b.size! / 2 + 0.7; this.folkPick(f, b); }
+        continue;
+      }
       // danger: raiders close by kill them or send them running for the HQ
       let danger = 0, dx = 0, dy = 0;
       this.near(f.x, f.y, 7, m => { if (m.kind === 'unit' && !m.dead && m.owner !== f.owner && !m.down && m.u!.attack) { const d = Math.hypot(m.x - f.x, m.y - f.y); if (d < 7) { danger = Math.max(danger, 7 - d); dx += m.x - f.x; dy += m.y - f.y; if (d < 1.4 && Math.random() < dt * 1.5) danger = 99; } } });
@@ -1780,10 +1786,10 @@ export class Game {
       let sp = f.state === 'flee' ? 3.2 : 1.1;
       if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { f.state = 'walk'; this.folkPick(f, b); } continue; }
       const ddx = f.tx - f.x, ddy = f.ty - f.y, d = Math.hypot(ddx, ddy);
-      if (d < 0.35) { if (f.state === 'flee') { if (hq && Math.hypot(hq.x - f.x, hq.y - f.y) < hq.size! / 2 + 1.5) { f.state = 'walk'; f.wait = 3; } continue; } f.state = 'work'; f.wait = 2 + Math.random() * 4; continue; }
+      if (d < 0.35) { if (f.state === 'enter') { f.state = 'in'; f.wait = 6 + Math.random() * 10; continue; } if (f.state === 'flee') { if (hq && Math.hypot(hq.x - f.x, hq.y - f.y) < hq.size! / 2 + 1.5) { f.state = 'walk'; f.wait = 3; } continue; } f.state = 'work'; f.wait = 2 + Math.random() * 4; continue; }
       sp *= Math.min(1, d + 0.3); f.face = Math.atan2(ddy, ddx);
       const nx = f.x + ddx / d * sp * dt, ny = f.y + ddy / d * sp * dt;
-      const free = (x: number, y: number) => { const i = this.tileOf(x, y); return this.terrain[i] !== T_WATER && this.terrain[i] !== T_ROCK && this.terrain[i] !== T_SHALLOW && this.trees[i] <= 0 && (!this.occ[i] || f.state === 'flee'); };
+      const free = (x: number, y: number) => { const i = this.tileOf(x, y); return this.terrain[i] !== T_WATER && this.terrain[i] !== T_ROCK && this.terrain[i] !== T_SHALLOW && this.trees[i] <= 0 && (!this.occ[i] || f.state === 'flee' || (f.state === 'enter' && this.occ[i] === f.bldg)); };
       if (free(nx, ny)) { f.x = nx; f.y = ny; } else if (free(nx, f.y)) f.x = nx; else if (free(f.x, ny)) f.y = ny; else { f.wait = 0.3; f.state = 'walk'; this.folkPick(f, b); }
     }
   }
@@ -1797,6 +1803,7 @@ export class Game {
       else { let best: Ent | undefined, bd = 1e9; for (const r2 of this.list) if (!r2.dead && r2.kind === 'res' && r2.key === (gk === 'm' ? 'ore' : 'seep') && (r2.amount || 0) > 0) { const d = Math.hypot(r2.x - b.x, r2.y - b.y); if (d <= (b.b!.reach || 6) && d < bd) { bd = d; best = r2; } } if (best) { tx = best.x + (Math.random() - 0.5) * 2; ty = best.y + 1.2; } }
     }
     f.tx = tx; f.ty = ty;
+    if (b.b!.folk && (b.b!.role === 'comfort' || b.b!.role === 'comfort2' || b.b!.role === 'comfort3' || b.b!.role === 'infirmary') && Math.random() < 0.45) { f.state = 'enter'; f.tx = b.x; f.ty = b.y; } // step through the door
   }
   /** Felled trees slowly grow back where nothing stands. */
   regrowTick() {
