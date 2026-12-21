@@ -253,7 +253,7 @@ export class Renderer {
       if (!g.explored[i]) continue;
       if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => g.cliffMask[i] ? this.drawCliff(x, y, i) : this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
@@ -459,28 +459,6 @@ export class Renderer {
         c.fillStyle = '#2a2a32'; c.beginPath(); c.moveTo(qx + w * 0.6, qy - h * 0.7); c.lineTo(qx + w, qy - h * 0.1); c.lineTo(qx + w * 0.5, qy + w * 0.35); c.lineTo(qx + w * 0.1, qy - h * 0.45); c.closePath(); c.fill();
         if ((d + k) % 4 === 0) { c.fillStyle = '#3a5a3a'; c.fillRect(qx - w * 0.4, qy - h * 0.85, w * 0.5, 2); }
       }
-    });
-    if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
-    this.blit(sp, px, py, this.cam.zoom);
-  }
-  /** A face of cliff: a tall layered slab of rock standing on the slope, ink-outlined, lit from the upper left. */
-  drawCliff(x: number, y: number, i: number) {
-    const d = this.g.deco[i] & 31; const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
-    const sp = this.sprite('cliff' + d, 76, 100, 38, 82, c => {
-      const H = 36 + (d % 7) * 6, W = 33, jag = (k: number) => (((d * 7 + k * 13) % 11) - 5) * 1.5;
-      // the shadow it throws on the slope below
-      c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.moveTo(-W, 4); c.lineTo(0, 22); c.lineTo(W, 4); c.lineTo(0, -10); c.closePath(); c.fill();
-      // left face (lit) and right face (shade), the two sides that face the viewer
-      c.fillStyle = '#5b5a63'; c.beginPath(); c.moveTo(-W, 0); c.lineTo(-W + 2, -H * 0.8 + jag(1)); c.lineTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(0, 16); c.closePath(); c.fill();
-      c.fillStyle = '#34343d'; c.beginPath(); c.moveTo(W, 0); c.lineTo(W - 2, -H * 0.75 + jag(4)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(0, 16); c.closePath(); c.fill();
-      // a pale top edge
-      c.fillStyle = '#7a7a82'; c.beginPath(); c.moveTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 0.86 + jag(3)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(0, -H * 1.12 + jag(6)); c.closePath(); c.fill();
-      // strata: ink lines following the face, and a few cracks
-      c.strokeStyle = 'rgba(14,12,10,0.55)'; c.lineWidth = 1.1;
-      for (let k = 1; k < 5; k++) { const yy = -H * k / 5 + jag(k + 7); c.beginPath(); c.moveTo(-W + 3, yy + 1); c.lineTo(-W * 0.5, yy + 6 + jag(k)); c.lineTo(0, yy + 14); c.lineTo(W * 0.5, yy + 7 + jag(k + 2)); c.lineTo(W - 3, yy + 1); c.stroke(); }
-      c.beginPath(); c.moveTo(-W * 0.3, -H * 0.5); c.lineTo(-W * 0.34, -H * 0.15 + 8); c.moveTo(W * 0.3, -H * 0.4); c.lineTo(W * 0.25, 4); c.stroke();
-      if (d % 3 === 0) { c.fillStyle = '#4a6a3a'; c.fillRect(-W * 0.5, -H * 0.99, W * 0.7, 2); }
-      c.strokeStyle = 'rgba(14,12,10,0.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-W, 0); c.lineTo(-W + 2, -H * 0.8 + jag(1)); c.lineTo(-W * 0.4, -H + jag(2)); c.lineTo(0, -H * 1.12 + jag(6)); c.lineTo(W * 0.45, -H * 0.95 + jag(5)); c.lineTo(W - 2, -H * 0.75 + jag(4)); c.lineTo(W, 0); c.lineTo(0, 16); c.closePath(); c.stroke();
     });
     if (this.gpu) { const z = this.cam.zoom; this.gpu.obj(this.gpu.tex(sp.c), px, py, sp.ax / sp.w, sp.ay / sp.h, z / 2, z / 2); return; }
     this.blit(sp, px, py, this.cam.zoom);

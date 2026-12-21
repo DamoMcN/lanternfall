@@ -322,5 +322,5 @@ Template:
 
 ### 2026-12-21 Map improvements 1, 2, 3, 5
 - Asked (Damon): cliff faces, chokepoints and ramps, AI using high ground, ground detail (picks 1, 2, 3, 5 from my list).
-- Decided: cliffs drawn as ink-outlined layered rock faces; ramps are dirt passes opened through each cliff band (mirrored so both sides match), and cliffs got denser (tried first at 0.44) because the ramps keep paths open; towers and lamps prefer high ground in AI placement (not yet: AI armies avoiding uphill fights); ground gets soft colour patches, a trodden yard and worn tracks round each base, fallen logs and stones.
+- Decided: cliff faces were drawn as ink-outlined rock walls but Damon preferred the old boulders, so those went back; ramps are dirt passes opened through each cliff band (mirrored so both sides match), and cliffs got denser (tried first at 0.44) because the ramps keep paths open; towers and lamps prefer high ground in AI placement (not yet: AI armies avoiding uphill fights); ground gets soft colour patches, a trodden yard and worn tracks round each base, fallen logs and stones.
 - Shipped: branch claude/project-thread-vdfv6u. Tested: AI-vs-AI Small and Large, click round trip. Known: a cross-map move test leaves units short of their target on the old and new build alike (not caused by hills; not investigated).
