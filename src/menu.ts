@@ -24,7 +24,7 @@ function go(screen: string) { document.querySelectorAll('#menu .scr').forEach(s 
 function drawMap(cv: HTMLCanvasElement, seed: number, layout: string) {
   const c = cv.getContext('2d')!; const S = cv.width;
   if (layout === 'random') { c.fillStyle = '#120d18'; c.fillRect(0, 0, S, S); c.fillStyle = '#4a3d5a'; c.font = `${S * 0.4}px Georgia`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', S / 2, S / 2); return; }
-  const m = generateMap(seed, layout); const img = c.createImageData(N, N);
+  const m = generateMap(seed, layout, ((window as any).__lw?.menuState?.size === 'small' ? 1 : (window as any).__lw?.menuState?.ais || 1) + 1); const img = c.createImageData(N, N);
   for (let i = 0; i < N * N; i++) {
     const t = m.terrain[i]; let col = m.trees[i] > 0 ? [24, 38, 26] : [38, 50, 30];
     if (t === T_WATER) col = [18, 52, 64]; else if (t === T_SHALLOW) col = [30, 72, 82]; else if (t === T_BRIDGE) col = [120, 90, 60];
@@ -33,8 +33,8 @@ function drawMap(cv: HTMLCanvasElement, seed: number, layout: string) {
   }
   const tmp = document.createElement('canvas'); tmp.width = tmp.height = N; tmp.getContext('2d')!.putImageData(img, 0, 0);
   c.imageSmoothingEnabled = true; c.drawImage(tmp, 0, 0, S, S);
-  const k = S / N; const cols = ['#ffb060', '#c9d0dc'];
-  m.starts.slice(0, 2).forEach((p, j) => { c.fillStyle = j ? 'rgba(200,210,230,.25)' : 'rgba(255,170,80,.3)'; c.beginPath(); c.arc(p.x * k, p.y * k, S * 0.09, 0, 7); c.fill(); c.fillStyle = cols[j]; c.beginPath(); c.arc(p.x * k, p.y * k, S * 0.035, 0, 7); c.fill(); });
+  const k = S / N; const cols = ['#ffb060', '#c9d0dc', '#e08080', '#a0d0a0'];
+  m.starts.forEach((p, j) => { c.fillStyle = j ? 'rgba(200,210,230,.25)' : 'rgba(255,170,80,.3)'; c.beginPath(); c.arc(p.x * k, p.y * k, S * 0.09, 0, 7); c.fill(); c.fillStyle = cols[j]; c.beginPath(); c.arc(p.x * k, p.y * k, S * 0.035, 0, 7); c.fill(); });
 }
 
 /** Builds the map tiles and wires the screens. `seed` and `layout` live in the #seed input and #layout select, which main.ts reads. */

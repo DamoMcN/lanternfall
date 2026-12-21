@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Several AIs: 1-3 AI opponents in Skirmish (free-for-all or 2v2 teams), extra bases on Medium/Large maps
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -38,7 +39,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
-- 3-4 sides on one map (more AIs) for the Large map
 - Map look: animated water, ground detail; better terrain (cliffs, chokepoints); last swarm holes to caves
 - Campaign: one persistent map across ~4 regions [[campaign]]
 

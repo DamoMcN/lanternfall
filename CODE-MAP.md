@@ -8,7 +8,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 |---|---|
 | `src/game.ts` (~2000 lines) | The whole simulation: one `Game` class. No drawing. `Ent` (unit/bldg/res/obj) and `Player` interfaces at the top. |
 | `src/data.ts` | `UNITS`, `BLDGS`, damage table `MULT`, `BLDG_UPGS`, HQ level costs, research, `BUILD_LIST`. Unit/building stats and descriptions. |
-| `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table). |
+| `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table); one instance per AI player. |
 | `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). |
 | `src/behaviour.ts` | Behaviour tab: per-category unit rules (`CATS`, `catOf`, `defaultRules`). |
 | `src/relief.ts`, `src/surface.ts` | Elevation: `makeRelief` builds the hills and cliffs at map generation; `Surface` is the height field shared by rules and drawing. |
@@ -62,6 +62,15 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.
 - Resources `Player.res {t,o,m}` (timber, oil, metal). Metal comes from `ore` entities (`kind:'res'`). Costs in `data.ts`: `TIER_COST`, `levelCost` with `LEVEL_COST_MULT/LEVEL_TIME/LEVEL_TIER`, `BLDG_UPGS` (barracks `line2/line3`, beacon annex...), `RESEARCH/researchCost`.
 - HQ level IS the tier (`Player.tier`); the Advance button raises it, cottages give housing, stables is a mounted line.
+
+**Players, teams, several AIs**
+- Owner ids: `0` you, `1` first AI, `2` = `DARK` (swarm/Taken/guards, never a player), `3` and `4` extra AIs. Use `isP(owner)` (game.ts export) for "is a real player", never `owner < 2`. `Game.pids` = owners playing this match (`[0,1]`, `[0,1,3]` or `[0,1,3,4]`); unused slots in `players[]` exist but are `alive=false`.
+- `Player.team`: `isEnemy(a,b)` is true when teams differ (dark is team 99), `isAlly` = same team, other player. Teams mode (menu "Sides", needs 3 AIs): you + owner 3 vs owners 1 + 4. Otherwise everyone is their own team.
+- `Game.starts` is indexed by owner id (slot 2 is a copy of base 0 so min-distance maths ignores it). `generateMap(seed, layout, players)`: bases 0/1 as before; with 3-4 players base 3 = base 0 turned a quarter circle round the centre and base 4 its 180-degree mirror (fair to each other, not exact copies of 0/1). Extra bases get seeps, ore, groves, a dock channel and a bridge/ford link to base 0. 2-player maps are unchanged. Small maps only ever get 1 AI.
+- End of match (`update`, defeat check): a player with no buildings/workers is `alive=false` and fires `eliminated`; `winner` = you if only your side is left, or an owner id of the surviving side if you are eliminated. Lighthouses/shrines: several owners share the capture sign, a point held by someone else is neutralised first.
+- AI: `main.ts` keeps `ais[]` (one `AI` per non-human pid; `ai` is the first). `AI.foe(owner)` = enemy player; targets, threats and the rally point use the nearest enemy.
+- Look: all AIs use the Saints tint; ring/minimap red for foes, blue for allies, green you.
+- Test: `node tools/sim-multi.mjs <ais> <minutes> [difficulty] [teams 0|1] [size] [seed]` (set `CHROME` to a chromium binary).
 
 **AI**
 - `ai.ts`: `update` (tick), `produce`, `build`, `improve`, `expandLight`, `formUp`, `attackTarget`, `sendObjectiveSquad`. Difficulty numbers in `DIFFS` at top.

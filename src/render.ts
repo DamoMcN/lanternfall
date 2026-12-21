@@ -1,5 +1,5 @@
 // Isometric canvas renderer
-import { Game, Ent, Order } from './game';
+import { Game, Ent, Order, isP } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
@@ -251,7 +251,7 @@ export class Renderer {
         if (e.owner !== g.human && (!g.vis[ti] || e.hid)) continue;
         if (e.inInfirmary || e.carriedBy) continue; // inside the Infirmary or on a medic's back
         const air = e.u!.domain === 'air';
-        const own = (e.owner === 0 || e.owner === 1) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
+        const own = isP(e.owner) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
         draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
@@ -557,7 +557,7 @@ export class Renderer {
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)
     const face = (pts: number[][], col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.fill(); };
-    const sf = e.owner === 1 && f === 'L' ? 'S' : f; const art = hasArt(sf, e.key) && !!sprite(sf, e.key, e.level || 1, this.bldgPx(e));
+    const sf = isP(e.owner) && e.owner !== 0 && f === 'L' ? 'S' : f; const art = hasArt(sf, e.key) && !!sprite(sf, e.key, e.level || 1, this.bldgPx(e));
     if (art) { /* drawn above */ }
     else if (f === 'L') {
       face([p(x0, y1), p(x1, y1), p(x1, y1, h), p(x0, y1, h)], wall);
@@ -607,7 +607,7 @@ export class Renderer {
   bldgPx(e: Ent) { return Math.min(720, 160 * (e.size || 1)); }
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
-    if (e.owner === 1 && f === 'L') f = 'S';
+    if (isP(e.owner) && e.owner !== 0 && f === 'L') f = 'S';
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' && this.g.hasUpg(e, 'ballistae') ? 'ballistae' : ''); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
     const one = s === 1, sc = (one ? (e.key === 'watchtower' && ink() ? 0.5 : 0.36) : s * 0.33) * z;
@@ -738,7 +738,7 @@ export class Renderer {
   // units ------------------------------------------------------------
   drawUnit(e: Ent) {
     const c = this.ctx, z = this.cam.zoom, u = e.u!;
-    const f = e.owner < 2 ? this.g.players[e.owner].faction : 'N'; const pal = (PAL as any)[f];
+    const f = isP(e.owner) ? this.g.players[e.owner].faction : 'N'; const pal = (PAL as any)[f];
     const air = u.domain === 'air'; const sea = u.domain === 'sea';
     const bob = air ? Math.sin(this.t * 3 + e.id) * 3 : sea ? Math.sin(this.t * 2 + e.id) * 1.5 : (e.moving ? Math.abs(Math.sin(this.t * 10 + e.id)) * 2 : 0);
     const [gx, gy] = this.cam.toScreen(e.x, e.y);
@@ -747,9 +747,9 @@ export class Renderer {
     // shadow
     c.fillStyle = air ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(gx, gy, u.size * (air ? 40 : 30) * z, u.size * (air ? 20 : 15) * z, 0, 0, Math.PI * 2); c.fill();
     // team ring
-    if (e.owner < 2) { c.strokeStyle = e.owner === 1 ? 'rgba(220,50,40,0.7)' : hex(pal.team, 0.55); c.lineWidth = 1.5 * z; c.beginPath(); c.ellipse(gx, gy, u.size * 26 * z, u.size * 13 * z, 0, 0, Math.PI * 2); c.stroke(); }
+    if (isP(e.owner)) { c.strokeStyle = this.g.isAlly(this.g.human, e.owner) ? 'rgba(80,160,255,0.75)' : e.owner !== 0 ? 'rgba(220,50,40,0.7)' : hex(pal.team, 0.55); c.lineWidth = 1.5 * z; c.beginPath(); c.ellipse(gx, gy, u.size * 26 * z, u.size * 13 * z, 0, 0, Math.PI * 2); c.stroke(); }
     const sdx = Math.cos(e.facing || 0) - Math.sin(e.facing || 0); const flip = sdx < 0 ? -1 : 1;
-    const sf = e.owner === 1 && f === 'L' ? 'S' : f; const art = this.gpu && (f === 'L' || f === 'G') && e.key && hasArt(sf, e.key) ? sprite(sf, e.key, 1, 200) : null;
+    const sf = isP(e.owner) && e.owner !== 0 && f === 'L' ? 'S' : f; const art = this.gpu && (f === 'L' || f === 'G') && e.key && hasArt(sf, e.key) ? sprite(sf, e.key, 1, 200) : null;
     if (art) {
       const sc = (ART_SCALE[u.shape] || 0.22) * z, k = 280 * sc / art.width, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
       // turn smoothly instead of snapping left-right, and only once the heading has clearly changed
@@ -780,7 +780,7 @@ export class Renderer {
     else { const air = e.u!.domain === 'air'; top = gy - ((air ? 48 : 0) + e.u!.size * 60 + 20) * z; w = Math.max(20, e.u!.size * 50) * z; }
     const fr = Math.max(0, e.hp / e.maxHp);
     c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(gx - w / 2 - 1, top - 1, w + 2, 5);
-    c.fillStyle = fr > 0.6 ? '#5f5' : fr > 0.3 ? '#fd4' : '#f44'; if (e.owner !== this.g.human && e.owner < 2) c.fillStyle = fr > 0.3 ? '#e55' : '#a22';
+    c.fillStyle = fr > 0.6 ? '#5f5' : fr > 0.3 ? '#fd4' : '#f44'; if (e.owner !== this.g.human && isP(e.owner)) c.fillStyle = fr > 0.3 ? '#e55' : '#a22';
     if (e.owner === 2) c.fillStyle = '#dd8';
     c.fillRect(gx - w / 2, top, w * fr, 3);
     if (e.kind === 'bldg' && !e.built) { c.fillStyle = '#8cf'; c.fillRect(gx - w / 2, top + 4, w * e.progress!, 2); }
@@ -893,7 +893,7 @@ export class Renderer {
   drawEmissive(minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, z = this.cam.zoom;
     // lamp-carrying units bunched together share their glow, so a crowd doesn't stack into a white blob
-    const lamps = g.list.filter(e => !e.dead && e.kind === 'unit' && e.u!.light && e.owner < 2 && g.players[e.owner].faction === 'L');
+    const lamps = g.list.filter(e => !e.dead && e.kind === 'unit' && e.u!.light && isP(e.owner) && g.players[e.owner].faction === 'L');
     const crowd = new Map<number, number>();
     for (const a of lamps) { let n = 0; for (const b of lamps) if (b !== a && Math.abs(b.x - a.x) < 2 && Math.abs(b.y - a.y) < 2 && Math.hypot(b.x - a.x, b.y - a.y) < 2) n++; crowd.set(a.id, n); }
     for (const e of g.list) {
@@ -902,10 +902,10 @@ export class Renderer {
       if (e.kind === 'unit') {
         if (e.owner !== g.human && (!g.vis[ti] || e.hid)) {
           // an enemy lantern still shows as a faint glow through the fog: you know something is there, not how many
-          if (e.owner < 2 && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
+          if (isP(e.owner) && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
           continue;
         }
-        const f = e.owner < 2 ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
+        const f = isP(e.owner) ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
         const [px, py] = this.cam.toScreen(e.x, e.y, air ? 1.2 : 0);
         const flick = 0.85 + 0.15 * Math.sin(this.t * 13 + e.id * 7);
         if (f === 'L') { const share = 0.3 + 0.7 / Math.sqrt(1 + (crowd.get(e.id) || 0) * 0.8); const lk = g.hasLantern(e) ? g.lanternK(e) : 1; if (lk > 0) this.glowAt(px, py - e.u!.size * 30 * z, (e.u!.light ? 14 + e.u!.light * 10 * (0.6 + 0.4 * share) * lk : 14) * flick, 'amber', (e.u!.light ? 0.85 * share : 0.3) * (lk < 1 ? 0.7 : 1)); }
@@ -1159,8 +1159,8 @@ export class Renderer {
     m.imageSmoothingEnabled = true; m.drawImage(this.dark, 0, 0);
     for (const e of g.list) {
       if (e.dead) continue; const ti = g.tileOf(e.x, e.y);
-      if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : e.owner === 1 ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
-      else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
+      if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : g.isAlly(g.human, e.owner) ? '#5bf' : isP(e.owner) ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
+      else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
       else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }
@@ -1187,7 +1187,7 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
   const artAs = (e.u as any)?.artAs;
   if (artAs) { const spr = sprite('G', artAs, 1, 200); if (spr) { c.save(); if (walk) c.rotate(walk * 0.05); if (atk) c.translate(4, 0); blit(c, spr, ART_SCALE[shape] || 0.22); c.restore(); return; } }
   if ((L || G) && e.key && hasArt(f, e.key)) {
-    const sf = e.owner === 1 && L ? 'S' : f;
+    const sf = isP(e.owner) && e.owner !== 0 && L ? 'S' : f;
     const sc = ART_SCALE[shape] || 0.22; const spr = sprite(sf, e.key, 1, 200);
     if (spr) { c.save(); if (walk) c.rotate(walk * 0.06); if (atk) c.translate(4, 0); blit(c, spr, sc); c.restore(); return; }
   }
