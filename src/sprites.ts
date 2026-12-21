@@ -11,7 +11,7 @@ import { SETTINGS } from './menu';
 const VB = { x: -40, y: -70, w: 280, h: 280 }; // margin around the 200x200 concept box (lanterns and heads poke out)
 const UNIT_KEYS: Record<string, string> = { shroudbearer: 'bearer', murk: 'hero' };
 const BLDG_KEYS: Record<string, string> = { gloomspire: 'spireL' };
-const LEVELLED = new Set(['lamppost', 'watchtower', 'spireL', 'lurker']);
+const LEVELLED = new Set(['lamppost', 'watchtower', 'cottage', 'spireL', 'lurker']); // cottage: hovel, two-family house, communal longhouse (ink art only; classic art ignores the level)
 const DIM_G = new Set(['heart', 'spire', 'spireL', 'den', 'broodpod', 'rotcache', 'grotto', 'roost', 'ossuary', 'lurker', 'maw']);
 const cache = new Map<string, HTMLCanvasElement | null>();
 
