@@ -331,7 +331,7 @@ export class Game {
       if (this.trees[i] > 0 || this.occ[i]) return { ok: false, why: 'Blocked' };
       if (!this.explored[i] && owner === this.human) return { ok: false, why: 'Unexplored' };
     }
-    if (this.surf.range(tx, ty, b.size, b.size) > 0.4) return { ok: false, why: 'Ground too steep' };
+    if (!b.shore && key !== 'lamppost' && key !== 'watchtower' && this.surf.range(tx, ty, b.size, b.size) > 0.4) return { ok: false, why: 'Ground too steep' };
     if (b.shore) {
       for (let y = ty - 1; y <= ty + b.size; y++) for (let x = tx - 1; x <= tx + b.size; x++) {
         if (x >= tx && x < tx + b.size && y >= ty && y < ty + b.size) continue;
