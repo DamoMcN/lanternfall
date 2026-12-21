@@ -289,3 +289,12 @@ Template:
 ### 2026-12-21 Housing gates townsfolk, food does not
 - Asked (Damon): if housing is full new workers should not arrive; food should not stop them (as read by the coordinator).
 - Decided: `folkSpawnTick` checks housing only; a building whose crew cannot arrive shows "No room: build cottages". Tested: with food 0 two arrive, with full housing none do.
+## 2026-12-21 17:20 · Communal cottage art
+- Asked: Damon wanted the Watch cottages to look like communal buildings where several families live together.
+- Decided: one communal longhouse drawing replaces the single-family cottage. Three family doors (red, teal and a central hearth hall), three chimneys, an upper gallery with drying cloths and an outside stair, a bell, ward charms, a pot on a tripod and a well. Kept the 2x2 footprint; no gameplay change (still +5 housing).
+- Shipped: `CMN.cottage` in `src/art/ink.js` (source `concept-art/ink-ember/cmn.part.js`), CODE-MAP.md line updated. Branched from main so it does not depend on the systems PR stack.
+
+## 2026-12-21 17:30 · Cottage levels I-III art
+- Asked: Damon liked the communal cottage (fixed the bell cupola overlapping a chimney) and wants it as the FINAL level, with two worse-to-live-in houses below it.
+- Decided: level I hovel (mouldy thatch, wattle walls, boarded window), level II two-family timber house (patched roof, two doors, lean-to), level III communal longhouse. Cottage joins `LEVELLED` in `sprites.ts` so the art follows `e.level`, which the existing building level-up already sets. No gameplay change: +5 housing at every level.
+- Shipped: on PR #33 (`src/art/ink.js`, `src/sprites.ts`). Classic art ignores levels.
