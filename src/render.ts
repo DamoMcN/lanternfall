@@ -457,6 +457,7 @@ export class Renderer {
     if (e.key === 'ore') { this.drawOre(e); return; }
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(e.x, e.y);
     const star = e.data?.star; const lp = this.g.players[this.g.human].faction === 'L';
+    if (lp && !star) { this.drawTarPit(e, px, py, z); return; }
     c.fillStyle = '#1a1410'; c.beginPath(); c.ellipse(px, py, 22 * z, 11 * z, 0, 0, Math.PI * 2); c.fill();
     const col = star ? '#9ff' : lp ? '#c98a2a' : '#3be8b0';
     const pulse = 0.6 + 0.4 * Math.sin(this.t * 2 + e.id);
@@ -465,6 +466,18 @@ export class Renderer {
     // bubbles
     for (let k = 0; k < 3; k++) { const ph = (this.t * 0.8 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#ffffff', 0.4 * (1 - ph)); c.beginPath(); c.arc(px + (k - 1) * 6 * z, py - ph * 14 * z, 2 * z * (1 - ph), 0, Math.PI * 2); c.fill(); }
     if (star) { c.fillStyle = '#bff'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(px + (k - 1.5) * 5 * z, py); c.lineTo(px + (k - 1.5) * 5 * z + 2 * z, py - 14 * z); c.lineTo(px + (k - 1.5) * 5 * z + 4 * z, py); c.fill(); } }
+  }
+  /** Oil seep, Watch eyes: a grim pit of black tar with a dull amber sheen, slow bubbles and a wisp of smoke, ringed with ink hatching. */
+  drawTarPit(e: Ent, px: number, py: number, z: number) {
+    const c = this.ctx, t = this.t;
+    c.fillStyle = 'rgba(20,14,10,0.55)'; c.beginPath(); c.ellipse(px, py + 1 * z, 27 * z, 13.5 * z, 0, 0, Math.PI * 2); c.fill(); // stained earth
+    c.strokeStyle = 'rgba(21,16,12,0.7)'; c.lineWidth = 1 * z;
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + e.id; const r0 = 0.88, r1 = 1.12 + 0.12 * ((k * 7 + e.id) % 3); c.beginPath(); c.moveTo(px + Math.cos(a) * 24 * r0 * z, py + Math.sin(a) * 12 * r0 * z); c.lineTo(px + Math.cos(a + 0.05) * 24 * r1 * z, py + Math.sin(a + 0.05) * 12 * r1 * z); c.stroke(); }
+    c.fillStyle = '#0d0907'; c.beginPath(); c.ellipse(px, py, 21 * z, 10.5 * z, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1c1410'; c.beginPath(); c.ellipse(px - 2 * z, py - 1 * z, 15 * z, 7 * z, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = hex('#b8782a', 0.35 + 0.15 * Math.sin(t * 1.5 + e.id)); c.lineWidth = 1.6 * z; c.beginPath(); c.ellipse(px - 4 * z, py - 2 * z, 9 * z, 3.6 * z, 0, Math.PI * 1.1, Math.PI * 1.8); c.stroke(); // dull sheen
+    for (let k = 0; k < 2; k++) { const ph = (t * 0.35 + k * 0.5 + e.id * 0.13) % 1; const bx = px + (k ? 7 : -8) * z, by = py + (k ? 1 : -1) * z; c.strokeStyle = hex('#8a6a3a', 0.6 * (1 - ph)); c.lineWidth = 1 * z; c.beginPath(); c.arc(bx, by - ph * 3 * z, (1.5 + 3 * ph) * z, 0, Math.PI * 2); c.stroke(); }
+    for (let k = 0; k < 2; k++) { const ph = (t * 0.2 + k / 2 + e.id * 0.07) % 1; c.fillStyle = `rgba(40,34,30,${0.35 * (1 - ph)})`; c.beginPath(); c.arc(px + 3 * z + Math.sin(ph * 5 + k) * 3 * z, py - 4 * z - ph * 26 * z, (3 + ph * 7) * z, 0, Math.PI * 2); c.fill(); }
   }
   drawHole(h: any) {
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(h.x, h.y);
@@ -590,6 +603,7 @@ export class Renderer {
       drawGloamBldg(c, e.key, cx, cy, s, z, prog, { t: this.t + e.id * 0.37, lv: e.level || 1, up: (k: string) => this.g.hasUpg(e, k), charge: e.charge || 0, built: !!e.built });
       c.filter = 'none';
     }
+    if (e.built && e.working) this.drawWorkFx(e, p);
     if (!e.built) { // scaffolding
       c.strokeStyle = 'rgba(200,180,140,0.7)'; c.lineWidth = 1 * z;
       for (let k = 0; k < 4; k++) { const [ax, ay] = p(x0 + k * (x1 - x0) / 3, y1, 0), [bx, by] = p(x0 + k * (x1 - x0) / 3, y1, H); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
@@ -603,6 +617,13 @@ export class Renderer {
     this.drawLevel(e, f, p(x0, y1, h + 4));
     // team banner
     const [bx, by] = p(x0, y1, h + 4); c.fillStyle = pal.team; c.fillRect(bx, by - 14 * z, 1.5 * z, 14 * z); c.fillRect(bx + 1.5 * z, by - 14 * z, 7 * z, 5 * z);
+  }
+  /** Gathering buildings at work: black smoke from the rendery, dust from the mine, flying chips at the lumber camp. */
+  drawWorkFx(e: Ent, p: (x: number, y: number, h?: number) => number[]) {
+    const c = this.ctx, z = this.cam.zoom, t = this.t, s = e.size!; const [bx, by] = p(e.x + s * 0.28, e.y - s * 0.28, 0);
+    if (e.key === 'rendery') { for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(28,24,22,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(bx + Math.sin(ph * 6 + k) * 5 * z + ph * 10 * z, by - (50 + ph * 55) * z, (5 + ph * 12) * z, 0, Math.PI * 2); c.fill(); } }
+    else if (e.key === 'mine') { const [mx, my] = p(e.x - s * 0.15, e.y + s * 0.4, 0); for (let k = 0; k < 3; k++) { const ph = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(150,140,125,${0.4 * (1 - ph)})`; c.beginPath(); c.arc(mx + (k - 1) * 8 * z, my - (6 + ph * 14) * z, (3 + ph * 5) * z, 0, Math.PI * 2); c.fill(); } }
+    else if (e.key === 'lumbercamp') { const [lx, ly] = p(e.x + s * 0.3, e.y + s * 0.3, 0); for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#d9b878', 0.85 * (1 - ph)); c.fillRect(lx + (k - 1) * 7 * z + ph * 6 * z, ly - (4 + Math.sin(ph * Math.PI) * 12) * z, 2.2 * z, 1.4 * z); } }
   }
   bldgPx(e: Ent) { return Math.min(720, 160 * (e.size || 1)); }
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */

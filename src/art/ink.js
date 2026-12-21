@@ -503,6 +503,33 @@ const BLD2 = {
   <path d="M96 120 L118 92" stroke="${K}" stroke-width="5"/><path d="M96 120 L118 92" stroke="${C.wood2}" stroke-width="2"/><path d="M106 86 Q120 84 128 98" fill="none" stroke="${C.iron}" stroke-width="4"/><path d="M106 86 Q120 84 128 98" fill="none" stroke="${K}" stroke-width="1"/>
   <path d="M150 182 L154 162 L184 162 L188 182Z" fill="${C.wood}" ${S(2.4)}/>${[[158,182],[180,182]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="${C.iron2}" ${S(1.8)}/>`).join('')}${[160,168,176].map(x=>`<path d="M${x} 162 l2 -6 l5 1 l1 5z" fill="#5f8fb0" ${S(1.2)}/>`).join('')}
   <path d="M40 182 L42 150 M58 182 L56 150 M36 150 H62" stroke="${K}" stroke-width="5"/><path d="M40 182 L42 150 M58 182 L56 150 M36 150 H62" stroke="${C.wood}" stroke-width="2.2"/></g>`,
+ lumbercamp: ()=>`${halo(150,92,24)}${bsh(88)}<g filter="url(#ink)">
+  <path d="M30 182 L34 122 L38 122 L36 182Z M150 182 L152 118 L156 118 L154 182Z" fill="${C.wood}" ${S(3)}/>
+  <path d="M20 124 L92 78 L170 118 L158 122 L92 92 L34 128Z" fill="${C.roof}" ${S(3)}/><path d="M34 128 L92 92 L158 122Z" fill="${C.roof}" ${S(2.4)}/>${hatchP('M34 128 L92 92 L158 122Z',.6)}
+  <path d="M44 182 L46 138 L146 134 L148 182Z" fill="#1b130c" opacity=".55"/>
+  ${[0,1,2,3].map(r=>[0,1,2,3,4].slice(0,5-Math.floor(r/2)).map(i=>`<ellipse cx="${60+i*22+(r%2)*11}" cy="${172-r*14}" rx="11" ry="8" fill="${C.wood2}" ${S(2.4)}/><ellipse cx="${60+i*22+(r%2)*11}" cy="${172-r*14}" rx="5" ry="3.4" fill="none" stroke="${K}" stroke-width="1"/>`).join('')).join('')}
+  <path d="M128 182 L132 152 L152 150 L156 182Z" fill="${C.wood}" ${S(2.4)}/><path d="M136 150 L170 118 M142 150 L176 124" stroke="${K}" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M164 182 L166 160 L184 160 L186 182Z" fill="${C.wood2}" ${S(2.4)}/><path d="M168 160 L190 132" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M168 160 L190 132" stroke="${C.wood2}" stroke-width="2"/><path d="M184 128 Q198 126 196 142 L188 138Z" fill="${C.iron}" ${S(2)}/>
+  <path d="M92 90 V66" ${S(2.6)}/>${cage(92,66,.6)}</g>`,
+ rendery: ()=>`${halo(100,120,30)}${bsh(88)}<g filter="url(#ink)">
+  <path d="M146 182 L148 78 L172 76 L174 182Z" fill="${C.stone}" ${S(3)}/>${hatchP('M160 77 L172 76 L174 182 L162 182Z',.7)}<path d="M142 80 H178 L174 70 H146Z" fill="${C.stone}" ${S(2.6)}/>
+  <path d="M154 66 q-12 -12 2 -24 q12 -12 -2 -26 M164 60 q10 -10 2 -18" stroke="#2c2622" stroke-width="7" fill="none" opacity=".75" stroke-linecap="round"/>
+  <path d="M26 182 L32 128 H128 L134 182Z" fill="${C.dark}" ${S(3)}/>${planks([46,62,78,94,110],130,180)}
+  <path d="M22 128 Q22 100 80 98 Q138 100 138 128 Q80 142 22 128Z" fill="${C.iron2}" ${S(3.2)}/><ellipse cx="80" cy="110" rx="52" ry="11" fill="#17120e" ${S(2.6)}/>
+  <path d="M40 108 Q60 104 80 108 Q100 112 118 108" stroke="#f2a541" stroke-width="2.6" fill="none" opacity=".8"/>${[52,84,108].map((x,i)=>`<circle cx="${x}" cy="${106+i%2}" r="3.5" fill="none" stroke="#f2a541" stroke-width="1.6"/>`).join('')}
+  <path d="M30 128 L26 146 M58 134 L58 152 M96 134 L98 154 M126 128 L130 148" stroke="#17120e" stroke-width="5" stroke-linecap="round"/>
+  <path d="M44 182 Q60 150 80 182Z" fill="#1b130c" ${S(2.4)}/><path d="M52 180 Q60 164 68 180Z" fill="#f2a541"/><path d="M56 180 Q60 170 64 180Z" fill="#ffd57a"/>
+  <path d="M108 138 L112 182 H132 L128 138Z" fill="${C.wood2}" ${S(2.4)}/><path d="M110 150 H130 M111 164 H131" stroke="${K}" stroke-width="2"/>
+  <path d="M18 182 q6 -8 14 0z" fill="#17120e" ${S(1.6)}/><path d="M92 76 V56" ${S(2.6)}/>${cage(92,56,.6)}</g>`,
+ mine: ()=>`${halo(70,120,26)}${bsh(90)}<g filter="url(#ink)">
+  <path d="M20 182 L30 118 L56 72 L96 52 L136 66 L176 112 L186 182Z" fill="${C.stone}" ${S(3.2)}/>${hatchP('M96 52 L136 66 L176 112 L186 182 L110 182Z',.65)}
+  <path d="M40 124 L62 100 M120 78 L142 92 M150 130 L168 150 M72 70 L88 84" stroke="${K}" stroke-width="2" opacity=".6" fill="none"/>
+  <path d="M52 182 L56 124 L116 122 L120 182Z" fill="${C.wood}" ${S(3.4)}/><path d="M64 182 L66 134 Q86 120 106 134 L108 182Z" fill="#0c0806" ${S(2.8)}/>
+  <path d="M46 130 H126 L120 118 H52Z" fill="${C.wood2}" ${S(2.8)}/><path d="M60 130 L56 182 M112 130 L116 182" ${S(3.4)} fill="none"/>
+  <path d="M64 176 H108 M70 182 L74 172 M98 182 L102 172" stroke="${K}" stroke-width="2.4"/>
+  <path d="M118 182 L122 158 L158 156 L162 182Z" fill="${C.iron2}" ${S(2.6)}/>${[126,138,150].map((x,i)=>`<path d="M${x} 158 l4 -8 l6 6 l5 -6 l4 8z" fill="${['#8fb0c8','#c9c4b4','#8fb0c8'][i]}" ${S(1.6)}/>`).join('')}${[[128,184],[154,184]].map(([x,y])=>`<circle cx="${x}" cy="${y-2}" r="5" fill="${C.iron}" ${S(1.8)}/>`).join('')}
+  <path d="M30 176 L12 160 M24 182 L10 170" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M8 156 Q22 148 28 160" fill="none" stroke="${C.iron}" stroke-width="5"/><path d="M8 156 Q22 148 28 160" fill="none" stroke="${K}" stroke-width="1"/>
+  <path d="M86 118 V104" ${S(2.4)}/>${cage(86,104,.55)}${flame(86,100,.55)}</g>`,
 };
 
 
@@ -570,6 +597,6 @@ return { hall };
 })();
 // the Beacon Hall drawing is 300 wide with its ground at y=262; fit it to the 200 concept box
 const beacon = (c, k, l = 1, mods = '') => `<g transform="translate(100 182) scale(0.6) translate(-150 -262)">${MOD.hall(l, mods ? mods.split(',') : [])}</g>`;
-export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall };
+export const INK_L = { ...W2, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall, lumbercamp: BLD2.lumbercamp, rendery: BLD2.rendery, mine: BLD2.mine };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;

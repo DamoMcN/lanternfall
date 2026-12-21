@@ -17,7 +17,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number;
+  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -39,11 +39,12 @@ export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?
 
 export const PROMOTE_RANK = 3, DOWN_CHANCE = 0.7, DOWN_TIME = 90, HEAL_TIME = 20;
 export const OFFICER_LIGHT = 4; // officers always carry a torch of at least this radius
+export const REGROW_TIME = 360; // seconds before a felled tree grows back
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
-  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface;
+  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; regrow = new Map<number, number>();
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
@@ -340,6 +341,7 @@ export class Game {
       }
       if (water < 2) return { ok: false, why: 'Must touch water' };
     }
+    if (b.gather && !this.gatherNear(b.gather, tx + b.size / 2, ty + b.size / 2, b.reach || 6, true)) return { ok: false, why: b.gather === 't' ? 'Needs a wood nearby' : b.gather === 'o' ? 'Needs an oil seep nearby' : 'Needs an ore vein nearby' };
     if (!this.territoryOk(owner, tx + b.size / 2, ty + b.size / 2, key)) return { ok: false, why: this.players[owner].faction === 'L' ? 'Must be built in your light' : 'Must be built in your darkness' };
     // units in the way (ground units of others) are pushed later; allow
     return { ok: true };
@@ -801,6 +803,7 @@ export class Game {
     this.formationTick();
     this.ruleTick(dt);
     this.moraleTick(dt); this.sanityTick(dt);
+    this.gatherTick(dt); this.regrowTick();
     for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
     const glass = this.mut.glassCannons ? 2 : 1; void glass;
@@ -1702,18 +1705,63 @@ export class Game {
       const ty2: 't' | 'o' | 'm' = isTree ? 't' : seep!.key === 'ore' ? 'm' : 'o';
       if (e.carryType !== ty2) { e.carry = 0; e.carryType = ty2; }
       const take = 1;
-      if (isTree) { this.trees[o.tile!] -= take; if (this.trees[o.tile!] <= 0) { this.trees[o.tile!] = 0; this.burnt[o.tile!] = 1; this.onEvent('treefell', o.tile); } }
+      if (isTree) { this.trees[o.tile!] -= take; if (this.trees[o.tile!] <= 0) { this.trees[o.tile!] = 0; this.burnt[o.tile!] = 1; this.regrow.set(o.tile!, this.time + REGROW_TIME); this.onEvent('treefell', o.tile); } }
       else { seep!.amount! -= take; if (seep!.amount! <= 0) { this.occ[this.tileOf(seep!.x, seep!.y)] = 0; seep!.dead = true; this.ents.delete(seep!.id); } }
       e.carry = (e.carry || 0) + take;
       if (Math.random() < 0.3) this.onEvent('sfx', { name: isTree ? 'chop' : seep!.key === 'ore' ? 'hit' : 'slurp', x: e.x, y: e.y });
       e.lastGather = { kind: isTree ? 'tree' : (seep!.key === 'ore' ? 'ore' : 'seep'), id: o.target || 0, tile: o.tile || 0 };
     }
   }
+  /** Is there some of this resource within `reach` tiles of (x, y)? `placing` asks for a real stand of trees (8 tiles); working needs just one. */
+  gatherNear(kind: 't' | 'o' | 'm', x: number, y: number, reach: number, placing = false): boolean {
+    if (kind === 't') { let n = 0; const need = placing ? 8 : 1; const r = Math.ceil(reach);
+      for (let ty = Math.max(0, Math.floor(y) - r); ty <= Math.min(N - 1, Math.floor(y) + r); ty++) for (let tx = Math.max(0, Math.floor(x) - r); tx <= Math.min(N - 1, Math.floor(x) + r); tx++) { const i = ty * N + tx; if (this.trees[i] > 0 && this.fire[i] <= 0 && Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= reach && ++n >= need) return true; }
+      return false; }
+    const key = kind === 'm' ? 'ore' : 'seep';
+    for (const r of this.list) if (!r.dead && r.kind === 'res' && r.key === key && (r.amount || 0) > 0 && Math.hypot(r.x - x, r.y - y) <= reach) return true;
+    return false;
+  }
+  /** Gathering buildings (Lumber Camp, Oil Rendery, Mine) work by themselves: their crews take the resource from within reach. */
+  gatherTick(dt: number) {
+    for (const e of this.list) {
+      if (e.dead || e.kind !== 'bldg' || !e.built || !e.b!.gather) continue;
+      const b = e.b!, kind = b.gather!, reach = b.reach || 6;
+      let src: Ent | undefined; let tile = -1, bd = 1e9;
+      if (kind === 't') {
+        const r = Math.ceil(reach);
+        for (let ty = Math.max(0, Math.floor(e.y) - r); ty <= Math.min(N - 1, Math.floor(e.y) + r); ty++) for (let tx = Math.max(0, Math.floor(e.x) - r); tx <= Math.min(N - 1, Math.floor(e.x) + r); tx++) {
+          const i = ty * N + tx; if (this.trees[i] <= 0 || this.fire[i] > 0) continue; const d = Math.hypot(tx + 0.5 - e.x, ty + 0.5 - e.y); if (d <= reach && d < bd) { bd = d; tile = i; }
+        }
+      } else {
+        for (const r of this.list) if (!r.dead && r.kind === 'res' && r.key === (kind === 'm' ? 'ore' : 'seep') && (r.amount || 0) > 0) { const d = Math.hypot(r.x - e.x, r.y - e.y); if (d <= reach && d < bd) { bd = d; src = r; } }
+      }
+      e.working = tile >= 0 || !!src;
+      if (!e.working) continue;
+      e.workAcc = (e.workAcc || 0) + (b.rate || 0.5) * dt * this.players[e.owner].gatherMult;
+      const whole = Math.floor(e.workAcc); if (whole < 1) continue; e.workAcc -= whole;
+      const p = this.players[e.owner];
+      if (kind === 't') { this.trees[tile] -= whole; if (this.trees[tile] <= 0) { this.trees[tile] = 0; this.burnt[tile] = 1; this.regrow.set(tile, this.time + REGROW_TIME); this.onEvent('treefell', tile); } p.res.t += whole; }
+      else { src!.amount! -= whole; if (src!.amount! <= 0) { this.occ[this.tileOf(src!.x, src!.y)] = 0; src!.dead = true; this.ents.delete(src!.id); } if (kind === 'm') p.res.m += whole; else p.res.o += whole; }
+      p.stats.gathered += whole;
+    }
+  }
+  /** Felled trees slowly grow back where nothing stands. */
+  regrowTick() {
+    if (!this.regrow.size) return;
+    for (const [i, t] of this.regrow) {
+      if (this.time < t) continue;
+      if (this.occ[i] || this.fire[i] > 0 || this.terrain[i] === T_WATER || this.terrain[i] === T_SHALLOW) { this.regrow.delete(i); continue; }
+      const x = (i % N) + 0.5, y = ((i / N) | 0) + 0.5; let busy = false;
+      this.near(x, y, 1.3, u => { if (u.kind === 'unit' && !u.dead && u.u!.domain === 'ground') busy = true; });
+      if (busy) { this.regrow.set(i, this.time + 20); continue; }
+      this.regrow.delete(i); this.trees[i] = this.treeMax[i] > 0 ? this.treeMax[i] * 0.5 : 40; this.burnt[i] = 0; this.onEvent('treefell', i);
+    }
+  }
   setOrderKeepGather(e: Ent) { const g = e.order!; e.order = { type: 'return' }; e.queue = [g]; e.path = undefined; }
   doReturn(e: Ent, dt: number) {
     if (!e.carry) { this.nextOrder(e); return; }
     let drop: Ent | undefined, bd = 1e9;
-    for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === e.owner && b.built && b.b!.dropoff) { const d = this.distTo(e, b); if (d < bd) { bd = d; drop = b; } }
+    for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === e.owner && b.built && b.b!.dropoff && (!b.b!.gather || b.b!.gather === e.carryType)) { const d = this.distTo(e, b); if (d < bd) { bd = d; drop = b; } }
     if (!drop) { e.order = { type: 'idle' }; return; }
     if (this.distTo(e, drop) < 1.0) {
       const p = this.players[e.owner]; const amt = e.carry! * p.gatherMult * (e.carryType === 'o' && this.hasUpg(drop, 'refinery') ? 1.2 : 1);

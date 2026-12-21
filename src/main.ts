@@ -287,7 +287,7 @@ interface Btn { key: string; label: string; icon?: string; tip: string; act: () 
 type Cost2 = { t: number; o: number; m?: number };
 type CardTab = 'orders' | 'eco' | 'mil' | 'def' | 'sup' | 'train';
 const TAB_NAMES: Record<CardTab, string> = { orders: 'Orders', eco: 'Economy', mil: 'Military', def: 'Defence', sup: 'Support', train: 'Train' };
-const ROLE_TAB: Record<string, CardTab> = { dropoff: 'eco', supply: 'eco', farm: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
+const ROLE_TAB: Record<string, CardTab> = { dropoff: 'eco', supply: 'eco', farm: 'eco', gather: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
 let cardTab: CardTab = 'orders'; let tabCtx = '';
 /** Which tabs the command card offers for the current selection. Training from anywhere is always there. */
 function cardTabs(): CardTab[] {
@@ -563,7 +563,7 @@ function updateTray() {
 function closeAllBWins() { for (const w of [...bwins.values()]) { w.el.remove(); bwins.delete(w.id); } lastSelKey = ''; updateTray(); }
 /** Building picture: concept art/** Building picture: concept art when it has loaded, a glyph otherwise. */
 function bldgImg(k: string, f: string, size: number, lvl = 1) { const src = bldgPic(k, f, size, lvl); return src ? `<img src="${src}" style="width:${size}px;height:${size}px">` : bldgGlyph(k); }
-function bldgGlyph(k: string) { const m: any = { hq: '🏰', light: '🏮', supply: '⌂', dropoff: '⛁', prod: '⚔', dock: '⚓', air: '🪁', siege: '⚙', tower: '♜', super: '☄' }; const r = BLDGS[k].role; return m[r] || '▣'; }
+function bldgGlyph(k: string) { const m: any = { hq: '🏰', light: '🏮', supply: '⌂', dropoff: '⛁', gather: '⚒', prod: '⚔', dock: '⚓', air: '🪁', siege: '⚙', tower: '♜', super: '☄' }; const r = BLDGS[k].role; return m[r] || '▣'; }
 // production queue: click an item to cancel it (refund), drag it onto another slot to reorder
 let qDrag: { b: number; i: number; x: number; y: number; moved: boolean; el: HTMLElement } | null = null;
 function setupQueueDrag() {

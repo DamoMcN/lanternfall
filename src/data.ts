@@ -19,6 +19,8 @@ export interface BldgDef {
   key: string; name: string; faction: Faction; size: number; hp: number; cost: Cost; time: number;
   tier: number; light?: number; dark?: number; supply?: number; trains?: string[]; dropoff?: boolean;
   attack?: AttackDef; sight: number; role: string; shore?: boolean; desc: string; super?: string;
+  /** Gathering buildings: the resource they work, units per second, and how far (tiles) they reach for it. They also take that resource as a drop-off. */
+  gather?: 't' | 'o' | 'm'; rate?: number; reach?: number;
 }
 
 // damage multiplier table: attack type vs armor type
@@ -154,6 +156,9 @@ addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 140
 addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
 addB(B({ key: 'infirmary', name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
 addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));
+addB(B({ key: 'lumbercamp', name: 'Lumber Camp', faction: 'L', size: 2, hp: 600, cost: { t: 120, o: 0 }, time: 24, light: 3, role: 'gather', gather: 't', rate: 0.9, reach: 7, dropoff: true, desc: 'Lumberjacks fell the trees within 7 tiles, +0.9 timber per second, and workers can drop timber here. Build it beside a wood. Felled trees slowly grow back.' }));
+addB(B({ key: 'rendery', name: 'Oil Rendery', faction: 'L', size: 3, hp: 800, cost: { t: 140, o: 0 }, time: 28, light: 3.5, role: 'gather', gather: 'o', rate: 0.7, reach: 6, dropoff: true, desc: 'Tar and fat boiled in black vats: +0.7 oil per second from seeps within 6 tiles, and workers can drop oil here. It only works beside an oil seep, and the seep runs dry.' }));
+addB(B({ key: 'mine', name: 'Mine', faction: 'L', size: 3, hp: 1000, cost: { t: 160, o: 20 }, time: 30, light: 3.5, role: 'gather', gather: 'm', rate: 0.5, reach: 6, dropoff: true, desc: 'Miners dig ore within 6 tiles, +0.5 metal per second, and workers can drop metal here. It only works beside an ore vein, and the vein runs dry.' }));
 addB(B({ key: 'tavern', name: 'Hearth Tavern', faction: 'L', size: 3, hp: 900, cost: { t: 150, o: 20 }, time: 30, light: 4, role: 'comfort', desc: 'Warmth and company: restores sanity (+1.5/s) to people within 9 tiles. Comfort only helps people nearby.' }));
 addB(B({ key: 'chapel', name: 'Lamp Chapel', faction: 'L', size: 2, hp: 700, cost: { t: 110, o: 40 }, time: 26, light: 3.5, role: 'comfort2', desc: 'A quiet shrine of lamps: restores sanity (+1.0/s) within 7 tiles and steadies nerves.' }));
 addB(B({ key: 'hearthhall', name: 'Hearth Hall', faction: 'L', size: 3, hp: 1100, cost: { t: 260, o: 80 }, time: 40, tier: 2, light: 5, role: 'comfort3', desc: 'A great communal hall: restores sanity (+2.2/s) within 12 tiles. Tier 2.' }));
@@ -181,7 +186,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'tavern', 'chapel', 'hearthhall'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'lumbercamp', 'rendery', 'mine', 'tavern', 'chapel', 'hearthhall'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;
