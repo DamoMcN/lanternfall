@@ -590,8 +590,9 @@ export class Renderer {
     const wall = flash ? '#fff' : f === 'L' ? (e.key === 'foundry' || e.key === 'sunforge' ? '#6a5a4a' : '#7a5a3a') : '#2e1e40';
     const wallR = flash ? '#ddd' : f === 'L' ? shade(e.key === 'foundry' || e.key === 'sunforge' ? '#6a5a4a' : '#7a5a3a', 0.7) : '#22162e';
     // shadow
-    if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
-    c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); } // ink style: no dark footprint diamond under buildings (Damon 2026-12-22)
+    const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
+    if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); }
+    else this.drawGroundWear(c, (a1 + c1) / 2, (a2 + c2) / 2 + (c2 - a2) * 0.2, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
     if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)
@@ -654,6 +655,29 @@ export class Renderer {
   }
   bldgPx(e: Ent) { return Math.min(720, 160 * (e.size || 1)); }
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
+  /** Ink style ground under a building: trampled/worn grass patch with a few tufts, then a soft cast shadow offset away from the light. */
+  drawGroundWear(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, seed: number, k: number) {
+    const rnd = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    c.save();
+    // worn earth: soft brown-tan blob, uneven edge
+    c.translate(cx, cy); c.scale(1, ry / rx);
+    const g = c.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx * 1.08);
+    g.addColorStop(0, `rgba(122,98,52,${0.62 * k})`); g.addColorStop(0.65, `rgba(110,98,46,${0.4 * k})`); g.addColorStop(1, 'rgba(100,110,44,0)');
+    c.fillStyle = g; c.beginPath();
+    for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2, r = rx * (1 + (rnd(i) - 0.5) * 0.18); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.fill();
+    // scuffs and tufts around the edge
+    c.strokeStyle = 'rgba(60,40,20,0.35)'; c.lineWidth = Math.max(1, rx * 0.012);
+    for (let i = 0; i < 9; i++) { const a = rnd(30 + i) * 6.28, r = rx * (0.35 + rnd(40 + i) * 0.5); const x = Math.cos(a) * r, y = Math.sin(a) * r; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rx * 0.06, y - rx * 0.02); c.stroke(); }
+    c.strokeStyle = 'rgba(40,90,30,0.75)'; c.lineWidth = Math.max(1, rx * 0.014);
+    for (let i = 0; i < 14; i++) { const a = rnd(60 + i) * 6.28, r = rx * (0.9 + rnd(80 + i) * 0.16); const x = Math.cos(a) * r, y = Math.sin(a) * r; c.beginPath(); c.moveTo(x, y); c.lineTo(x - rx * 0.02, y - rx * 0.07); c.moveTo(x, y); c.lineTo(x + rx * 0.025, y - rx * 0.06); c.stroke(); }
+    c.restore();
+    // soft cast shadow, offset right and down
+    c.save(); c.translate(cx + rx * 0.22, cy + ry * 0.12); c.scale(1, ry / rx);
+    const sg = c.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx * 0.95);
+    sg.addColorStop(0, `rgba(10,8,4,${0.42 * k})`); sg.addColorStop(0.7, `rgba(10,8,4,${0.22 * k})`); sg.addColorStop(1, 'rgba(10,8,4,0)');
+    c.fillStyle = sg; c.beginPath(); c.arc(0, 0, rx * 0.95, 0, Math.PI * 2); c.fill(); c.restore();
+  }
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
     if (isP(e.owner) && e.owner !== 0 && f === 'L') f = 'S';
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' && this.g.hasUpg(e, 'ballistae') ? 'ballistae' : ''); if (!spr) return false;
