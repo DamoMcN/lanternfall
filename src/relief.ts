@@ -48,7 +48,7 @@ export function makeRelief(
     const g = Math.pow(rank[i], 1.05) * 3.35; const f = g - Math.floor(g);
     base[i] = Math.min(MAX_GRADE, Math.floor(g) + smooth(0.42, 0.58, f)); // flat shelves, quick risers
   }
-  const grade = new Float32Array(size);
+  const grade = new Float32Array(size), sg = new Float32Array(size);
   const work = (cliffAmt: number): number => {
     for (let i = 0; i < size; i++) grade[i] = wet(terrain[i]) || terrain[i] === T_BRIDGE ? 0 : Math.min(base[i], dw[i] * 0.45);
     // bases and objectives sit on level ground
@@ -66,6 +66,9 @@ export function makeRelief(
     }
     // the outer ring (solid rock) simply continues the ground just inside it
     for (let k = 0; k < N; k++) for (const [x, y, ix, iy] of [[k, 0, k, 1], [k, N - 1, k, N - 2], [0, k, 1, k], [N - 1, k, N - 2, k]]) grade[y * N + x] = grade[iy * N + ix];
+    // a blurred copy of the ground, used to find where the whole-level steps run: smoother, longer, more sweeping cliff lines
+    sg.set(grade);
+    for (let pass = 0; pass < 3; pass++) { const src = sg.slice(); for (let i = N + 1; i < size - N - 1; i++) sg[i] = (src[i] * 4 + src[i - 1] * 2 + src[i + 1] * 2 + src[i - N] * 2 + src[i + N] * 2 + src[i - N - 1] + src[i - N + 1] + src[i + N - 1] + src[i + N + 1]) / 16; }
     // cliffs: where the ground is steep AND the fault line runs through, the slope turns to bare rock
     let n = 0;
     for (let i = N + 1; i < size - N - 1; i++) {
@@ -79,7 +82,7 @@ export function makeRelief(
     n = 0;
     for (let i = N + 1; i < size - N - 1; i++) {
       if (terrain[i] !== T_ROCK || t0[i] === T_ROCK) continue;
-      const r = Math.round(grade[i]); let edge = false; for (const o of [-1, 1, -N, N]) if (Math.round(grade[i + o]) !== r) edge = true;
+      const r = Math.round(sg[i]); let edge = false; for (const o of [-1, 1, -N, N]) if (Math.round(sg[i + o]) !== r) edge = true;
       if (edge) n++; else { terrain[i] = t0[i]; }
     }
     return n;

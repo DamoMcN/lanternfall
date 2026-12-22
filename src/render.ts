@@ -118,6 +118,11 @@ export class Renderer {
   buildTexture() {
     const c = this.texCtx; const img = c.createImageData(N * TEX, N * TEX); const data = img.data;
     const S = N * TEX; const sf = this.g.surf, hv = sf.hv, V = sf.V;
+    // direction each cliff tile faces, averaged over its neighbours so the light runs evenly along a line instead of flipping tile to tile
+    const cgx = new Float32Array(N * N), cgy = new Float32Array(N * N);
+    { const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * V + x; rx[y * N + x] = (hv[k + 1] + hv[k + V + 1] - hv[k] - hv[k + V]) / 2; ry[y * N + x] = (hv[k + V] + hv[k + V + 1] - hv[k] - hv[k + 1]) / 2; }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
       const hx = px / TEX, hy = py / TEX, ix = Math.min(N - 1, hx | 0), iy = Math.min(N - 1, hy | 0), ux = hx - ix, uy = hy - iy, kk = iy * V + ix;
@@ -144,7 +149,7 @@ export class Renderer {
       // cliff faces: stone, earth or chalk by region, layered strata that follow the height, a bright lip on top, shadow at the foot
       const cs = this.g.cliffMask[iy * N + ix];
       if (cs) {
-        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11), tgx = (h10 + h11 - h00 - h01) / 2, tgy = (h01 + h11 - h00 - h10) / 2, gmm = Math.hypot(tgx, tgy) || 1, dir = (0.9 * tgx + 0.45 * tgy) / gmm, t = 0.5 + 0.42 * Math.max(-1, Math.min(1, dir * 1.4));
+        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11), tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = (0.9 * tgx + 0.45 * tgy) / gmm, t = 0.5 + 0.42 * Math.max(-1, Math.min(1, dir * 1.4));
         const lite = cs === 1 ? [116, 114, 126] : cs === 2 ? [146, 104, 60] : [190, 182, 158], dark = cs === 1 ? [58, 56, 68] : cs === 2 ? [84, 56, 32] : [122, 115, 100];
         const nz = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1, nn = (nz < 0 ? nz + 1 : nz) * 0.05 - 0.025;
         const band = hh * 3.2; let sh = 1 + nn; if (band - Math.floor(band) < 0.07) sh *= 0.66;
