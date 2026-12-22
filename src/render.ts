@@ -34,13 +34,14 @@ export class Camera {
     const ix = (sx - this.W / 2) / this.zoom + this.x, iy = (sy - this.H / 2) / this.zoom + this.y;
     const sf = this.surf;
     if (!sf) { const a = ix / (TW / 2), b = iy / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
-    // on the diagonal c = wx - wy fixed, walk s = wx + wy until the lifted ground meets the screen row
-    const c = ix / (TW / 2) / 1, lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c);
-    let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
-    for (let i = 0; i < 22; i++) {
-      const s = (lo + hi) / 2, h = sf.height((s + c) / 2, (s - c) / 2) * LIFT;
-      if (s * TH / 2 - h < iy) lo = s; else hi = s;
-    }
+    // on the diagonal c = wx - wy fixed, walk s = wx + wy from the near side back until the lifted ground meets the screen row
+    // (the first hit from the front is the surface you can see, even behind a cliff)
+    const c = ix / (TW / 2), lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c); let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
+    const f = (s: number) => s * TH / 2 - sf.height((s + c) / 2, (s - c) / 2) * LIFT - iy;
+    let top = hi, prev = f(top);
+    if (prev > 0) { let found = false; for (let s = hi - 0.5; s >= lo - 0.5; s -= 0.5) { const v = f(s); if (v <= 0) { lo = s; hi = s + 0.5; found = true; break; } } if (!found) { hi = lo; } } else { lo = hi; }
+    for (let i = 0; i < 14 && hi > lo; i++) { const s = (lo + hi) / 2; if (f(s) < 0) lo = s; else hi = s; }
+    void top;
     const s = (lo + hi) / 2; return [(s + c) / 2, (s - c) / 2];
   }
   centerOn(wx: number, wy: number) { this.x = (wx - wy) * TW / 2; this.y = (wx + wy) * TH / 2; }
@@ -140,6 +141,16 @@ export class Renderer {
         data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) * (ch === 1 ? pg : pm)));
       }
       data[k + 3] = 255;
+      // cliff faces: stone, earth or chalk by region, layered strata that follow the height, a bright lip on top, shadow at the foot
+      const cs = this.g.cliffMask[iy * N + ix];
+      if (cs) {
+        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11), tgx = (h10 + h11 - h00 - h01) / 2, tgy = (h01 + h11 - h00 - h10) / 2, gmm = Math.hypot(tgx, tgy) || 1, dir = (0.9 * tgx + 0.45 * tgy) / gmm, t = 0.5 + 0.42 * Math.max(-1, Math.min(1, dir * 1.4));
+        const lite = cs === 1 ? [116, 114, 126] : cs === 2 ? [146, 104, 60] : [190, 182, 158], dark = cs === 1 ? [58, 56, 68] : cs === 2 ? [84, 56, 32] : [122, 115, 100];
+        const nz = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1, nn = (nz < 0 ? nz + 1 : nz) * 0.05 - 0.025;
+        const band = hh * 3.2; let sh = 1 + nn; if (band - Math.floor(band) < 0.07) sh *= 0.66;
+                if (top - hh < 0.12) sh *= 1.16; else if (hh - bot < 0.1) sh *= 0.66;
+        for (let ch = 0; ch < 3; ch++) data[k + ch] = Math.max(0, Math.min(255, (dark[ch] + (lite[ch] - dark[ch]) * t) * sh));
+      }
     }
     c.putImageData(img, 0, 0);
     // worn tracks radiating from each base, and a trodden yard around the hall
@@ -234,8 +245,8 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // visible tile range
     const corners = [cam.toWorld(0, 0), cam.toWorld(cam.W, 0), cam.toWorld(0, cam.H), cam.toWorld(cam.W, cam.H)];
-    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 5);
-    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 7);
+    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 9);
+    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 11);
     const z = cam.zoom;
     // water shimmer
     ctx.globalCompositeOperation = 'lighter';
@@ -254,7 +265,7 @@ export class Renderer {
       if (!g.explored[i]) continue;
       if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });

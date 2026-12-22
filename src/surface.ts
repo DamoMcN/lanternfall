@@ -16,26 +16,38 @@ export class Surface {
   /** whole-number level per tile for combat and tooltips (0..3) */
   readonly level: Uint8Array;
   /** lifted: false while the graphics card isn't drawing hills (canvas fallback): everything then renders flat */
-  constructor(readonly grade: Float32Array, terrain: Uint8Array) {
+  /** CLIFF: extra drop (in levels) added to each side of a cliff band, so the face stands taller than the slope under it */
+  constructor(readonly grade: Float32Array, terrain: Uint8Array, readonly cliff: Uint8Array = new Uint8Array(grade.length)) {
     const n = this.n = N, V = this.V = N + 1;
     this.hv = new Float32Array(V * V); this.level = new Uint8Array(n * n);
     const flat = (t: number) => t === T_WATER || t === T_SHALLOW || t === T_BRIDGE;
     for (let i = 0; i < n * n; i++) this.level[i] = flat(terrain[i]) ? 0 : Math.max(0, Math.min(3, Math.round(grade[i])));
+    const CLIFF = 0.55;
     for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) {
-      let sum = 0, cnt = 0, low = false;
+      let sum = 0, cnt = 0, low = false, cl = 0, sumAll = 0, cntAll = 0;
       for (let oy = -1; oy <= 0; oy++) for (let ox = -1; ox <= 0; ox++) {
         const tx = x + ox, ty = y + oy; if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue;
-        const i = ty * n + tx; if (flat(terrain[i])) low = true; sum += grade[i]; cnt++;
+        const i = ty * n + tx; if (flat(terrain[i])) low = true; sumAll += grade[i]; cntAll++;
+        if (cliff[i]) cl++; else { sum += grade[i]; cnt++; }
       }
-      // a corner that touches water or a bridge deck stays at water level, so shores run down to the water and water stays flat
-      this.hv[y * V + x] = low || !cnt ? 0 : sum / cnt;
+      // a corner that touches water or a bridge deck stays at water level, so shores run down to the water and water stays flat.
+      // Cliff tiles don't count: the face between two shelves runs from the high shelf's height to the low shelf's.
+      let h = low || !cntAll ? 0 : cnt ? sum / cnt : sumAll / cntAll;
+      if (!low && cl >= 2 && cnt) {
+        // is this corner on the high or the low side of the band? compare with the ground a little further out
+        let m = 0, mc = 0; for (let oy = -2; oy <= 1; oy++) for (let ox = -2; ox <= 1; ox++) { const tx = x + ox, ty = y + oy; if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue; const i = ty * n + tx; if (!cliff[i]) { m += grade[i]; mc++; } }
+        const mid = mc ? m / mc : h; if (h > mid + 0.02) h += CLIFF; else if (h < mid - 0.02) h -= CLIFF;
+      }
+      this.hv[y * V + x] = h < 0 ? 0 : h;
     }
-    // never steeper than 0.6 per tile along either axis, even where a shore pins corners to 0: pull heights down towards the pins.
-    // (this keeps the lifted ground monotone on screen, which is what makes clicking on a hillside exact)
-    const hv = this.hv, M = 0.6;
+    // never steeper than 0.6 per tile along either axis, even where a shore pins corners to 0 (pull heights down towards the pins);
+    // the faces of cliffs are the one exception
+    const hv = this.hv, M = 0.6, cl = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < n && ty < n && cliff[ty * n + tx] > 0;
+    const hEdge = (x: number, y: number) => cl(x, y - 1) || cl(x, y);      // edge (x,y)-(x+1,y)
+    const vEdge = (x: number, y: number) => cl(x - 1, y) || cl(x, y);      // edge (x,y)-(x,y+1)
     for (let round = 0; round < 2; round++) {
-      for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) { const i = y * V + x; if (x > 0) hv[i] = Math.min(hv[i], hv[i - 1] + M); if (y > 0) hv[i] = Math.min(hv[i], hv[i - V] + M); }
-      for (let y = V - 1; y >= 0; y--) for (let x = V - 1; x >= 0; x--) { const i = y * V + x; if (x < V - 1) hv[i] = Math.min(hv[i], hv[i + 1] + M); if (y < V - 1) hv[i] = Math.min(hv[i], hv[i + V] + M); }
+      for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) { const i = y * V + x; if (x > 0 && !hEdge(x - 1, y)) hv[i] = Math.min(hv[i], hv[i - 1] + M); if (y > 0 && !vEdge(x, y - 1)) hv[i] = Math.min(hv[i], hv[i - V] + M); }
+      for (let y = V - 1; y >= 0; y--) for (let x = V - 1; x >= 0; x--) { const i = y * V + x; if (x < V - 1 && !hEdge(x, y)) hv[i] = Math.min(hv[i], hv[i + 1] + M); if (y < V - 1 && !vEdge(x, y)) hv[i] = Math.min(hv[i], hv[i + V] + M); }
     }
   }
   /** Height (in levels) at a point in tile coordinates, following the same two triangles per tile as the drawn mesh. */

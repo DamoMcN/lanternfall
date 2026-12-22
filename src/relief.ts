@@ -74,6 +74,14 @@ export function makeRelief(
       let steep = 0; for (const o of [-1, 1, -N, N]) steep = Math.max(steep, Math.abs(grade[i] - grade[i + o]));
       if (steep >= 0.34 && fault[i] > cliffAmt) { terrain[i] = T_ROCK; trees[i] = 0; n++; }
     }
+    // a cliff is a LINE, not a belt: keep only the tiles where the ground steps from one whole level to the next (both sides of the step,
+    // so the line stays solid), and let the rest of the old belt go back to ordinary slope
+    n = 0;
+    for (let i = N + 1; i < size - N - 1; i++) {
+      if (terrain[i] !== T_ROCK || t0[i] === T_ROCK) continue;
+      const r = Math.round(grade[i]); let edge = false; for (const o of [-1, 1, -N, N]) if (Math.round(grade[i + o]) !== r) edge = true;
+      if (edge) n++; else { terrain[i] = t0[i]; }
+    }
     return n;
   };
   // Try the cliffs, keep them only if the two bases can still reach each other and most of the land is still open
@@ -89,6 +97,10 @@ export function makeRelief(
   // ramps: open a pass through every long cliff band, and its half-turn twin, so plateaus have a few deliberate entrances
   const mask = new Uint8Array(size);
   for (let i = 0; i < size; i++) if (terrain[i] === T_ROCK && t0[i] !== T_ROCK) mask[i] = 1;
+  // cliff material by region: high hills are bare stone (1), middling ground is earth bluff (2), low ground is pale chalk (3)
+  { const hs: number[] = []; for (let i = 0; i < size; i += 7) if (mask[i]) hs.push(hills[i]); hs.sort((a, b) => a - b);
+    const lo = hs[Math.floor(hs.length / 3)] ?? 0.4, hi = hs[Math.floor(hs.length * 2 / 3)] ?? 0.6;
+    for (let i = 0; i < size; i++) if (mask[i]) mask[i] = hills[i] >= hi ? 1 : hills[i] >= lo ? 2 : 3; }
   if (cliffs > 0) {
     const cand: number[] = []; for (let i = 0; i < size; i++) if (mask[i]) cand.push(i);
     for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(rng.next() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
