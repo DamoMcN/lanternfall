@@ -811,6 +811,7 @@ export class Game {
     }
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
     // enemies standing in the dark are only seen from close by
+    const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
       if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
@@ -820,7 +821,7 @@ export class Game {
       t.glow = false;
       if (isP(t.owner) && this.hasLantern(t) && this.lanternK(t) > 0 && !vis[this.tileOf(t.x, t.y)]) {
         let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
-        if (!g) for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended') && Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
+        if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
         t.glow = g;
       }
     }
@@ -1380,9 +1381,9 @@ export class Game {
     // HQ modules
     extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15 };
   /** Which HQ modules each player has finished (refreshed every slow tick and when an upgrade completes). */
-  hqMods: Set<string>[] = [new Set(), new Set()];
-  refreshMods() { this.hqMods = [new Set(), new Set()]; for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.built && b.owner < 2 && b.b!.role === 'hq') for (const k of b.upgs || []) this.hqMods[b.owner].add(k); }
-  hqMod(owner: number, k: string) { return owner < 2 && this.hqMods[owner].has(k); }
+  hqMods: Set<string>[] = [0, 1, 2, 3, 4].map(() => new Set<string>()); // indexed by owner id (AIs can be 1, 3 and 4)
+  refreshMods() { this.hqMods = [0, 1, 2, 3, 4].map(() => new Set<string>()); for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.built && isP(b.owner) && b.b!.role === 'hq') for (const k of b.upgs || []) this.hqMods[b.owner].add(k); }
+  hqMod(owner: number, k: string) { return isP(owner) && !!this.hqMods[owner]?.has(k); }
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Inside the Infirmary Module's reach: within wardR of a built hall that has it. */
   nearWard(e: Ent): boolean { if (!this.hqMod(e.owner, 'ward')) return false; for (const b of this.comfortB) if (b.owner === e.owner && b.b!.role === 'hq' && this.hasUpg(b, 'ward') && Math.hypot(b.x - e.x, b.y - e.y) <= this.tune.wardR) return true; return false; }
@@ -1395,8 +1396,9 @@ export class Game {
       const r = b.b!.role === 'hq' ? (this.hasUpg(b, 'annex') ? [this.tune.annexR, this.tune.annex] : [this.tune.commonsR, this.tune.commons]) : b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : [6, 0.8];
       if (Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
     }
+    c = Math.min(c, 3.2); // the usual comfort cap; only the Infirmary Module goes above it
     if (e.san !== undefined && e.san < this.tune.wardSanBelow && this.nearWard(e)) c += this.tune.wardSan;
-    return Math.min(c, 3.8);
+    return c;
   }
   /** Runs every 0.5s. Everyone has sanity; the base drains it (crowding, hunger, dark, deaths) in proportion to its size, comfort buildings near a person restore it. */
   sanityTick(dt: number) {
@@ -1409,8 +1411,8 @@ export class Game {
     this.comfortB.length = 0; this.farmN.fill(0);
     for (const b of this.list) {
       if (b.dead || b.kind !== 'bldg' || !b.built || !isP(b.owner)) continue;
+      if (b.b!.role === 'hq' && this.hasUpg(b, 'food')) this.farmN[b.owner] += this.tune.foodMod / 0.45; // Food Module; the HQ still counts as a comfort building below
       if (b.key === 'farm') this.farmN[b.owner]++;
-      else if (b.b!.role === 'hq' && this.hasUpg(b, 'food')) this.farmN[b.owner] += this.tune.foodMod / 0.45;
       else if (b.b!.role === 'hq' || b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
     }
     for (const p of this.players) {
