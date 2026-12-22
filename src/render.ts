@@ -24,27 +24,56 @@ export class Camera {
   x = 0; y = 0; zoom = 1; W = 800; H = 600;
   /** the shape of the ground; set once the graphics card is drawing hills (the canvas fallback stays flat) */
   surf: Surface | null = null;
+  /** Turn of the view in quarter turns (the target; can go past 0..3) and the animated angle in radians the drawing really uses. */
+  rot = 0; ang = 0; private co = 1; private si = 0;
+  /** Where the map point (wx,wy) lands once the view is turned about the middle of the map. */
+  rotate(wx: number, wy: number): [number, number] {
+    if (this.ang === 0) return [wx, wy];
+    const c = N / 2, dx = wx - c, dy = wy - c; return [c + dx * this.co - dy * this.si, c + dx * this.si + dy * this.co];
+  }
+  unrotate(u: number, v: number): [number, number] {
+    if (this.ang === 0) return [u, v];
+    const c = N / 2, dx = u - c, dy = v - c; return [c + dx * this.co + dy * this.si, c - dx * this.si + dy * this.co];
+  }
+  /** Draw order depth (bigger = nearer the viewer) for a map point. */
+  dep(wx: number, wy: number) { const [u, v] = this.rotate(wx, wy); return u + v; }
   /** Where a point of the world lands on screen. Height lifts it: ground, units, buildings and fx all ride the hills. */
   toScreen(wx: number, wy: number, wz = 0) {
     const h = this.surf ? this.surf.height(wx, wy) * LIFT : 0;
-    return [((wx - wy) * TW / 2 - this.x) * this.zoom + this.W / 2, ((wx + wy) * TH / 2 - wz * 40 - h - this.y) * this.zoom + this.H / 2];
+    const [u, v] = this.rotate(wx, wy);
+    return [((u - v) * TW / 2 - this.x) * this.zoom + this.W / 2, ((u + v) * TH / 2 - wz * 40 - h - this.y) * this.zoom + this.H / 2];
   }
   /** The ground point under a screen position. With hills the lift is undone by a search (the lifted ground is monotone on screen). */
   toWorld(sx: number, sy: number) {
     const ix = (sx - this.W / 2) / this.zoom + this.x, iy = (sy - this.H / 2) / this.zoom + this.y;
     const sf = this.surf;
-    if (!sf) { const a = ix / (TW / 2), b = iy / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
-    // on the diagonal c = wx - wy fixed, walk s = wx + wy from the near side back until the lifted ground meets the screen row
+    if (!sf) { const a = ix / (TW / 2), b = iy / (TH / 2); return this.unrotate((a + b) / 2, (b - a) / 2); }
+    // on the diagonal c = u - v fixed, walk s = u + v from the near side back until the lifted ground meets the screen row
     // (the first hit from the front is the surface you can see, even behind a cliff)
-    const c = ix / (TW / 2), lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c); let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
-    const f = (s: number) => s * TH / 2 - sf.height((s + c) / 2, (s - c) / 2) * LIFT - iy;
-    let top = hi, prev = f(top);
-    if (prev > 0) { let found = false; for (let s = hi - 0.5; s >= lo - 0.5; s -= 0.5) { const v = f(s); if (v <= 0) { lo = s; hi = s + 0.5; found = true; break; } } if (!found) { hi = lo; } } else { lo = hi; }
+    const c = ix / (TW / 2), lo0 = Math.abs(c) - N, hi0 = 2.5 * N; let lo = lo0, hi = hi0;
+    const f = (s: number) => { const [wx, wy] = this.unrotate((s + c) / 2, (s - c) / 2); return s * TH / 2 - sf.height(Math.max(0, Math.min(N - 0.01, wx)), Math.max(0, Math.min(N - 0.01, wy))) * LIFT - iy; };
+    if (f(hi) > 0) { let found = false; for (let s = hi - 0.5; s >= lo - 0.5; s -= 0.5) { if (f(s) <= 0) { lo = s; hi = s + 0.5; found = true; break; } } if (!found) hi = lo; } else lo = hi;
     for (let i = 0; i < 14 && hi > lo; i++) { const s = (lo + hi) / 2; if (f(s) < 0) lo = s; else hi = s; }
-    void top;
-    const s = (lo + hi) / 2; return [(s + c) / 2, (s - c) / 2];
+    const s = (lo + hi) / 2; return this.unrotate((s + c) / 2, (s - c) / 2);
   }
-  centerOn(wx: number, wy: number) { this.x = (wx - wy) * TW / 2; this.y = (wx + wy) * TH / 2; }
+  centerOn(wx: number, wy: number) { const [u, v] = this.rotate(wx, wy); this.x = (u - v) * TW / 2; this.y = (u + v) * TH / 2; }
+  /** Turn the view a quarter turn (+1 clockwise, -1 anticlockwise); step() animates it. */
+  turn(dir: number) { this.rot += dir; }
+  /** Ease the angle to its target, keeping the ground point in the middle of the screen where it was. */
+  step(dt: number) {
+    const target = this.rot * Math.PI / 2; if (this.ang === target) return;
+    const f = this.toWorld(this.W / 2, this.H / 2);
+    const d = target - this.ang; this.ang = Math.abs(d) < 0.002 ? target : this.ang + d * (1 - Math.exp(-dt * 11));
+    this.co = Math.cos(this.ang); this.si = Math.sin(this.ang);
+    const [u, v] = this.rotate(f[0], f[1]), h = this.surf ? this.surf.height(f[0], f[1]) * LIFT : 0;
+    this.x = (u - v) * TW / 2; this.y = (u + v) * TH / 2 - h;
+  }
+  /** Canvas matrix [a,b,c,d,e,f] taking a map tile coordinate to the screen, turn included (ground, darkness, fog). */
+  tileMatrix(scale = 1) {
+    const z = this.zoom, co = this.co, si = this.si, k = N / 2;
+    return [32 * z * (co - si) / scale, 16 * z * (co + si) / scale, -32 * z * (co + si) / scale, 16 * z * (co - si) / scale,
+      32 * z * 2 * k * si - this.x * z + this.W / 2, 16 * z * (2 * k - 2 * k * co) - this.y * z + this.H / 2];
+  }
   clamp() {
     const minX = -N * TW / 2, maxX = N * TW / 2; this.x = Math.max(minX, Math.min(maxX, this.x));
     this.y = Math.max(0, Math.min(N * TH, this.y));
@@ -242,14 +271,15 @@ export class Renderer {
     }
     this.darkCtx.putImageData(this.darkImg, 0, 0); this.glowCtx.putImageData(this.glowImg, 0, 0);
   }
+  /** Draw depth of a map tile (its centre, turn included); equals x + y when the view is not turned. */
+  dp(x: number, y: number) { return this.cam.dep(x + 0.5, y + 0.5) - 1; }
   setTileTransform(scale: number) {
-    const z = this.cam.zoom; const ex = this.cam.W / 2 - this.cam.x * z, fy = this.cam.H / 2 - this.cam.y * z;
-    this.ctx.setTransform(32 * z / scale, 16 * z / scale, -32 * z / scale, 16 * z / scale, ex, fy);
+    const m = this.cam.tileMatrix(scale); this.ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
   }
 
   // ---------------------------------------------------------------- main draw
   draw(dt: number) {
-    const g = this.g, cam = this.cam, gpu = this.gpu; this.t += dt; this.dt = dt;
+    const g = this.g, cam = this.cam, gpu = this.gpu; this.t += dt; this.dt = dt; this.cam.step(dt);
     const groundDirty = this.dirtyTex.size > 0;
     for (const i of this.dirtyTex) this.repaintTile(i); this.dirtyTex.clear();
     // with the WebGL layer, the world is drawn to an offscreen canvas that sits between the ground and the darkness
@@ -284,14 +314,14 @@ export class Renderer {
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const i = y * N + x;
       if (!g.explored[i]) continue;
-      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
-      else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
-      else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
-      else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
-      else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
+      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr) }); }
+      else if (g.terrain[i] === T_BRIDGE) draws.push({ d: this.dp(x, y) + 0.2, f: () => this.drawBridge(x, y) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawStump(x, y) });
+      else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
+      else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
     }
-    if (g.dark) for (const h of g.dark.holes) { if (h.x < minX - 3 || h.x > maxX + 3 || h.y < minY - 3 || h.y > maxY + 3 || !g.explored[g.tileOf(h.x, h.y)]) continue; draws.push({ d: h.x + h.y + (h.mouth ? 0.95 : -1.5), f: gpu && h.mouth ? () => this.dynDraw('h' + h.x + ',' + h.y, h.x, h.y, 120, 115, 40, () => this.drawHole(h)) : () => this.drawHole(h) }); }
+    if (g.dark) for (const h of g.dark.holes) { if (h.x < minX - 3 || h.x > maxX + 3 || h.y < minY - 3 || h.y > maxY + 3 || !g.explored[g.tileOf(h.x, h.y)]) continue; draws.push({ d: this.cam.dep(h.x, h.y) + (h.mouth ? 0.95 : -1.5), f: gpu && h.mouth ? () => this.dynDraw('h' + h.x + ',' + h.y, h.x, h.y, 120, 115, 40, () => this.drawHole(h)) : () => this.drawHole(h) }); }
     const inView = (e: Ent) => e.x > minX - 3 && e.x < maxX + 3 && e.y > minY - 3 && e.y < maxY + 3;
     for (const e of g.list) {
       if (e.dead || !inView(e)) continue;
@@ -301,16 +331,16 @@ export class Renderer {
         if (e.inInfirmary || e.carriedBy) continue; // inside the Infirmary or on a medic's back
         const air = e.u!.domain === 'air';
         const own = isP(e.owner) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
-        draws.push({ d: e.x + e.y + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
+        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
-        draws.push({ d: e.tx! + e.ty! + e.size! * 2 - 1, f: () => this.drawBuilding(e) });
-      } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: e.x + e.y, f: () => this.drawSeep(e) }); }
-      else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: e.x + e.y + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
+        draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
+      } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
+      else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
     for (const f of g.folk) { // townsfolk: small uncontrolled people around work and comfort buildings
       if (!inView(f as any)) continue; const ti = g.tileOf(f.x, f.y); if (f.owner !== g.human && !g.vis[ti]) continue; if (!g.explored[ti] || f.state === 'in') continue;
-      draws.push({ d: f.x + f.y + 0.55, f: gpu ? () => this.dynDraw('f' + f.id, f.x, f.y, 22, 40, 12, () => this.drawFolk(f)) : () => this.drawFolk(f) });
+      draws.push({ d: this.cam.dep(f.x, f.y) + 0.55, f: gpu ? () => this.dynDraw('f' + f.id, f.x, f.y, 22, 40, 12, () => this.drawFolk(f)) : () => this.drawFolk(f) });
     }
     // formation rings: the safe area each of your bearers holds
     for (const e of g.list) {
@@ -342,7 +372,7 @@ export class Renderer {
     ctx.imageSmoothingEnabled = true;
     if (gpu) {
       // the darkness is drawn on the graphics card; everything after it goes on the top canvas
-      tileM = [32 * z, 16 * z, -32 * z, 16 * z, cam.W / 2 - cam.x * z, cam.H / 2 - cam.y * z];
+      tileM = cam.tileMatrix();
       ctx.globalCompositeOperation = 'source-over'; this.ctx = ctx = this.mainCtx; ctx.imageSmoothingEnabled = true;
       ctx.globalCompositeOperation = 'lighter';
     } else {
@@ -1251,7 +1281,7 @@ export class Renderer {
     m.setTransform(1, 0, 0, 1, 0, 0); m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
     // diamond mapping: tile (x,y) -> ((x - y) / N * W/2 + W/2, (x + y) / N * H/2)
     const s = W / N / 2;
-    m.setTransform(s, s * H / W, -s, s * H / W, W / 2, 0);
+    { const co = Math.cos(this.cam.ang), si = Math.sin(this.cam.ang), q = s * H / W, k = N; m.setTransform(s * (co - si), q * (co + si), -s * (co + si), q * (co - si), s * k * si + W / 2, q * (k - k * co)); }
     m.drawImage(this.miniBase, 0, 0);
     m.imageSmoothingEnabled = true; m.drawImage(this.dark, 0, 0);
     for (const e of g.list) {
@@ -1271,7 +1301,7 @@ export class Renderer {
   }
   miniToWorld(mx: number, my: number) {
     const W = this.mini.width, H = this.mini.height; const a = (mx - W / 2) / (W / 2) * N, b = my / (H / 2) * N;
-    return [(a + b) / 2, (b - a) / 2];
+    return this.cam.unrotate((a + b) / 2, (b - a) / 2);
   }
 }
 
