@@ -1,5 +1,5 @@
 // Isometric canvas renderer
-import { drawPine, drawBoulders } from './art/inkprops';
+import { drawPine } from './art/inkprops';
 import { Game, Ent, Order, Folk, isP } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
@@ -362,10 +362,11 @@ export class Renderer {
   blit(sp: { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }, px: number, py: number, sc: number) { this.ctx.drawImage(sp.c, px - sp.ax * sc, py - sp.ay * sc, sp.w * sc, sp.h * sc); }
   drawTree(x: number, y: number, i: number, wood: number) {
     const z = this.cam.zoom; const d = this.g.deco[i];
-    const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
+    let [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
+    if (ink()) { px += ((d >> 3) % 9 - 4) * 0.9 * z; py += ((d >> 5) % 5 - 2) * 0.8 * z; } // ink pines: nudge off the tile grid so forests read as a mass, not planted rows
     const sc = z * (0.75 + (d % 5) * 0.08) * (0.5 + 0.5 * Math.min(1, wood / 100));
     const burning = this.g.fire[i] > 0; const kind = d % 3;
-    const sp = ink() ? this.sprite('tree_p' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => drawPine(c, kind, burning)) : this.sprite('tree' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => {
+    const sp = ink() ? this.sprite('tree_p' + kind + (burning ? 'b' : ''), 60, 96, 30, 88, c => drawPine(c, kind, burning)) : this.sprite('tree' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => {
       const base = burning ? '#3a2a1a' : ink() ? ['#2f6a2a', '#3f7a2c', '#2c5e3a'][kind] : kind === 0 ? '#1e4a34' : kind === 1 ? '#24502e' : '#2a4a3c';
       const hi = burning ? '#5a3a1a' : ink() ? ['#4f9a38', '#62a83c', '#468a4c'][kind] : kind === 0 ? '#2e6a48' : kind === 1 ? '#3a7040' : '#3c6a56';
       c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2); c.fill();
@@ -432,7 +433,7 @@ export class Renderer {
   }
   drawRock(x: number, y: number, i: number) {
     const d = this.g.deco[i] & 31; const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
-    const sp = ink() ? this.sprite('rock_p' + d, 80, 70, 40, 46, c => drawBoulders(c, d)) : this.sprite('rock' + d, 80, 70, 40, 46, c => {
+    const sp = this.sprite('rock' + d, 80, 70, 40, 46, c => {
       const n = 2 + (d % 2);
       for (let k = 0; k < n; k++) {
         const ox = ((d >> (k % 3)) * 7 + k * 3) % 5 / 5 - 0.4, oy = ((d >> ((k + 1) % 3)) * 5 + k * 7) % 5 / 5 - 0.4;
