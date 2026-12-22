@@ -347,3 +347,8 @@ Template:
 - Asked (Damon, via coordinator): build the effects for the HQ tower modules (PR 39 has the art and sockets).
 - Decided: Extended Tower = HQ sight +5 and enemy lantern glow felt from 32 tiles of the HQ (baseline now 16 tiles from any of your units or buildings; before it had no distance limit); Housing +5 supply; Food +0.25/s (about half a farm, stacks with farms); Infirmary Module = double health regen and +0.6 sanity (below 60) within 10 tiles of the HQ; Armoury = barracks train 15% faster. Costs set: Defensive 150t/100o, Extended 200t/120o, Comfort 120t/60o, Housing 100t, Food 70t/20o, Infirmary 140t/40o, Armoury 150t/80o/20 metal. Storage left as art only: no storage limits exist, so numbers need Damon.
 - Shipped: branch claude/hq-modules, stacked on PR 39.
+
+### 2026-12-22 Storage limits
+- Asked (Damon): "start at 1000, increase by 1000 each building"; the HQ Storage Module adds 500.
+- Decided: timber, oil and metal each cap at 1000 (`Game.tune.storeBase`), +1000 per Storehouse, +500 for the HQ Storage Module. Anything over the cap is lost. New Storehouse building (generic art for now). Sandbox human exempt. AI is capped too but does not build Storehouses yet.
+- Shipped: on PR 40 (branch claude/hq-modules).

@@ -157,6 +157,7 @@ addB(B({ key: 'cistern', name: 'Oil Cistern', faction: 'L', size: 2, hp: 700, co
 addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'lightbearer'], desc: 'Trains infantry, archers and bearers. Knights now come from the Stables.' }));
 addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
 addB(B({ key: 'infirmary', folk: 1, name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
+addB(B({ key: 'storehouse', name: 'Storehouse', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 20, light: 2, role: 'storage', desc: 'Raises the most timber, oil and metal you can hold by 1000 each. Everyone starts with room for 1000.' }));
 addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));
 addB(B({ key: 'lumbercamp', folk: 2, name: 'Lumber Camp', faction: 'L', size: 2, hp: 600, cost: { t: 120, o: 0 }, time: 24, light: 3, role: 'gather', gather: 't', rate: 0.9, reach: 7, dropoff: true, desc: 'Its 2 lumberjacks (they walk in from the HQ) fell the trees within 7 tiles, up to +0.9 timber per second (less with fewer crew), and workers can drop timber here. Build it beside a wood. Felled trees slowly grow back.' }));
 addB(B({ key: 'rendery', folk: 2, name: 'Oil Rendery', faction: 'L', size: 3, hp: 800, cost: { t: 140, o: 0 }, time: 28, light: 3.5, role: 'gather', gather: 'o', rate: 0.7, reach: 6, dropoff: true, desc: 'Tar and fat boiled in black vats by 2 workers: up to +0.7 oil per second (less with fewer crew) from seeps within 6 tiles, and workers can drop oil here. It only works beside an oil seep, and the seep runs dry.' }));
@@ -188,7 +189,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'lumbercamp', 'rendery', 'mine', 'tavern', 'chapel', 'hearthhall'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'lumbercamp', 'rendery', 'mine', 'tavern', 'chapel', 'hearthhall', 'storehouse'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;
@@ -211,7 +212,7 @@ export const BLDG_UPGS: Record<string, UpgDef[]> = {
     { key: 'annex', name: 'Comfort Module', cost: { t: 120, o: 60 }, time: 30, tier: 2, slot: 'side', desc: 'Side module: a cosy communal corner. More sanity restored, over a wider area.' },
     { key: 'housing', name: 'Housing Module', cost: { t: 100, o: 0 }, time: 25, tier: 1, slot: 'side', desc: 'Side module: a bunkhouse. +5 supply, the same as a cottage.' },
     { key: 'food', name: 'Food Module', cost: { t: 70, o: 20 }, time: 25, tier: 1, slot: 'side', desc: 'Side module: a granary and cookpot. A small steady food income (about half a farm) that adds to your farms.' },
-    { key: 'storage', name: 'Storage Module', cost: { t: 120, o: 60 }, time: 30, tier: 1, slot: 'side', desc: 'Side module: a warehouse. No effect yet: waiting on a decision about resource storage limits.' },
+    { key: 'storage', name: 'Storage Module', cost: { t: 100, o: 40 }, time: 30, tier: 1, slot: 'side', desc: 'Side module: a warehouse. Raises the most timber, oil and metal you can hold by 500 each (everyone starts with room for 1000).' },
     { key: 'ward', name: 'Infirmary Module', cost: { t: 140, o: 40 }, time: 30, tier: 2, slot: 'side', desc: 'Side module: a plaster ward with a green lantern. Wounded people within 10 tiles of the hall heal twice as fast, and anyone below 60 sanity there recovers it faster.' },
     { key: 'armoury', name: 'Armoury Module', cost: { t: 150, o: 80, m: 20 }, time: 35, tier: 2, slot: 'side', desc: 'Side module: a stone armoury with a spear rack and anvil. Your Ember Barracks train units 15% faster.' },
   ],

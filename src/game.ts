@@ -739,6 +739,7 @@ export class Game {
     this.updateEvents(dt);
     this.updateFx(dt);
     if (this.mut.sandbox) this.sandboxTick();
+    this.clampRes();
     this.separate(dt);
     // compact list occasionally
     if (this.list.length > 50 && Math.random() < 0.02) { this.list = this.list.filter(e => !e.dead); }
@@ -1378,10 +1379,18 @@ export class Game {
   /** Sanity numbers in one place so they can be tuned (and tested) without hunting through the code. */
   tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13,
     // HQ modules
-    extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15 };
+    extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
+  /** The most timber, oil and metal each player can hold: a base amount plus Storehouses and the HQ Storage Module. */
+  storeCap = [1000, 1000];
   /** Which HQ modules each player has finished (refreshed every slow tick and when an upgrade completes). */
   hqMods: Set<string>[] = [new Set(), new Set()];
-  refreshMods() { this.hqMods = [new Set(), new Set()]; for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.built && b.owner < 2 && b.b!.role === 'hq') for (const k of b.upgs || []) this.hqMods[b.owner].add(k); }
+  refreshMods() {
+    this.hqMods = [new Set(), new Set()]; const extra = [0, 0];
+    for (const b of this.list) { if (b.dead || b.kind !== 'bldg' || !b.built || b.owner > 1) continue; if (b.b!.role === 'hq') for (const k of b.upgs || []) { this.hqMods[b.owner].add(k); if (k === 'storage') extra[b.owner] += this.tune.storeMod; } else if (b.b!.role === 'storage') extra[b.owner] += this.tune.storeAdd; }
+    this.storeCap = [this.tune.storeBase + extra[0], this.tune.storeBase + extra[1]];
+  }
+  /** Anything over the storage limit is lost (gathering, kill rewards, refunds). Sandbox has no limit. */
+  private clampRes() { for (let i = 0; i < 2; i++) { if (this.mut.sandbox && i === this.human) continue; const r = this.players[i].res, c = this.storeCap[i]; if (r.t > c) r.t = c; if (r.o > c) r.o = c; if (r.m > c) r.m = c; } }
   hqMod(owner: number, k: string) { return owner < 2 && this.hqMods[owner].has(k); }
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Inside the Infirmary Module's reach: within wardR of a built hall that has it. */

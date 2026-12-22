@@ -64,7 +64,7 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - Extended Tower (`extended`): HQ sight +5 in `computeVis`; enemy lantern glow range. `Ent.glow` is set in `computeVis` for unseen enemy lantern units within `senseBase` (16) of any of your units/buildings, or `senseExt` (32) of an HQ with the module; `render.ts` draws the faint amber glow only when `e.glow`.
 - Housing (`housing`): +5 supply in `recalcSupply`. Food (`food`): +0.25/s, added to the farm count in `sanityTick`.
 - Infirmary Module (`ward`): `nearWard(e)` (within `wardR`=10 of that HQ): double health regen in the light (slowTick) and +0.6 sanity restore below 60 sanity (`comfortAt`).
-- Armoury (`armoury`): barracks production speed x1.15 (production tick). Storage (`storage`): art only, no effect yet (no storage-limit system exists; waiting on Damon).
+- Armoury (`armoury`): barracks production speed x1.15 (production tick). Storage limits (Damon, 2026-12-22): `Game.storeCap[owner]` = `tune.storeBase` 1000 + `storeAdd` 1000 per built Storehouse (`role:'storage'`) + `storeMod` 500 per HQ Storage Module; computed in `refreshMods`, enforced by `clampRes()` every update (overflow is lost; sandbox human is exempt). HUD shows `x / cap` (red when full).
 
 **Economy / metal / HQ levels / barracks lines**
 - `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.
