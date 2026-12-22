@@ -123,6 +123,8 @@ export class Renderer {
     { const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * V + x; rx[y * N + x] = (hv[k + 1] + hv[k + V + 1] - hv[k] - hv[k + V]) / 2; ry[y * N + x] = (hv[k + V] + hv[k + V + 1] - hv[k] - hv[k + 1]) / 2; }
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
+    const tcol = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { const c3 = this.tileColor(i); tcol[i * 3] = c3[0]; tcol[i * 3 + 1] = c3[1]; tcol[i * 3 + 2] = c3[2]; }
+    const bsw = (t: number): number[] => { const t2 = t * t, t3 = t2 * t; return [(1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]; };
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
       const hx = px / TEX, hy = py / TEX, ix = Math.min(N - 1, hx | 0), iy = Math.min(N - 1, hy | 0), ux = hx - ix, uy = hy - iy, kk = iy * V + ix;
@@ -135,14 +137,16 @@ export class Renderer {
       // bilinear blend between tile colors for soft transitions
       const fx = px / TEX - 0.5, fy = py / TEX - 0.5; const x0 = Math.max(0, Math.floor(fx)), y0 = Math.max(0, Math.floor(fy));
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
-      const a = this.tileColor(y0 * N + x0), b = this.tileColor(y0 * N + x1), cc = this.tileColor(y1 * N + x0), d = this.tileColor(y1 * N + x1);
+      // cubic B-spline weights over the 4x4 tiles around the pixel: colour changes ease in and out over about two tiles, so the tile grid doesn't show
+      const wsx = bsw(tx), wsy = bsw(ty);
       // big soft patches (mossy, dry, bare) so wide flat ground doesn't read as one flat colour
       const pa = Math.sin(hx * 0.21 + Math.sin(hy * 0.17) * 1.7) * Math.sin(hy * 0.19 + Math.sin(hx * 0.13) * 1.9), pb = Math.sin(hx * 0.071 + 1.3) * Math.sin(hy * 0.083 - 0.7);
       const pm = 1 + 0.075 * pa + 0.05 * pb, pg = 1 + 0.06 * pa - 0.04 * pb;
       const n = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1; const noise = (n < 0 ? n + 1 : n) * 14 - 7;
       const k = (py * S + px) * 4;
       for (let ch = 0; ch < 3; ch++) {
-        const v = (a[ch] * (1 - tx) + b[ch] * tx) * (1 - ty) + (cc[ch] * (1 - tx) + d[ch] * tx) * ty;
+        let vs = 0; for (let j = 0; j < 4; j++) { const yy = Math.min(N - 1, Math.max(0, y0 - 1 + j)); let row = 0; for (let i = 0; i < 4; i++) { const xx = Math.min(N - 1, Math.max(0, x0 - 1 + i)); row += tcol[(yy * N + xx) * 3 + ch] * wsx[i]; } vs += row * wsy[j]; }
+        const v = vs;
         data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) * (ch === 1 ? pg : pm)));
       }
       data[k + 3] = 255;
