@@ -211,24 +211,20 @@ export class Gpu {
   cliffMesh(surf: Surface): Mesh | null {
     const cl = surf.cliff, hv = surf.hv, V = N + 1, k = LIFT / 32; let count = 0; for (let i = 0; i < N * N; i++) if (cl[i]) count++;
     if (!count) return null;
-    // which way each face looks, averaged over its neighbours so the light runs evenly along a cliff
+    // light and height are worked out per VERTEX (not per tile) so the colour runs smoothly over every tile joint of a cliff
     const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = y * V + x; rx[y * N + x] = (hv[q + 1] + hv[q + V + 1] - hv[q] - hv[q + V]) / 2; ry[y * N + x] = (hv[q + V] + hv[q + V + 1] - hv[q] - hv[q + 1]) / 2; }
+    const lightAt = (vx: number, vy: number) => { let gx = 0, gy = 0, w = 0; for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) { const xx = vx + dx, yy = vy + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !cl[yy * N + xx]) continue; gx += rx[yy * N + xx]; gy += ry[yy * N + xx]; w++; } if (!w) return 0.5; const gm = Math.hypot(gx, gy) || 1; return 0.5 + 0.5 * Math.max(-1, Math.min(1, (0.9 * gx + 0.45 * gy) / gm * 1.4)); };
+    const heightV = (vx: number, vy: number) => { let hi = -99, lo = 99; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = vx + dx, yy = vy + dy; if (xx < 0 || yy < 0 || xx > N || yy > N) continue; const h = hv[yy * V + xx]; if (h > hi) hi = h; if (h < lo) lo = h; } const h = hv[vy * V + vx]; return hi - lo < 0.2 ? 0.4 : Math.max(0, Math.min(1, (hi - h) / (hi - lo))); };
     const pos = new Float32Array(count * 8), uv = new Float32Array(count * 8), idx = new Uint32Array(count * 6); let t = 0;
     const aw = CELL * COLS, ah = CELL * ROWS, ins = 0.75;
     for (let d = 0; d <= 2 * N - 2; d++) for (let x = Math.max(0, d - N + 1); x <= Math.min(N - 1, d); x++) {
       const y = d - x, i = y * N + x; if (!cl[i]) continue;
-      let gx = 0, gy = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !cl[yy * N + xx]) continue; gx += rx[yy * N + xx]; gy += ry[yy * N + xx]; w++; }
-      gx /= w; gy /= w; const gm = Math.hypot(gx, gy) || 1, dir = (0.9 * gx + 0.45 * gy) / gm, level = dir > 0.35 ? 2 : dir < -0.35 ? 0 : 1;
-      const col = level * 2 + ((x * 7 + y * 13) & 1), row = Math.max(0, Math.min(ROWS - 1, cl[i] - 1));
-      const ox = col * CELL, oy = row * CELL;
+      const row = Math.max(0, Math.min(ROWS - 1, cl[i] - 1)), oy = row * CELL;
       for (let c = 0; c < 4; c++) {
-        const cx = c & 1, cy = c >> 1, q = (y + cy) * V + x + cx, h = hv[q];
-        pos[(t * 4 + c) * 2] = x + cx - k * h; pos[(t * 4 + c) * 2 + 1] = y + cy - k * h;
-        // the lip (v = 0) is on the high side of the face; u runs along it
-        let u: number, v: number;
-        if (Math.abs(gx) >= Math.abs(gy)) { v = gx > 0 ? 1 - cx : cx; u = cy; } else { v = gy > 0 ? 1 - cy : cy; u = cx; }
-        uv[(t * 4 + c) * 2] = (ox + ins + u * (CELL - 2 * ins)) / aw; uv[(t * 4 + c) * 2 + 1] = (oy + ins + v * (CELL - 2 * ins)) / ah;
+        const cx = c & 1, cy = c >> 1, vx = x + cx, vy = y + cy, h = hv[vy * V + vx];
+        pos[(t * 4 + c) * 2] = vx - k * h; pos[(t * 4 + c) * 2 + 1] = vy - k * h;
+        uv[(t * 4 + c) * 2] = (ins + lightAt(vx, vy) * (CELL - 2 * ins)) / aw; uv[(t * 4 + c) * 2 + 1] = (oy + ins + heightV(vx, vy) * (CELL - 2 * ins)) / ah;
       }
       const a = t * 4; idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], t * 6); t++;
     }
