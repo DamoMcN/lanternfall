@@ -60,10 +60,10 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit land uses the Sandbox reveal look (merged, PR 28).
 
 **HQ module effects (2026-12-22)** (module slots/art are PR 39; effects are in `game.ts`, numbers in `Game.tune`: extSight, senseBase/senseExt, housing, foodMod, wardR/wardHp/wardSan/wardSanBelow, armoury)
-- `hqMods` / `refreshMods()` / `hqMod(owner, key)`: which modules each player's HQ has finished (refreshed every slow tick and in `finishImprove`).
+- `hqMods` / `refreshMods()` / `hqMod(owner, key)`: which modules each player's HQ has finished, indexed by owner id 0-4 (AIs can be 1, 3, 4; refreshed every slow tick and in `finishImprove`). `computeVis` looks up Extended Tower halls once per call (`extHalls`).
 - Extended Tower (`extended`): HQ sight +5 in `computeVis`; enemy lantern glow range. `Ent.glow` is set in `computeVis` for unseen enemy lantern units within `senseBase` (16) of any of your units/buildings, or `senseExt` (32) of an HQ with the module; `render.ts` draws the faint amber glow only when `e.glow`.
-- Housing (`housing`): +5 supply in `recalcSupply`. Food (`food`): +0.25/s, added to the farm count in `sanityTick`.
-- Infirmary Module (`ward`): `nearWard(e)` (within `wardR`=10 of that HQ): double health regen in the light (slowTick) and +0.6 sanity restore below 60 sanity (`comfortAt`).
+- Housing (`housing`): +5 supply in `recalcSupply`. Food (`food`): +0.25/s, added to the farm count in `sanityTick` (the HQ still counts as a comfort building).
+- Infirmary Module (`ward`): `nearWard(e)` (within `wardR`=10 of that HQ): double health regen in the light (slowTick) and +0.6 sanity restore below 60 sanity (`comfortAt`, added after the normal 3.2 comfort cap, so only the ward goes above it).
 - Armoury (`armoury`): barracks production speed x1.15 (production tick). Storage limits (Damon, 2026-12-22): `Game.storeCap[owner]` = `tune.storeBase` 1000 + `storeAdd` 1000 per built Storehouse (`role:'storage'`) + `storeMod` 500 per HQ Storage Module; computed in `refreshMods`, enforced by `clampRes()` every update (overflow is lost; sandbox human is exempt). HUD shows `x / cap` (red when full).
 
 **Economy / metal / HQ levels / barracks lines**
