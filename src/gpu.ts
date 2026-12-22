@@ -4,6 +4,7 @@ import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, Un
 import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
 import { Surface, LIFT } from './surface';
+import { makeCliffAtlas, CELL, COLS, ROWS } from './cliffart';
 import { SETTINGS } from './menu';
 
 const VERT = `
@@ -140,7 +141,7 @@ void main() {
 export class Gpu {
   app = new Application(); ready = false;
   world = document.createElement('canvas'); worldCtx = this.world.getContext('2d')!;
-  ground!: Mesh<MeshGeometry, Shader> | Mesh; worldSprite!: Sprite; dark!: Mesh<MeshGeometry, Shader>; glows = new Container();
+  ground!: Mesh<MeshGeometry, Shader> | Mesh; cliffs: Mesh | null = null; worldSprite!: Sprite; dark!: Mesh<MeshGeometry, Shader>; glows = new Container();
   darkTex!: Texture; glowTex!: Texture; groundTex!: Texture; worldTex!: Texture;
   glowKinds: Record<string, Texture> = {}; pool: Sprite[] = []; used = 0;
   shadows = new Container(); shadowTex!: Texture; spool: Sprite[] = []; sused = 0;
@@ -165,6 +166,7 @@ export class Gpu {
     // tile corner, each pushed up the screen by its height (lifting a point h levels = sliding it -0.75*LIFT/24*h tiles along both axes)
     const geom = this.terrainGeom(surf);
     this.ground = new Mesh({ geometry: geom, texture: this.groundTex });
+    this.cliffs = this.cliffMesh(surf);
     const shader = Shader.from({ gl: { vertex: VERT, fragment: FRAG }, resources: { uDark: this.darkTex.source, uGlow: this.glowTex.source, u: this.uni } });
     this.dark = new Mesh({ geometry: geom, shader });
     // water
@@ -187,7 +189,7 @@ export class Gpu {
     { const c = document.createElement('canvas'); c.width = 32; c.height = 16; const x = c.getContext('2d')!; x.strokeStyle = 'rgba(190,210,240,0.9)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(16, 8, 14, 6, 0, 0, Math.PI * 2); x.stroke(); this.ringTex = Texture.from(c); }
     this.flashSp = new Sprite(Texture.WHITE); this.flashSp.tint = 0xc8d4ff; this.flashSp.blendMode = 'add'; this.flashSp.alpha = 0; this.weather.addChild(this.flashSp);
     this.makeWorld(window.innerWidth, window.innerHeight);
-    this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
+    this.app.stage.addChild(this.ground, ...(this.cliffs ? [this.cliffs] : []), this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
     this.ready = true;
   }
   terrainGeom(surf: Surface) {
@@ -204,6 +206,34 @@ export class Gpu {
       idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = e; idx[q++] = c;
     }
     return new MeshGeometry({ positions: pos, uvs: uv, indices: idx });
+  }
+  /** The faces of the cliffs: the same lifted tiles as the ground, but each one carries a hand-inked rock face from the atlas. */
+  cliffMesh(surf: Surface): Mesh | null {
+    const cl = surf.cliff, hv = surf.hv, V = N + 1, k = LIFT / 32; let count = 0; for (let i = 0; i < N * N; i++) if (cl[i]) count++;
+    if (!count) return null;
+    // which way each face looks, averaged over its neighbours so the light runs evenly along a cliff
+    const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = y * V + x; rx[y * N + x] = (hv[q + 1] + hv[q + V + 1] - hv[q] - hv[q + V]) / 2; ry[y * N + x] = (hv[q + V] + hv[q + V + 1] - hv[q] - hv[q + 1]) / 2; }
+    const pos = new Float32Array(count * 8), uv = new Float32Array(count * 8), idx = new Uint32Array(count * 6); let t = 0;
+    const aw = CELL * COLS, ah = CELL * ROWS, ins = 0.75;
+    for (let d = 0; d <= 2 * N - 2; d++) for (let x = Math.max(0, d - N + 1); x <= Math.min(N - 1, d); x++) {
+      const y = d - x, i = y * N + x; if (!cl[i]) continue;
+      let gx = 0, gy = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !cl[yy * N + xx]) continue; gx += rx[yy * N + xx]; gy += ry[yy * N + xx]; w++; }
+      gx /= w; gy /= w; const gm = Math.hypot(gx, gy) || 1, dir = (0.9 * gx + 0.45 * gy) / gm, level = dir > 0.35 ? 2 : dir < -0.35 ? 0 : 1;
+      const col = level * 2 + ((x * 7 + y * 13) & 1), row = Math.max(0, Math.min(ROWS - 1, cl[i] - 1));
+      const ox = col * CELL, oy = row * CELL;
+      for (let c = 0; c < 4; c++) {
+        const cx = c & 1, cy = c >> 1, q = (y + cy) * V + x + cx, h = hv[q];
+        pos[(t * 4 + c) * 2] = x + cx - k * h; pos[(t * 4 + c) * 2 + 1] = y + cy - k * h;
+        // the lip (v = 0) is on the high side of the face; u runs along it
+        let u: number, v: number;
+        if (Math.abs(gx) >= Math.abs(gy)) { v = gx > 0 ? 1 - cx : cx; u = cy; } else { v = gy > 0 ? 1 - cy : cy; u = cx; }
+        uv[(t * 4 + c) * 2] = (ox + ins + u * (CELL - 2 * ins)) / aw; uv[(t * 4 + c) * 2 + 1] = (oy + ins + v * (CELL - 2 * ins)) / ah;
+      }
+      const a = t * 4; idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], t * 6); t++;
+    }
+    const tex = Texture.from(makeCliffAtlas()); tex.source.scaleMode = 'linear';
+    return new Mesh({ geometry: new MeshGeometry({ positions: pos, uvs: uv, indices: idx }), texture: tex });
   }
   makeWorld(w: number, h: number) {
     this.world.width = w; this.world.height = h;
@@ -291,7 +321,7 @@ export class Gpu {
     this.worldTex.source.update();
     const [a, b, c, d, e, f] = tile;
     this.ground.setFromMatrix(new Matrix(a, b, c, d, e, f));
-    this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.fog.setFromMatrix(new Matrix(a, b, c, d, e, f));
+    this.cliffs?.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.dark.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.water.setFromMatrix(new Matrix(a, b, c, d, e, f)); this.fog.setFromMatrix(new Matrix(a, b, c, d, e, f));
     this.gradeU.uniforms.uTime = time;
     this.uni.uniforms.uTime = time;
     this.app.render();

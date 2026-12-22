@@ -36,7 +36,7 @@ export class Surface {
       if (!low && cl >= 2 && cnt) {
         // is this corner on the high or the low side of the band? compare with the ground a little further out
         let m = 0, mc = 0; for (let oy = -2; oy <= 1; oy++) for (let ox = -2; ox <= 1; ox++) { const tx = x + ox, ty = y + oy; if (tx < 0 || ty < 0 || tx >= n || ty >= n) continue; const i = ty * n + tx; if (!cliff[i]) { m += grade[i]; mc++; } }
-        const mid = mc ? m / mc : h; if (h > mid + 0.02) h += CLIFF; else if (h < mid - 0.02) h -= CLIFF;
+        const mid = mc ? m / mc : h; const k = (cl - 1) / 3; if (h > mid + 0.02) h += CLIFF * k; else if (h < mid - 0.02) h -= CLIFF * k; // fades out towards the ends of a band
       }
       this.hv[y * V + x] = h < 0 ? 0 : h;
     }

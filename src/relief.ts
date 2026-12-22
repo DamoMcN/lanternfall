@@ -85,6 +85,17 @@ export function makeRelief(
       const r = Math.round(sg[i]); let edge = false; for (const o of [-1, 1, -N, N]) if (Math.round(sg[i + o]) !== r) edge = true;
       if (edge) n++; else { terrain[i] = t0[i]; }
     }
+    // trim stubby ends: a cliff tile that touches fewer than two other cliff tiles goes back to slope (a few rounds shortens the tips)
+    for (let round = 0; round < 3; round++) {
+      const drop: number[] = [];
+      for (let i = N + 1; i < size - N - 1; i++) {
+        if (terrain[i] !== T_ROCK || t0[i] === T_ROCK) continue;
+        let c = 0; for (const o of [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1]) if (terrain[i + o] === T_ROCK && t0[i + o] !== T_ROCK) c++;
+        if (c < 2) drop.push(i);
+      }
+      for (const i of drop) terrain[i] = t0[i];
+    }
+    n = 0; for (let i = 0; i < size; i++) if (terrain[i] === T_ROCK && t0[i] !== T_ROCK) n++;
     return n;
   };
   // Try the cliffs, keep them only if the two bases can still reach each other and most of the land is still open
