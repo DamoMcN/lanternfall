@@ -326,3 +326,8 @@ Template:
 - Shipped: art block appended to src/art/ink.js (Object.assign over INK_L), branch claude/distinct-watch-buildings. Build and tsc clean, test match shows all buildings with no page errors. HQ, lamp post, watchtower, cottage unchanged. Sources in concept-art/ink-ember/distinct, aerie8.
 - Known: art block is appended, not generated (mkink.mjs does not include it). The cistern key now looks like a storehouse; its gameplay (storage limits) is Damon's intent but not changed here.
 
+### 2026-12-22 Lamp pole levels from Damon's sketches
+- Asked (Damon): lamp poles I and III drawn by him, a middle ground for II; metal hats and skirts, pole I all wood; thinner posts, joined parts, III taller, II its own look.
+- Decided: trace his sketches closely; parts overlap so nothing floats (standing drawing rule saved to memory).
+- Shipped: LP3 block appended to src/art/ink.js and INK_L.lamppost now picks pole I/II/III by level (lamppost was already in LEVELLED). Same branch as the distinct buildings (PR 37). Sources in concept-art/ink-ember/lamppole.
+

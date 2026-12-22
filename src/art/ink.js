@@ -822,3 +822,30 @@ const STORE={
 };
 
 Object.assign(INK_L, { barracks: DST.barracks, stables: DST.stables, infirmary: DST.infirmary, tavern: DST.tavern, chapel: DST.chapel, hearthhall: DST.hearthhall, cistern: STORE.cistern, dockyard: DST.dockyard, aerie: DYE.works, foundry: DST.foundry, sunforge: DST.sunforge });
+
+// ---- 2026-12-22: lamp pole levels I-III from Damon's sketches ----
+const LPM='#7d8890';
+const lpPeg=(x,y,d)=>`<path d="M${x} ${y} h${d*12} v6 h${-d*12}Z" fill="${C.wood2}" ${S(2)}/><ellipse cx="${x+d*12}" cy="${y+3}" rx="2.4" ry="3" fill="${C.wood}" ${S(1.3)}/>`;
+const LP3={
+ one:()=>`${halo(112,80,40)}${bsh(24)}<g filter="url(#ink)">
+  <path d="M92 184 Q90 120 98 78 Q106 44 112 22 L124 26 Q118 58 112 90 Q106 140 108 184Z" fill="${C.wood}" ${S(3)}/>${hatchP('M104 60 Q106 140 108 184 H98Z',.55)}
+  <path d="M100 66 L82 56 L79 61 L98 74Z" fill="${C.wood}" ${S(2.4)}/><ellipse cx="80.5" cy="58.5" rx="2.6" ry="3.6" transform="rotate(-30 80.5 58.5)" fill="${C.wood2}" ${S(1.4)}/>
+  <path d="M113 48 Q131 50 127 68" stroke="${K}" stroke-width="2.6" fill="none"/><circle cx="113" cy="48" r="2.4" fill="${K}"/>
+  <path d="M116 68 H136 V74 H116Z" fill="${K}"/><path d="M116 74 L118 104 H134 L136 74Z" fill="${C.amb}" ${S(2.4)}/><path d="M117 74 L135 104 M135 74 L117 104" stroke="${K}" stroke-width="1.3"/><path d="M116 104 H136" stroke="${K}" stroke-width="3"/>${flame(126,99,.45)}
+  ${[[142,76,156,72],[142,88,158,88],[142,100,156,104],[138,68,150,58]].map(([a,b,c,d])=>`<path d="M${a} ${b} L${c} ${d}" stroke="${C.amb}" stroke-width="1.8" opacity=".8"/>`).join('')}</g>`,
+ two:()=>`${halo(102,90,44)}${bsh(26)}<g filter="url(#ink)">
+  <path d="M90 184 L91 74 H114 L115 184Z" fill="${C.wood}" ${S(3.2)}/><path d="M103 74 H114 L115 184 H103Z" fill="url(#hatch)" opacity=".55"/><path d="M96 80 V180" stroke="${K}" stroke-width="1" opacity=".4"/>
+  ${lpPeg(91,120,-1)}${lpPeg(114,150,1)}
+  <path d="M84 76 L90 64 H115 L121 76Z" fill="${LPM}" ${S(2.4)}/>
+  <path d="M92 66 L92 36 H113 L113 66Z" fill="${C.amb}" ${S(2.8)}/><path d="M92 66 L113 36 M113 66 L92 36 M102 66 V36" stroke="${K}" stroke-width="1.6"/><path d="M90 38 H115 M90 64 H115" stroke="${K}" stroke-width="3"/>${flame(102,62,.6)}
+  <path d="M88 38 L102 18 L117 38Z" fill="${LPM}" ${S(2.6)}/><path d="M100 20 L102 10 L104 20Z" fill="${LPM}" ${S(2)}/></g>`,
+ three:()=>`${halo(102,64,46)}${bsh(30)}<g filter="url(#ink)">
+  <path d="M93 184 L94 40 H110 L111 184Z" fill="${C.wood}" ${S(3)}/><path d="M102 40 H110 L111 184 H102Z" fill="url(#hatch)" opacity=".55"/>
+  ${lpPeg(94,70,-1)}${lpPeg(110,100,1)}${lpPeg(94,130,-1)}${lpPeg(111,162,1)}
+  <g transform="translate(0 -52)"><path d="M84 94 L92 82 Q102 76 112 82 L120 94Z" fill="${LPM}" ${S(2.6)}/>
+  <circle cx="102" cy="70" r="13" fill="${C.amb}" ${S(2.8)}/><path d="M93 60 L111 80 M111 60 L93 80 M89 70 H115 M102 57 V83" stroke="${K}" stroke-width="1.7"/>${flame(102,74,.55)}
+  <path d="M74 58 Q102 40 130 58 Q102 66 74 58Z" fill="${LPM}" ${S(2.8)}/><path d="M95 50 L96 24 H108 L109 50Z" fill="${LPM}" ${S(2.4)}/><path d="M88 52 Q102 34 116 52Z" fill="${LPM}" ${S(2.4)}/>
+  </g></g>`
+};
+
+INK_L.lamppost = (c, k, l = 1) => (l >= 3 ? LP3.three() : l === 2 ? LP3.two() : LP3.one());
