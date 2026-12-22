@@ -125,7 +125,13 @@ export class Renderer {
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
     const tcol = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { const c3 = this.tileColor(i); tcol[i * 3] = c3[0]; tcol[i * 3 + 1] = c3[1]; tcol[i * 3 + 2] = c3[2]; }
     const wat = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const t = this.g.terrain[i]; wat[i] = t === T_WATER || t === T_SHALLOW || t === T_BRIDGE ? 1 : 0; }
+    // per-tile water count over the 4x4 window (for the shore blend), and weight tables: tx/ty only take a few values (one per texel column), so cache them
+    const nwT = new Uint8Array(N * N); for (let y0 = 0; y0 < N; y0++) for (let x0 = 0; x0 < N; x0++) { let c = 0; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) c += wat[Math.min(N - 1, Math.max(0, y0 + j)) * N + Math.min(N - 1, Math.max(0, x0 + i))]; nwT[y0 * N + x0] = c; }
+    const wC = new Map<number, number[]>(), wtab = (t: number, shore: boolean) => { const key = shore ? t + 10 : t; let w = wC.get(key); if (!w) { const s = t * t * (3 - 2 * t); w = shore ? [0, 1 - s, s, 0] : bsw(t); wC.set(key, w); } return w; };
     const bsw = (t: number): number[] => { const t2 = t * t, t3 = t2 * t; return [(1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]; };
+    // the patch pattern's inner sines depend on one axis only: worked out once per row / column
+    const sY17 = new Float64Array(S), sX13 = new Float64Array(S), sX071 = new Float64Array(S), sY083 = new Float64Array(S);
+    for (let q = 0; q < S; q++) { const h = q / TEX; sY17[q] = Math.sin(h * 0.17); sX13[q] = Math.sin(h * 0.13); sX071[q] = Math.sin(h * 0.071 + 1.3); sY083[q] = Math.sin(h * 0.083 - 0.7); }
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
       const hx = px / TEX, hy = py / TEX, ix = Math.min(N - 1, hx | 0), iy = Math.min(N - 1, hy | 0), ux = hx - ix, uy = hy - iy, kk = iy * V + ix;
@@ -140,19 +146,17 @@ export class Renderer {
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
       // cubic B-spline weights over the 4x4 tiles around the pixel: colour changes ease in and out over about two tiles, so the tile grid doesn't show
       // next to water the 4x4 mix smears teal into the shore, so there (any water and any land in the window) use a tighter one-tile smoothstep blend
-      let nw = 0; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) nw += wat[Math.min(N - 1, Math.max(0, y0 + j)) * N + Math.min(N - 1, Math.max(0, x0 + i))];
-      const shore = nw > 0 && nw < 16, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-      const wsx = shore ? [0, 1 - sx, sx, 0] : bsw(tx), wsy = shore ? [0, 1 - sy, sy, 0] : bsw(ty);
+      const nw = nwT[y0 * N + x0], shore = nw > 0 && nw < 16;
+      const wsx = wtab(tx, shore), wsy = wtab(ty, shore);
       // big soft patches (mossy, dry, bare) so wide flat ground doesn't read as one flat colour
-      const pa = Math.sin(hx * 0.21 + Math.sin(hy * 0.17) * 1.7) * Math.sin(hy * 0.19 + Math.sin(hx * 0.13) * 1.9), pb = Math.sin(hx * 0.071 + 1.3) * Math.sin(hy * 0.083 - 0.7);
+      const pa = Math.sin(hx * 0.21 + sY17[py] * 1.7) * Math.sin(hy * 0.19 + sX13[px] * 1.9), pb = sX071[px] * sY083[py];
       const pm = 1 + 0.075 * pa + 0.05 * pb, pg = 1 + 0.06 * pa - 0.04 * pb;
       const n = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1; const noise = (n < 0 ? n + 1 : n) * 14 - 7;
       const k = (py * S + px) * 4;
-      for (let ch = 0; ch < 3; ch++) {
-        let vs = 0; for (let j = 0; j < 4; j++) { const yy = Math.min(N - 1, Math.max(0, y0 - 1 + j)); let row = 0; for (let i = 0; i < 4; i++) { const xx = Math.min(N - 1, Math.max(0, x0 - 1 + i)); row += tcol[(yy * N + xx) * 3 + ch] * wsx[i]; } vs += row * wsy[j]; }
-        const v = vs;
-        data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) * (ch === 1 ? pg : pm)));
-      }
+      let v0 = 0, v1 = 0, v2 = 0; // one 4x4 pass for all three channels
+      for (let j = 0; j < 4; j++) { const wy = wsy[j]; if (!wy) continue; const yy = Math.min(N - 1, Math.max(0, y0 - 1 + j)) * N; for (let i = 0; i < 4; i++) { const w = wsx[i] * wy; if (!w) continue; const q = (yy + Math.min(N - 1, Math.max(0, x0 - 1 + i))) * 3; v0 += tcol[q] * w; v1 += tcol[q + 1] * w; v2 += tcol[q + 2] * w; } }
+      const sh = lit * (1 - ink);
+      data[k] = Math.max(0, Math.min(255, (v0 + noise) * sh * pm)); data[k + 1] = Math.max(0, Math.min(255, (v1 + noise) * sh * pg)); data[k + 2] = Math.max(0, Math.min(255, (v2 + noise) * sh * pm));
       data[k + 3] = 255;
       // cliff faces are the ground itself, darkened and tinted: no separate object to look pasted on. The colour is the terrain colour already
       // worked out above, pulled towards stone / earth / chalk, lit from the upper left, shadowed at the foot, with one soft ink line on the lip.
