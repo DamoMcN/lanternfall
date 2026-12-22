@@ -406,3 +406,8 @@ Template:
 - **Tested:** type check and build clean; a 22-minute 4-player Hard match on Large with no errors and resources never above the storage cap (AIs built Storehouses late and reached 2000); picking with 0 px error at all four angles, drag and click select, minimap clicks; Q/E don't clash with any command card key (Explore is now C); screenshots of cliffs, trees and the HQ with modules at every angle in /mnt/project-files/reviews/combined/.
 - **Shipped:** all six PRs on main; export lanternfall-combined-2026-12-22.html + Lanternfall-combined-2026-12-22-win64.zip; play link updated.
 - **Open:** AI never buys HQ modules; enemy buildings out of sight still show live level/upgrades/construction (no last-seen snapshot yet); a stray branch `claude/map-cliffs-ramps` (same fix commit as PR 36) can be deleted.
+
+## 2026-12-22: Pause button (v0.5.1)
+- **Asked:** Damon: a pause button.
+- **Decided and why:** a pause already existed (⏸ HUD button, F10, Ctrl+P; sim frozen, camera free) but was easy to miss. Added the Pause/Break key and a PAUSED banner; plain P stays Patrol.
+- **Shipped:** PR on claude/project-thread-vdv1ug. Headless test: Pause key freezes game time, button resumes, banner toggles, no errors.

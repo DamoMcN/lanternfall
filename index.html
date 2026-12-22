@@ -63,6 +63,7 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 @keyframes ban{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #banner .bt{font-size:52px;letter-spacing:6px;text-shadow:0 0 30px currentColor}
 #banner .bs{font-size:18px;color:#ddd;text-shadow:0 0 6px #000}
+#pausebanner{display:none;position:fixed;top:90px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:28px;letter-spacing:6px;text-shadow:0 0 8px #000,0 0 14px #c8791e;z-index:6;pointer-events:none;text-align:center}#pausebanner small{display:block;font-size:12px;letter-spacing:1px;margin-top:4px}
 #modehint{position:fixed;bottom:208px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:14px;text-shadow:0 0 4px #000;z-index:6;pointer-events:none}
 #idlebtn{position:fixed;left:8px;top:110px;background:rgba(0,0,0,.6);border:1px solid #886;padding:3px 7px;font-size:12px;cursor:pointer;z-index:6;border-radius:4px;display:none}
 #help{position:fixed;inset:60px 15% 220px;background:rgba(10,8,14,.96);border:1px solid #5a4a30;padding:18px 26px;overflow:auto;z-index:20;display:none;font-size:14px;line-height:1.5}
@@ -278,11 +279,11 @@ body.wtray #squads{top:104px}
     <div class="res" id="r-tier"></div>
   </div>
   <div id="tbtns">
-    <button class="tb" id="btn-pause" title="Pause (F10)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
+    <button class="tb" id="btn-pause" title="Pause / resume (Pause key, F10 or Ctrl+P)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
   <div id="wtray"></div><div id="wins"></div>
   <div id="squads"></div><div id="idlebtn"></div>
-  <div id="msgs"></div><div id="banner"></div><div id="modehint"></div>
+  <div id="msgs"></div><div id="banner"></div><div id="modehint"></div><div id="pausebanner">⏸ PAUSED<small>Pause key, F10 or Ctrl+P to resume · you can still look around</small></div>
   <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
   <div id="tip"></div>
   <div id="behav"></div>
@@ -291,7 +292,7 @@ body.wtray #squads{top:104px}
     <h2>How to play</h2>
     <p><b>Mouse:</b> left-click/drag to select · double-click selects all of a type · right-click to move, attack, gather, build, repair or set a rally point · mouse wheel zooms · middle-drag or arrow keys or screen edges pan · minimap click to jump, right-click to send units.</p>
     <p><b>Squads:</b> the squares at the top left are your squads, one per bearer with units, with your hero first and loose army units last. Click a square to select that squad and open it; double-click to jump to it. Use the ▲ ▼ arrows on a unit to move it to the squad above or below.</p>
-    <p><b>Keys:</b> A attack-move · S stop · H hold · P patrol · F hero ability / fire superweapon · G firebreak (hero or flier: drag a line that fire can't cross) · Ctrl+1-9 make group, 1-9 recall (double-tap to jump) · F1 or ` select hero · F2 select army · . idle worker · Space jump to last alert · Home jump to base · Shift queues orders (each queued order is joined by a line) or places several buildings · Click an item in a building's queue to cancel it, drag it to reorder · Esc cancel · F10 pause.</p>
+    <p><b>Keys:</b> Pause/F10 pause · A attack-move · S stop · H hold · P patrol · F hero ability / fire superweapon · G firebreak (hero or flier: drag a line that fire can't cross) · Ctrl+1-9 make group, 1-9 recall (double-tap to jump) · F1 or ` select hero · F2 select army · . idle worker · Space jump to last alert · Home jump to base · Shift queues orders (each queued order is joined by a line) or places several buildings · Click an item in a building's queue to cancel it, drag it to reorder · Esc cancel · F10 pause.</p>
     <p><b>Bearers & formations:</b> Lantern Porters and Lightbearers (Gloom Carriers and Shroudbearers for the Gloam) carry light or darkness; at sea the Lantern Skiff (Eelrider) does the same for ships. Select units and right-click a bearer (or press J) and they follow it in a ring, staying inside its light. M switches a formation between <i>Hold the Light</i> (fight only from inside) and <i>Engage</i>. U releases followers. D raises the tier 2 bearer's shield dome. B opens the Behaviour tab, where you choose what units do on their own.</p>
     <p><b>Building windows:</b> click one of your buildings and its window opens: Train, Upgrades and Info tabs, with its queue at the bottom. Drag a window by its title bar, keep several open, minimise them to the tray under the resources, double-click a title bar to jump there, Esc closes the top one. Hotkeys go to the window on top while no units are selected.</p>
     <p><b>Upgrades:</b> in a building's Upgrades tab: L raises its level (I to III), K/J buy its own upgrades, and at the barracks or den X/C/V research army-wide attack, armour and speed.</p>

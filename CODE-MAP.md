@@ -116,6 +116,7 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 - Gotcha: with GPU on, the canvas world draws offscreen (`gpu.worldCtx`) then Pixi composites; animated bits use `gpu.dyn` sprites. `Camera` (`render.ts` top) converts world/screen with `TW=64, TH=32`.
 
 ## UI (`main.ts`)
+- Pause (v0.5.1): `togglePause()` flips `paused` (sim loop skips `game.update`; camera, pan, rotate, selection still run), swaps `#btn-pause` ⏸/▶ and shows `#pausebanner`. Keys: `Pause`, `F10`, `Ctrl+P` (plain `P` stays Patrol). `startMatch` resets it.
 - HUD `updateHud`; squads panel `updateSquads/squadRowsNow`; command card `cardTabs/cardButtons/refreshCard` with tabs (`TAB_NAMES`, `ROLE_TAB` maps building role to tab; new building roles must be added there); train from anywhere `trainAnywhere`.
 - Building windows (PR 27): `openBWin/renderBWin/closeBWin/updateBWins`, `bldgButtons` builds the train/upgrade buttons; tray in `updateTray`.
 - Input `setupInput`, `rightClick/commandAt`; Behaviour tab `renderBehaviour` (saves to localStorage `lanternfall.rules`); events and banners in `onGameEvent`.
