@@ -124,6 +124,7 @@ export class Renderer {
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * V + x; rx[y * N + x] = (hv[k + 1] + hv[k + V + 1] - hv[k] - hv[k + V]) / 2; ry[y * N + x] = (hv[k + V] + hv[k + V + 1] - hv[k] - hv[k + 1]) / 2; }
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
     const tcol = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { const c3 = this.tileColor(i); tcol[i * 3] = c3[0]; tcol[i * 3 + 1] = c3[1]; tcol[i * 3 + 2] = c3[2]; }
+    const wat = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const t = this.g.terrain[i]; wat[i] = t === T_WATER || t === T_SHALLOW || t === T_BRIDGE ? 1 : 0; }
     const bsw = (t: number): number[] => { const t2 = t * t, t3 = t2 * t; return [(1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]; };
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
@@ -138,7 +139,10 @@ export class Renderer {
       const fx = px / TEX - 0.5, fy = py / TEX - 0.5; const x0 = Math.max(0, Math.floor(fx)), y0 = Math.max(0, Math.floor(fy));
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
       // cubic B-spline weights over the 4x4 tiles around the pixel: colour changes ease in and out over about two tiles, so the tile grid doesn't show
-      const wsx = bsw(tx), wsy = bsw(ty);
+      // next to water the 4x4 mix smears teal into the shore, so there (any water and any land in the window) use a tighter one-tile smoothstep blend
+      let nw = 0; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) nw += wat[Math.min(N - 1, Math.max(0, y0 + j)) * N + Math.min(N - 1, Math.max(0, x0 + i))];
+      const shore = nw > 0 && nw < 16, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const wsx = shore ? [0, 1 - sx, sx, 0] : bsw(tx), wsy = shore ? [0, 1 - sy, sy, 0] : bsw(ty);
       // big soft patches (mossy, dry, bare) so wide flat ground doesn't read as one flat colour
       const pa = Math.sin(hx * 0.21 + Math.sin(hy * 0.17) * 1.7) * Math.sin(hy * 0.19 + Math.sin(hx * 0.13) * 1.9), pb = Math.sin(hx * 0.071 + 1.3) * Math.sin(hy * 0.083 - 0.7);
       const pm = 1 + 0.075 * pa + 0.05 * pb, pg = 1 + 0.06 * pa - 0.04 * pb;
