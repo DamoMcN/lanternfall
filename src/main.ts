@@ -411,7 +411,7 @@ function bldgButtons(b: Ent): { train: Btn[]; upg: Btn[] } {
     upg.push({ key: hk, label: info.name, icon, cost: info.cost, tip: `<b>${info.name}</b> — ${costStr(info.cost)} · ${info.time}s<br>${desc}${!info.ok ? `<br><span class=lock>${info.why}</span>` : ''}`, dis: !info.ok || !game.afford(p, info.cost), prog: q ? q.t / q.total : undefined, act: () => { game.train(b.id, key); refreshCard(true); } });
   };
   imp('lvl', 'L', 'lvl', `Raise this ${b.b!.name} to the next level: +25% health, +15% ${f === 'L' ? 'light' : 'darkness'} radius, +20% production speed${b.b!.attack ? ', +20% damage, +0.5 range' : ''}.`);
-  (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJG'[i], 'upg', u.desc));
+  (BLDG_UPGS[b.key] || []).forEach((u, i) => imp('upg:' + u.key, 'KJG'[i] || '', 'upg', u.desc));
   if (b.b!.role === 'prod') RESEARCH.forEach((r, i) => imp('res:' + r.key, 'XCV'[i], 'res', r.desc + ` (army-wide, level ${game.players[game.human].research[r.key] + 1} of ${r.max})`));
   if (b.b!.super) train.unshift({ key: 'F', label: 'FIRE', tip: `<b>${b.b!.name}</b><br>${b.charge! >= SUPER_CHARGE ? 'Ready! Click a target.' : 'Charging: ' + Math.floor(b.charge! / SUPER_CHARGE * 100) + '%'}`, dis: b.charge! < SUPER_CHARGE, prog: b.charge! / SUPER_CHARGE, act: () => { R.targeting = b.b!.super!; } });
   return { train, upg };
