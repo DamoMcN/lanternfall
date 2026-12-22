@@ -592,7 +592,7 @@ export class Renderer {
     // shadow
     const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
     if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); }
-    else if (e.key === 'farm') this.drawFarmPlot(c, p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1), tx * 31 + ty * 17);
+    else if (e.key === 'farm') { const q = [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)], mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2 - (q[2][1] - q[0][1]) * 0.1, k = 0.7, sq = q.map(v => [mx + (v[0] - mx) * k, my + (v[1] - my) * k]); this.drawFarmPlot(c, sq[0], sq[1], sq[2], sq[3], tx * 31 + ty * 17); }
     else this.drawGroundWear(c, this.cam.toScreen(e.x, e.y)[0], this.cam.toScreen(e.x, e.y)[1] + (e.size === 1 ? 0 : 3 * e.size! + 0.66 * e.size!) * this.cam.zoom - (c2 - a2) * 0.02, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
     if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
@@ -645,7 +645,7 @@ export class Renderer {
     if (prog >= 1 && !art) this.buildingDecor(e, f, p, h, x0, y0, x1, y1);
     this.drawLevel(e, f, p(x0, y1, h + 4));
     // team banner
-    const [bx, by] = p(x0, y1, h + 4); c.fillStyle = pal.team; c.fillRect(bx, by - 14 * z, 1.5 * z, 14 * z); c.fillRect(bx + 1.5 * z, by - 14 * z, 7 * z, 5 * z);
+    if (!(ink() && e.owner === 0)) { const [bx, by] = p(x0, y1, h + 4); c.fillStyle = pal.team; c.fillRect(bx, by - 14 * z, 1.5 * z, 14 * z); c.fillRect(bx + 1.5 * z, by - 14 * z, 7 * z, 5 * z); } // ink style: your own buildings carry no flag (other owners keep their team flag)
   }
   /** Gathering buildings at work: black smoke from the rendery, dust from the mine, flying chips at the lumber camp. */
   drawWorkFx(e: Ent, p: (x: number, y: number, h?: number) => number[]) {
