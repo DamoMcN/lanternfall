@@ -103,7 +103,7 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 
 ## Art pipeline
 - `sprites.ts`: `sprite(f, key, lvl, px)` caches an SVG-rendered canvas; `hasArt`; palettes `INKW_PAL` etc.; `UP_ART` reuses art for level 2/3 units; `LEVELLED` buildings get per-level art; `autoInk` inks anything without hand art. Faction codes: `L` Watch/Lamplighters, `G` Gloam, `S` Saints.
-- `art/ink.js` (`INK_L`, `INK_G`, hand-inked, current style; the Watch cottage has three levels: hovel, two-family house, communal longhouse for several families, `CMN.cottage`), `watch.js`/`taken.js` (older SVG sets). Sources and generators live in the shared folder `concept-art/ink-ember/` (not in repo).
+- `art/ink.js` (`INK_L`, `INK_G`, hand-inked, current style; a block at the end of the file overrides barracks, stables, infirmary, tavern, chapel, hearthhall, cistern (storehouse look), dockyard, aerie (Dye Works), foundry and sunforge with the distinct 2026-12-22 designs; the Watch cottage has three levels: hovel, two-family house, communal longhouse for several families, `CMN.cottage`), `watch.js`/`taken.js` (older SVG sets). Sources and generators live in the shared folder `concept-art/ink-ember/` (not in repo).
 - Add art: put an SVG string in the right export keyed by unit/building key; if missing, `autoInk` or `drawShape` (classic) fills in. `SETTINGS.style='classic'` skips Ink.
 
 ## Tests / tools

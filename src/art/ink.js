@@ -682,3 +682,143 @@ CMN.cottage=(c,k,l=1)=>l>=3?CMN.house3():l===2?CMN.house2():CMN.house1();
 export const INK_L = { ...W2, cottage: CMN.cottage, lampguard: ART.lampguard, lightbearer: ART.lightbearer, beacon, warden: TIERS.warden, witchbreaker: TIERS.lknight, lensbow: TIERS.lensbow, arbalester: TIERS.arbalester, wickrunner: TIERS.wickrunner, hearthporter: TIERS.hearth, lighthold: TIERS.lighthold, lampfather: TIERS.lampfather, stables: BLD2.stables, infirmary: BLD2.infirmary, farm: BLD2.farm, tavern: BLD2.tavern, chapel: BLD2.chapel, hearthhall: BLD2.hearthhall, lumbercamp: BLD2.lumbercamp, rendery: BLD2.rendery, mine: BLD2.mine };
 export const INK_G = { shade: ART.shade };
 export const INK_DEFS = DEFS;
+
+// ---- 2026-12-22: distinct Watch buildings (barracks, stables, infirmary, tavern, chapel, hearth hall, storehouse, dockyard, dye works aerie, foundry, sunforge) ----
+const skHead=(x,y,s=1,f=1,{col='#3a2a1e',mask=false,bard=false}={})=>`<g transform="translate(${x} ${y}) scale(${s*f} ${s})"><path d="M-12 24 Q-10 -6 2 -24 L12 -30 Q22 -32 26 -22 L22 -14 Q18 -18 14 -10 Q10 6 12 24Z" fill="${col}" ${S(2.4)}/><path d="M6 -28 L4 -38 L11 -30Z" fill="${col}" ${S(1.6)}/><circle cx="19" cy="-22" r="2" fill="${mask?C.amb:'#eef3f4'}"/><circle cx="19" cy="-22" r=".8" fill="${K}"/><path d="M2 -24 Q-6 -14 -6 4 M-1 -22 Q-9 -8 -10 12" stroke="${K}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M12 -30 Q24 -30 26 -22" fill="none" stroke="${C.red}" stroke-width="2.2"/><path d="M14 -12 Q18 -10 22 -14" stroke="${C.iron}" stroke-width="2" fill="none"/>${mask?`<path d="M9 -34 L26 -28 L26 -14 L16 -10 L9 -20Z" fill="${C.iron}" ${S(2)}/><path d="M17 -22 h6" stroke="${C.amb}" stroke-width="2"/><path d="M14 -34 L16 -42" stroke="${K}" stroke-width="2"/>`:''}${bard?`<path d="M-12 24 Q-10 0 0 -10 L8 -4 Q4 8 6 24Z" fill="${C.red}" ${S(2)}/>`:''}<path d="M-4 -2 Q4 4 10 -2" stroke="url(#hatch)" stroke-width="5" opacity=".6" fill="none"/></g>`;
+
+// ---- distinct Watch buildings, cheap first pass (silhouette and material per building) ----
+const D={log:'#8a6a42',logD:'#5a3e24',plaster:'#e6dcc2',green:'#4f8a4a',copper:'#b8704a',teal:'#3fa08a',brick:'#8a3e2a',soot:'#2a2622',brass:'#c9a24a',canvas:'#e8dfc4',turf:'#5f9a3a',ochre:'#d9b44a',slate:'#7b8794',rust:'#7a3a22',orange:'#d98a3a'};
+const dTop=(x,y,r,col)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity=".28"/>`;
+const DST={
+ // Barracks: low palisade fort, wide and spiky
+ barracks:()=>`${halo(100,130,50)}${bsh(94)}<g filter="url(#ink)">
+  <path d="M64 130 L100 92 L136 130Z" fill="${C.roof}" ${S(3)}/><path d="M68 130 H132 V152 H68Z" fill="${D.log}" ${S(2.6)}/>
+  ${Array.from({length:21},(_,i)=>{const x=8+i*9.2;return `<path d="M${x-4} 184 V${140+(i%3)*4} L${x} ${126+(i%4)*3} L${x+4} ${140+(i%3)*4} V184Z" fill="${D.log}" ${S(1.8)}/>`}).join('')}
+  <path d="M8 156 H192" stroke="${K}" stroke-width="3"/><path d="M8 172 H192" stroke="${K}" stroke-width="3"/>${hatchP('M100 126 H192 V184 H100Z',.35)}
+  <path d="M82 184 V150 Q100 128 118 150 V184Z" fill="#1b130c" ${S(3)}/><path d="M90 184 V148 M100 184 V138 M110 184 V148" stroke="${C.iron2}" stroke-width="2"/>
+  ${[[78,96],[122,96]].map(([x,y])=>`<path d="M${x-8} 184 V${y} H${x+8} V184Z" fill="${D.logD}" ${S(2.6)}/><path d="M${x-10} ${y} L${x} ${y-14} L${x+10} ${y}Z" fill="${C.red}" ${S(2.2)}/><path d="M${x} ${y-14} V${y-26}" ${S(1.8)}/><path d="M${x} ${y-26} l10 3 l-10 4z" fill="${C.red}" ${S(1.2)}/>`).join('')}
+  <path d="M182 184 V120" ${S(3.4)}/><path d="M174 134 H190" ${S(3)}/><circle cx="182" cy="112" r="8" fill="${C.cloth}" ${S(2.2)}/><path d="M178 112 h8" stroke="${K}" stroke-width="1.4"/>
+  ${[0,1,2].map(i=>`<path d="M${24+i*8} 184 L${27+i*8} 112" stroke="${K}" stroke-width="3.4"/><path d="M${24+i*8} 184 L${27+i*8} 112" stroke="${C.wood2}" stroke-width="1.4"/><path d="M${27+i*8} 112 l-2 -8 l5 7z" fill="${C.iron}" ${S(1)}/>`).join('')}</g>`,
+ // Stables: ochre gambrel barn with a hay loft and hoist
+ stables:()=>`${halo(100,130,56)}${bsh(92)}<g filter="url(#ink)">
+  <path d="M28 184 L30 104 H172 L174 184Z" fill="${D.ochre}" ${S(3)}/>${planks([44,58,72,86,114,128,142,156],106,182)}${hatchP('M102 104 H172 L174 184 H102Z',.4)}
+  <path d="M14 108 L38 66 L100 44 L162 66 L186 108 L172 108 L156 78 L100 62 L44 78 L28 108Z" fill="${D.rust}" ${S(3)}/><path d="M28 108 L44 78 L100 62 L156 78 L172 108Z" fill="${D.rust}" ${S(2.4)}/>${[0,1,2].map(r=>`<path d="M${40+r*6} ${100-r*10} H${160-r*6}" stroke="${K}" stroke-width="1.2" opacity=".7"/>`).join('')}${hatchP('M100 62 L156 78 L172 108 L100 108Z',.5)}
+  <path d="M86 86 L88 66 H114 L116 86Z" fill="#1b130c" ${S(2.4)}/><path d="M88 84 L100 68 L114 84" fill="${D.ochre}" ${S(1.6)}/>
+  <path d="M100 62 L100 40 L140 38" ${S(4)} fill="none"/><path d="M140 38 V56" stroke="${K}" stroke-width="2"/><path d="M130 54 H150 L148 68 H132Z" fill="#e8c860" ${S(2)}/>
+  ${[0,1,2].map(i=>{const x=40+i*40;return `<path d="M${x} 184 V134 Q${x+16} 118 ${x+32} 134 V184Z" fill="#3b1c0c" ${S(2.6)}/><path d="M${x} 160 H${x+32}" stroke="${D.logD}" stroke-width="4"/>`}).join('')}
+  ${skHead?`${skHead(56,150,.7,1,{col:'#5a3a24'})}${skHead(96,150,.7,1,{col:'#8a8a82'})}${skHead(136,150,.7,1,{col:'#2a1d14'})}`:''}
+  ${[0,1,2].map(i=>`<path d="M${150+i*14} 184 L${152+i*14} 170 H${164+i*14} L${166+i*14} 184Z" fill="#e8c860" ${S(1.8)}/>`).join('')}</g>`,
+ // Infirmary: tall white hospice with a GREEN lantern
+ infirmary:()=>`${dTop(100,70,70,'#5fe08a')}${halo(100,150,36)}${bsh(80)}<g filter="url(#ink)">
+  <path d="M62 184 L66 78 L134 76 L138 184Z" fill="${D.plaster}" ${S(3)}/><path d="M66 100 H134 M66 134 H134" stroke="${C.wood}" stroke-width="4"/><path d="M82 78 L84 184 M118 76 L120 184" stroke="${C.wood}" stroke-width="3"/>${hatchP('M102 77 L134 76 L138 184 L102 184Z',.35)}
+  <path d="M66 84 L100 34 L134 82 V80 H66Z" fill="${D.plaster}"/><path d="M52 82 L100 18 L148 80 L134 80 L100 36 L66 82Z" fill="#3f6a5a" ${S(3)}/><path d="M66 82 L100 36 L134 80Z" fill="#3f6a5a" ${S(2.4)}/>${hatchP('M100 36 L134 80 L100 80Z',.5)}
+  <path d="M100 18 V4" ${S(2.4)}/><path d="M92 4 H108 L104 -6 H96Z" fill="#9fe0b4" ${S(2)}/><path d="M100 -4 q-5 6 0 10 q5 -4 0 -10" fill="#7bf0a0" ${S(1.2)}/>
+  <path d="M84 104 L86 128 H98 V104Z M104 104 V128 H116 L118 104Z" fill="#8be0a4" ${S(2.4)}/><path d="M91 104 V128 M111 104 V128" stroke="${K}" stroke-width="1.4"/>
+  <path d="M90 184 V150 Q100 138 110 150 V184Z" fill="#1b130c" ${S(2.6)}/><path d="M100 118 v-10 M95 113 h10" stroke="#2e9a5a" stroke-width="4"/>
+  <path d="M138 184 L152 140 L160 142 L148 184Z" fill="${C.wood2}" ${S(2)}/><path d="M144 160 H156" ${S(1.6)}/>
+  ${[0,1].map(r=>`<path d="M16 ${170+r*8} H58" stroke="#6a4a2a" stroke-width="5"/>${Array.from({length:6},(_,i)=>`<path d="M${20+i*7} ${170+r*8} q-3 -8 0 -10 q3 3 0 10" fill="#5fb04a" ${S(1)}/>`).join('')}`).join('')}
+  <path d="M70 84 V94 M130 84 V94" ${S(1.4)}/>${[72,80,128].map(x=>`<path d="M${x} 92 l-1.5 9 l3 0z" fill="#8bc05a" ${S(1)}/>`).join('')}</g>`,
+ // Tavern: three storeys, each wider and leaning, sign on an arm
+ tavern:()=>`${halo(100,120,56)}${bsh(80)}<g filter="url(#ink)">
+  <path d="M60 184 L62 142 L140 140 L142 184Z" fill="${D.orange}" ${S(3)}/><path d="M52 142 L54 104 L152 100 L154 142Z" fill="#c97a30" ${S(3)}/><path d="M44 104 L48 66 L160 62 L164 104Z" fill="${D.orange}" ${S(3)}/>
+  ${[[60,142],[52,104],[44,66]].map(([x,y])=>`<path d="M${x-4} ${y+2} H${x+112}" stroke="${C.wood}" stroke-width="5"/>`).join('')}${hatchP('M104 63 L160 62 L164 104 L154 100 L152 142 L142 184 L104 184Z',.3)}
+  <path d="M50 68 L106 20 L160 62 V68 Z" fill="${D.orange}"/><path d="M38 68 L104 8 L170 62 L158 64 L106 22 L52 70Z" fill="${D.rust}" ${S(3)}/>${hatchP('M104 8 L170 62 L158 64 L106 22Z',.4)}
+  <path d="M150 40 L152 6 L166 4 L166 44" fill="${C.stone}" ${S(2.4)}/>${smoke(158,2)}
+  ${win(62,152,14,16)}${win(112,152,14,16)}${win(66,114,14,16)}${win(104,112,14,16)}${win(128,112,12,16)}${win(58,76,14,16)}${win(90,74,14,16)}${win(126,74,14,16)}
+  <path d="M86 184 V160 Q100 146 114 160 V184Z" fill="${C.amb}" ${S(3)}/><path d="M100 150 V184" stroke="${K}" stroke-width="1.8"/>
+  <path d="M164 118 H190" ${S(3.4)}/><path d="M184 118 v8" ${S(1.6)}/><path d="M174 126 H196 V146 H174Z" fill="${C.bone}" ${S(2.2)}/><path d="M180 132 h10 v9 h-10z" fill="${C.amb}" ${S(1.4)}/><path d="M190 134 q5 2 0 6" stroke="${K}" stroke-width="1.6" fill="none"/>
+  ${barrel(30,186)}${barrel(44,190)}</g>`,
+ // Chapel: narrow blue-grey nave and a needle spire
+ chapel:()=>`${halo(70,40,30)}${bsh(60)}<g filter="url(#ink)">
+  <path d="M84 184 L86 112 L152 110 L154 184Z" fill="${D.slate}" ${S(3)}/>${[124,136,148,160,172].map(y=>`<path d="M85 ${y} H153" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M120 111 L152 110 L154 184 L120 184Z',.45)}
+  <path d="M90 114 L119 82 L148 112Z" fill="${D.slate}"/><path d="M78 114 L119 68 L160 112 L148 112 L119 82 L90 114Z" fill="#2c3646" ${S(3)}/><path d="M119 68 L160 112 L148 112 L119 82Z" fill="url(#hatch)" opacity=".5"/>
+  <path d="M44 184 L46 70 L82 68 L84 184Z" fill="${D.slate}" ${S(3)}/>${[84,98,112,126,140,154,168].map((y,r)=>`<path d="M45 ${y} H83" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M64 69 L82 68 L84 184 L64 184Z',.5)}
+  <path d="M40 70 L64 -44 L88 68Z" fill="#2c3646" ${S(3)}/><path d="M64 -44 L88 68 L64 68Z" fill="url(#hatch)" opacity=".5"/><path d="M64 -44 V-58 M58 -52 H70" ${S(2.4)}/>
+  <path d="M56 100 V84 Q64 74 72 84 V100Z" fill="#1b130c" ${S(2.2)}/><path d="M58 94 Q64 86 70 94" fill="#b08a3a" ${S(1.2)}/>${[58,72].map(x=>`<path d="M${x} 150 V128 Q${x+6} 120 ${x+12} 128 V150Z" fill="${C.amb}" ${S(2.2)}/>`).join('')}
+  ${[96,126].map(x=>`<path d="M${x} 168 V132 Q${x+8} 120 ${x+16} 132 V168Z" fill="${C.amb}" ${S(2.4)}/>`).join('')}<circle cx="119" cy="98" r="9" fill="${C.amb}" ${S(2.4)}/><path d="M119 89 V107 M110 98 H128" stroke="${K}" stroke-width="1.4"/>
+  <path d="M50 184 V164 Q64 154 78 164 V184Z" fill="#1b130c" ${S(2.4)}/>
+  ${[[28,186],[168,186],[182,184]].map(([x,y])=>`<path d="M${x} ${y} V${y-20} M${x-6} ${y-14} H${x+6}" ${S(3)}/>`).join('')}</g>`,
+ // Hearth Hall: very wide low turf-roofed longhall with horned gables
+ hearthhall:()=>`${halo(100,140,70)}${bsh(100)}<g filter="url(#ink)">
+  <path d="M6 184 L10 132 H190 L194 184Z" fill="${D.logD}" ${S(3)}/>${Array.from({length:12},(_,i)=>`<path d="M${10+i*15.5} 134 L${10+i*15.5} 182" stroke="${K}" stroke-width="1.2" opacity=".7"/>`).join('')}${hatchP('M100 132 H190 L194 184 H100Z',.4)}
+  <path d="M-4 140 Q20 100 100 90 Q180 100 204 140 L190 134 L100 106 L10 134Z" fill="${D.turf}" ${S(3)}/>${Array.from({length:14},(_,i)=>`<path d="M${22+i*12} ${112+Math.abs(7-i)*2.6} l-2 -7 M${26+i*12} ${112+Math.abs(7-i)*2.6} l2 -6" stroke="#2f6a2a" stroke-width="1.8"/>`).join('')}${[[60,112],[130,108]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6" fill="#f0e060"/>`).join('')}
+  <path d="M80 100 L82 56 H118 L120 98Z" fill="${C.stone}" ${S(3)}/>${[66,76,86].map(y=>`<path d="M81 ${y} H119" stroke="${K}" stroke-width="1"/>`).join('')}<path d="M76 56 H124" ${S(4)}/>${smoke(92,50)}${smoke(108,46)}
+  ${[[10,1],[190,-1]].map(([x,f])=>`<path d="M${x} 132 Q${x+f*8} 104 ${x+f*2} 90 M${x} 132 Q${x-f*8} 110 ${x-f*14} 98" stroke="${K}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M${x} 132 Q${x+f*8} 104 ${x+f*2} 90 M${x} 132 Q${x-f*8} 110 ${x-f*14} 98" stroke="${C.bone}" stroke-width="3" fill="none" stroke-linecap="round"/>`).join('')}
+  <path d="M78 184 V150 Q100 126 122 150 V184Z" fill="${C.amb}" ${S(3.2)}/><path d="M86 184 Q90 160 100 154 Q110 160 114 184Z" fill="#e8651e" ${S(1.8)}/>${flame(100,178,1.6)}
+  ${[[34,156,C.red],[54,156,'#2f7a66'],[146,156,'#c9a02a'],[166,156,C.red]].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="10" fill="${c}" ${S(2.4)}/><circle cx="${x}" cy="${y}" r="3" fill="${C.iron}" ${S(1)}/>`).join('')}</g>`,
+ // Cistern: copper stave tank on stilts
+ cistern:()=>`${halo(100,100,40)}${bsh(60)}<g filter="url(#ink)">
+  <path d="M64 184 L72 130 M136 184 L128 130 M84 184 L86 130 M116 184 L114 130" ${S(5)}/><path d="M64 184 L72 130 M136 184 L128 130 M84 184 L86 130 M116 184 L114 130" stroke="${D.logD}" stroke-width="2.4"/><path d="M68 160 L132 150 M70 150 L130 164" stroke="${K}" stroke-width="2.6"/>
+  <path d="M56 128 Q56 54 100 54 Q144 54 144 128 Q144 140 100 142 Q56 140 56 128Z" fill="${D.copper}" ${S(3.2)}/>${[70,82,94,106,118,130].map(x=>`<path d="M${x} 58 Q${x+1} 100 ${x} 140" stroke="${K}" stroke-width="1" opacity=".55"/>`).join('')}
+  <path d="M58 78 Q100 90 142 78 M56 104 Q100 118 144 104 M57 126 Q100 140 143 126" stroke="${K}" stroke-width="5"/><path d="M58 78 Q100 90 142 78 M56 104 Q100 118 144 104 M57 126 Q100 140 143 126" stroke="${C.iron}" stroke-width="2"/>${hatchP('M100 55 Q144 54 144 128 Q144 140 100 142Z',.5)}
+  <path d="M58 56 Q100 22 142 56Z" fill="#4a2a18" ${S(3)}/><path d="M100 22 V10" ${S(2)}/>${cage(100,6,.55)}
+  <path d="M144 94 H168 V120" stroke="${K}" stroke-width="6" fill="none"/><path d="M144 94 H168 V120" stroke="${D.copper}" stroke-width="3" fill="none"/><path d="M164 120 h8 v6 h-8z" fill="${K}"/><path d="M168 128 q-2 8 0 14" stroke="#2a2622" stroke-width="3" fill="none"/>
+  <ellipse cx="170" cy="184" rx="22" ry="5" fill="#15100c" ${S(1.4)}/><ellipse cx="166" cy="183" rx="8" ry="1.6" fill="#6a5a8a" opacity=".7"/>
+  <path d="M56 84 L50 186" stroke="${K}" stroke-width="3.4"/>${[96,112,128,144,160,176].map(y=>`<path d="M${56-(y-84)*.06} ${y} h7" stroke="${K}" stroke-width="2.4"/>`).join('')}</g>`,
+ // Dockyard: a ship's ribs on the slip, with a crane, over water
+ dockyard:()=>`${water()}${bsh(80)}<g filter="url(#ink)">
+  <path d="M14 168 H186 V184 H14Z" fill="#6a8a96" opacity=".35"/><path d="M6 178 H70 L86 186 H6Z" fill="${D.logD}" ${S(2.6)}/>
+  <path d="M30 170 Q96 190 176 150 L174 132 Q100 168 32 156Z" fill="${D.log}" ${S(3)}/>${[0,1,2,3,4,5,6].map(i=>`<path d="M${44+i*20} ${164-i*3} Q${46+i*20} ${128-i*4} ${56+i*20} ${112-i*3}" stroke="${K}" stroke-width="4.6" fill="none"/><path d="M${44+i*20} ${164-i*3} Q${46+i*20} ${128-i*4} ${56+i*20} ${112-i*3}" stroke="${D.log}" stroke-width="2" fill="none"/>`).join('')}
+  <path d="M30 156 Q100 140 178 108" stroke="${K}" stroke-width="4" fill="none"/><path d="M178 108 l8 -14 l-6 20z" fill="${D.logD}" ${S(2)}/>
+  <path d="M40 184 L50 164 M70 184 L74 164 M110 184 L108 168 M146 184 L140 164" stroke="${K}" stroke-width="5"/>
+  <path d="M150 184 L162 60 L176 60 L186 184Z" fill="none" stroke="${K}" stroke-width="6"/><path d="M150 184 L162 60 L176 60 L186 184Z" fill="none" stroke="${D.log}" stroke-width="2.6"/><path d="M156 150 H182 M158 118 H178 M160 90 H176" stroke="${K}" stroke-width="3"/>
+  <path d="M162 62 L100 40 L98 50" stroke="${K}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M162 62 L100 40" stroke="${D.log}" stroke-width="2.6"/><path d="M100 44 V104" stroke="${K}" stroke-width="1.8"/><path d="M94 104 h12 l-3 8 h-6z" fill="${C.iron}" ${S(1.8)}/>
+  <path d="M169 60 V44 l14 4 l-14 6z" fill="${C.red}" ${S(1.6)}/>${crow(80,122)}</g>`,
+ // Aerie: a mast with a big diamond kite and a launch platform
+ aerie:()=>`${halo(100,40,50)}${bsh(60)}<g filter="url(#ink)">
+  <path d="M96 184 V-14" stroke="${K}" stroke-width="9"/><path d="M96 184 V-14" stroke="${D.log}" stroke-width="4"/><path d="M64 184 L96 40 M128 184 L96 40" stroke="${K}" stroke-width="5"/><path d="M64 184 L96 40 M128 184 L96 40" stroke="${D.logD}" stroke-width="2"/>
+  <path d="M70 120 H122 L118 128 H74Z" fill="${D.log}" ${S(2.6)}/><path d="M72 120 V104 M120 120 V104 M72 106 H120" stroke="${K}" stroke-width="2.6"/>
+  <path d="M96 -14 L150 -52 L196 -6 L150 60Z" fill="${C.red}" ${S(3)}/><path d="M96 -14 L196 -6 M150 -52 L150 60" stroke="${K}" stroke-width="2"/><path d="M150 -52 L196 -6 L150 -6Z" fill="${D.canvas}" ${S(1.6)}/>
+  <path d="M150 60 Q130 90 100 112" stroke="${K}" stroke-width="1.8" fill="none"/><path d="M150 60 Q60 100 72 112" stroke="${K}" stroke-width="1.4" fill="none" opacity=".7"/>
+  <path d="M150 62 q-8 12 4 18 q-10 8 -2 18 q-8 8 0 14" stroke="${C.red}" stroke-width="3" fill="none"/>
+  <path d="M30 184 L32 150 H66 L70 184Z" fill="${D.canvas}" ${S(2.6)}/><path d="M24 152 L50 126 L76 152Z" fill="${C.red}" ${S(2.4)}/><path d="M44 184 V164 H56 V184Z" fill="#1b130c" ${S(2)}/>
+  <path d="M130 184 L136 170 H168 L166 184Z" fill="${D.log}" ${S(2.4)}/><path d="M138 170 L160 140 L166 142 L164 170Z" fill="${D.canvas}" ${S(2)}/>
+  <path d="M96 -14 V-28" ${S(2)}/>${cage(96,-34,.6)}</g>`,
+ // Foundry: soot-black forge with a huge smokestack and a molten mouth
+ foundry:()=>`${halo(100,150,50)}<ellipse cx="100" cy="184" rx="90" ry="9" fill="url(#hatch)" opacity=".85"/><g filter="url(#ink)">
+  <path d="M118 140 L124 14 L152 14 L158 140Z" fill="${D.brick}" ${S(3.2)}/>${[30,50,70,90,110,130].map(y=>`<path d="M${122+(y-14)*.04} ${y} H${154+(y-14)*.04}" stroke="${K}" stroke-width="1.2"/>`).join('')}<path d="M120 20 H156" stroke="${K}" stroke-width="6"/><path d="M122 44 H154" stroke="${K}" stroke-width="3"/>${hatchP('M138 14 L152 14 L158 140 L138 140Z',.5)}
+  <path d="M130 6 Q124 -14 138 -26 Q152 -40 140 -58 M144 4 Q154 -16 142 -34" stroke="#3a3430" stroke-width="12" fill="none" opacity=".55" stroke-linecap="round"/><circle cx="138" cy="14" r="8" fill="#ff7a22" opacity=".55"/>
+  <path d="M30 184 L32 134 H172 L176 184Z" fill="${D.soot}" ${S(3)}/>${hatchP('M102 134 H172 L176 184 H102Z',.4)}<path d="M22 138 L100 106 L180 138 L168 138 L100 118 L34 138Z" fill="#3a3430" ${S(3)}/>
+  <path d="M52 184 V150 Q76 124 100 150 V184Z" fill="#ff7a22" ${S(3.2)}/><path d="M60 184 V156 Q76 138 92 156 V184Z" fill="#ffd060"/><path d="M52 150 Q76 124 100 150" fill="none" stroke="${C.iron2}" stroke-width="4"/>
+  <path d="M36 150 h6 M110 160 h14" stroke="${C.amb}" stroke-width="3"/>${[[40,120],[96,128],[108,116],[60,112]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#ffb347"/>`).join('')}
+  />
+  <path d="M8 184 Q14 160 30 156 Q44 170 48 184Z" fill="#3a3430" ${S(2.2)}/><path d="M158 184 l8 -10 l10 4 l6 6z" fill="#3a3430" ${S(2)}/></g>`,
+ // Sunforge: a huge brass mirror dish aimed at the sky
+ sunforge:()=>`${halo(100,40,70)}${bsh(60)}<g filter="url(#ink)">
+  <path d="M60 184 L66 150 H134 L140 184Z" fill="${C.stone}" ${S(3)}/>${[160,170,178].map(y=>`<path d="M64 ${y} H136" stroke="${K}" stroke-width="1"/>`).join('')}<circle cx="100" cy="166" r="9" fill="${D.brass}" ${S(2.4)}/>${[0,1,2,3,4,5].map(i=>`<path d="M${100+Math.cos(i*1.05)*9} ${166+Math.sin(i*1.05)*9} l${Math.cos(i*1.05)*4} ${Math.sin(i*1.05)*4}" stroke="${K}" stroke-width="3"/>`).join('')}
+  <path d="M92 150 L96 100 M108 150 L104 100" stroke="${K}" stroke-width="7"/><path d="M92 150 L96 100 M108 150 L104 100" stroke="${D.brass}" stroke-width="3"/>
+  <ellipse cx="100" cy="64" rx="74" ry="46" transform="rotate(-18 100 64)" fill="${D.brass}" ${S(3.4)}/><ellipse cx="100" cy="64" rx="58" ry="34" transform="rotate(-18 100 64)" fill="#e8c860" ${S(2)}/><ellipse cx="100" cy="64" rx="38" ry="20" transform="rotate(-18 100 64)" fill="#fff1c4" ${S(1.6)}/><ellipse cx="100" cy="64" rx="16" ry="8" transform="rotate(-18 100 64)" fill="#ffffff"/>
+  ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*.785-.31;return `<path d="M${100+Math.cos(a)*38} ${64+Math.sin(a)*22} L${100+Math.cos(a)*68} ${64+Math.sin(a)*40}" stroke="${K}" stroke-width="1.3" opacity=".6" transform="rotate(-18 100 64)"/>`}).join('')}
+  <path d="M100 64 L112 -40" stroke="#fff6c8" stroke-width="10" opacity=".55"/><path d="M100 64 L112 -40" stroke="#fff" stroke-width="3" opacity=".9"/><path d="M112 -40 l-6 -12 M112 -40 l10 -10 M112 -40 l-14 -2" stroke="#ffe08a" stroke-width="2.4"/>
+  <path d="M40 184 L44 158 H62 L64 184Z M138 184 L140 158 H158 L162 184Z" fill="${C.stone}" ${S(2.4)}/>${cage(53,148,.5)}${cage(149,148,.5)}</g>`,
+};
+
+const kite=(x,y,s=1,col=C.red,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 -26 L16 -6 L0 30 L-16 -6Z" fill="${col}" ${S(2.4)}/><path d="M0 -26 V30 M-16 -6 H16" stroke="${K}" stroke-width="1.4"/><path d="M0 -26 L16 -6 L0 -6Z" fill="${C.bone}" ${S(1)}/><path d="M0 30 q-6 10 2 16 q-6 8 0 14" stroke="${col}" stroke-width="2.6" fill="none"/></g>`;
+const cloth=(x,y,w,h,c,s=2)=>`<path d="M${x} ${y} H${x+w} V${y+h} q${-w/4} 6 ${-w/2} 0 q${-w/4} -6 ${-w/2} 0Z" fill="${c}" ${S(s)}/><path d="M${x+w*.25} ${y} V${y+h} M${x+w*.5} ${y} V${y+h} M${x+w*.75} ${y} V${y+h}" stroke="${K}" stroke-width=".8" opacity=".5"/>`;
+const vat=(x,c,r=12,h=30)=>`<path d="M${x-r} 184 V${184-h} H${x+r} V184Z" fill="${C.wood}" ${S(2.6)}/><path d="M${x-r-1} ${184-h+7} H${x+r+1} M${x-r-1} ${184-9} H${x+r+1}" stroke="${K}" stroke-width="2.6"/><ellipse cx="${x}" cy="${184-h}" rx="${r-1}" ry="4.4" fill="${c}" ${S(1.8)}/><path d="M${x-6} ${184-h-2} q-3 -10 2 -18 M${x+4} ${184-h-2} q4 -10 -1 -20" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>`;
+const DYE={
+ works:()=>`${halo(100,120,64)}${bsh(96)}<g filter="url(#ink)">
+  <path d="M20 184 L24 90 H104 L108 184Z" fill="${C.stone}" ${S(3)}/>${[104,120,136,152,168].map(y=>`<path d="M22 ${y} H106" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M64 90 H104 L108 184 H64Z',.4)}
+  <path d="M84 94 V12 H102 V94Z" fill="${C.brick||'#8a3e2a'}" ${S(2.8)}/>${[24,38,52].map(y=>`<path d="M84 ${y} H102" stroke="${K}" stroke-width="1"/>`).join('')}<path d="M12 94 L64 52 L116 94Z" fill="${C.roof}" ${S(3)}/>${smoke(94,8)}
+  ${win(34,104,12,16)}${win(34,138,12,16)}<path d="M64 184 V158 Q74 146 84 158 V184Z" fill="#1b130c" ${S(2.4)}/>
+  <circle cx="14" cy="150" r="26" fill="none" stroke="${K}" stroke-width="7"/><circle cx="14" cy="150" r="26" fill="none" stroke="${C.wood2}" stroke-width="3"/>${[0,1,2,3,4,5].map(i=>`<path d="M14 150 l${Math.cos(i*1.05)*26} ${Math.sin(i*1.05)*26}" stroke="${K}" stroke-width="3.4"/>`).join('')}
+  <path d="M112 108 V184 M192 108 V184" stroke="${K}" stroke-width="5"/><path d="M104 112 H196" stroke="${K}" stroke-width="3"/>
+  ${[['#b0402a',116],['#e8dfc4',136],['#b0402a',156],['#e8dfc4',176]].map(([c,x])=>`${cloth(x+2,113,12,26,c)}`).join('')}
+  ${vat(126,'#b0402a',10,24)}${vat(150,'#e8dfc4',10,24)}${vat(174,'#b0402a',10,24)}${kite(60,30,.55,'#b0402a',-8)}</g>`
+};
+
+const crate=(x,y,w=18)=>`<path d="M${x} ${y} h${w} v-${w} h-${w}Z" fill="${C.wood2}" ${S(2.2)}/><path d="M${x} ${y} L${x+w} ${y-w} M${x+w} ${y} L${x} ${y-w}" stroke="${K}" stroke-width="1.4"/>`;
+const sack=(x,y)=>`<path d="M${x} ${y} q-3 -10 2 -16 q6 -4 12 0 q5 6 2 16Z" fill="#d8cba8" ${S(2)}/><path d="M${x+3} ${y-15} h8" stroke="${K}" stroke-width="2"/>`;
+const STORE={
+ cistern:()=>`${halo(100,130,64)}${bsh(94)}<g filter="url(#ink)">
+  <path d="M30 184 L34 128 H166 L170 184Z" fill="${C.stone}" ${S(3)}/>${[140,152,164,176].map(y=>`<path d="M32 ${y} H168" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M100 128 H166 L170 184 H100Z',.4)}
+  <path d="M26 132 L30 76 H170 L174 132Z" fill="${C.wood}" ${S(3)}/>${planks([44,60,76,124,140,156],78,130)}${hatchP('M102 76 H170 L174 132 H102Z',.4)}
+  <path d="M26 80 L100 32 L174 80Z" fill="#d8cba8" ${S(0)}/><path d="M14 84 L100 26 L186 84 L172 84 L100 44 L28 84Z" fill="${C.roof}" ${S(3)}/><path d="M28 84 L100 44 L172 84Z" fill="${C.wood}" ${S(2.4)}/>${hatchP('M100 44 L172 84 H100Z',.5)}
+  <path d="M100 44 V26 H132" stroke="${K}" stroke-width="5" fill="none"/><path d="M132 26 V54" stroke="${K}" stroke-width="1.8"/>${crate(124,70,16)}
+  <path d="M74 184 V138 H126 V184Z" fill="#1b130c" ${S(3)}/><path d="M100 138 V184" stroke="${K}" stroke-width="3"/><path d="M74 150 H126 M74 170 H126" stroke="${C.iron}" stroke-width="4"/><circle cx="96" cy="162" r="3" fill="${C.iron2}" ${S(1.2)}/>
+  <path d="M88 108 H112 V120 H88Z" fill="${C.amb}" ${S(2.2)}/>
+  ${crate(8,184,22)}${crate(30,184,18)}${crate(14,162,18)}${sack(176,184)}${sack(186,184)}${sack(181,168)}
+  <path d="M150 184 q-3 -10 0 -20 h14 q3 10 0 20Z" fill="${C.wood2}" ${S(2.2)}/><path d="M150 176 H164 M150 168 H164" stroke="${K}" stroke-width="1.8"/></g>`
+};
+
+Object.assign(INK_L, { barracks: DST.barracks, stables: DST.stables, infirmary: DST.infirmary, tavern: DST.tavern, chapel: DST.chapel, hearthhall: DST.hearthhall, cistern: STORE.cistern, dockyard: DST.dockyard, aerie: DYE.works, foundry: DST.foundry, sunforge: DST.sunforge });

@@ -319,3 +319,10 @@ Template:
 - Decided: merged as-is (fast-forward onto main) with the reviewer's fix (damage ledger counts damage after armour).
 - Shipped: main updated, play link https://claude.ai/artifact/3MueTbMQ1i9kRFksav7nKV, exports lanternfall-ai-targeting-2026-12-21.html and Lanternfall-ai-targeting-2026-12-21-win64.zip in /mnt/project-files/exports/.
 - Known: AI enemy picks rarely change (closeness + stickiness); tune if FFA feels static.
+
+### 2026-12-22 Distinct Watch buildings
+- Asked (Damon): the non-housing Watch buildings all looked alike; redraw them far more distinct (housing unchanged), mockups first. He liked the sheet, asked for the Aerie to be a kite-making building (Dye Works, after several rejected rounds), roof gaps filled, and the Cistern to be a storehouse for storage limits.
+- Decided: one silhouette and material per building (palisade fort barracks, ochre barn stables, white hospice infirmary, leaning 3-storey tavern, needle-spire chapel, turf longhall, crate storehouse for the cistern key, ship-slip dockyard, dye works aerie with kite red and cream cloth, black forge foundry, brass mirror sunforge). Kept the same data keys so no gameplay changes.
+- Shipped: art block appended to src/art/ink.js (Object.assign over INK_L), branch claude/distinct-watch-buildings. Build and tsc clean, test match shows all buildings with no page errors. HQ, lamp post, watchtower, cottage unchanged. Sources in concept-art/ink-ember/distinct, aerie8.
+- Known: art block is appended, not generated (mkink.mjs does not include it). The cistern key now looks like a storehouse; its gameplay (storage limits) is Damon's intent but not changed here.
+
