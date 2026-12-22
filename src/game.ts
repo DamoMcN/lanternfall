@@ -11,7 +11,7 @@ export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
   // unit
-  u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
+  u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; pathWait?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o' | 'm'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep' | 'ore'; id: number; tile: number };
   fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
@@ -1149,7 +1149,8 @@ export class Game {
       if (this.inMap(nx, ny) && (e.u!.domain === 'air' || pass(this.tileOf(nx, ny)))) { e.x = nx; e.y = ny; e.moving = true; e.facing = Math.atan2(y - e.y, x - e.x); e.path = undefined; return; }
     }
     if (e.path && e.fGoal && Math.hypot(e.fGoal[0] - x, e.fGoal[1] - y) > 1.5) e.path = undefined;
-    if (!e.fGoal || !e.path || !e.path.length) { e.fGoal = [x, y]; if (e.path && !e.path.length) e.path = undefined; }
+    // keep an empty (failed) path so moveTo's re-route delay applies; clearing it made followers with an unreachable slot re-route every tick
+    if (!e.fGoal || !e.path || !e.path.length) e.fGoal = [x, y];
     this.moveTo(e, e.fGoal![0], e.fGoal![1], dt);
   }
   leaderLost(e: Ent) {
@@ -1669,7 +1670,8 @@ export class Game {
     const pass = this.unitPass(u);
     if (!e.path || e.path.length === 0) {
       if (e.pathT && this.time - e.pathT < 0.25 && e.path) return false;
-      if (u.domain !== 'air') { if (this.pathBudget <= 0) return false; this.pathBudget--; }
+      // route budget per tick is shared in list order, so a unit that has waited half a second goes anyway (newest units used to starve)
+      if (u.domain !== 'air') { if (this.pathBudget <= 0) { e.pathWait ??= this.time; if (this.time - e.pathWait < 0.5) return false; } this.pathBudget--; e.pathWait = undefined; }
       e.pathT = this.time;
       if (u.domain === 'air') e.path = [{ x, y }];
       else {
@@ -1689,11 +1691,16 @@ export class Game {
     const wp = e.path[0];
     const dx = wp.x - e.x, dy = wp.y - e.y, d = Math.hypot(dx, dy);
     const sp = this.unitSpeed(e, dt);
-    if (d <= sp) { e.x = wp.x; e.y = wp.y; e.path.shift(); if (!e.path.length) { if (bldg) return this.distTo(e, bldg) < 1.2; if (e.partial) { e.partial = false; return true; } return Math.hypot(e.x - x, e.y - y) < 0.6; } }
+    // a waypoint on the way (not the last one) counts as passed once within ~half a tile: several people sharing one corner
+    // waypoint used to shove each other round its exact centre forever
+    if (d > sp && e.path.length > 1 && d < 0.45 && u.domain !== 'air') { e.path.shift(); return false; }
+    // close enough to the last waypoint counts too, so a crowd round one spot doesn't keep everyone shuffling
+    if (d <= sp || (d < 0.3 && u.domain !== 'air')) { if (d <= sp) { e.x = wp.x; e.y = wp.y; } e.path.shift(); if (!e.path.length) { if (bldg) return this.distTo(e, bldg) < 1.2; if (e.partial) { e.partial = false; return true; } return Math.hypot(e.x - x, e.y - y) < 0.6; } }
     else {
       const nx = e.x + dx / d * sp, ny = e.y + dy / d * sp;
-      if (u.domain === 'air' || pass(this.tileOf(nx, ny))) { e.x = nx; e.y = ny; }
-      else { e.path = undefined; }
+      // a unit already standing on blocked ground may walk off it; a blocked step waits for the usual re-route delay instead of re-routing every tick
+      if (u.domain === 'air' || pass(this.tileOf(nx, ny)) || !pass(this.tileOf(e.x, e.y))) { e.x = nx; e.y = ny; }
+      else { e.path = []; e.pathT = this.time; }
       e.facing = Math.atan2(dy, dx);
     }
     e.moving = true;
@@ -1731,10 +1738,16 @@ export class Game {
           const dx = c.x - a.x, dy = c.y - a.y; const rr = a.u!.size + c.u!.size; const d2 = dx * dx + dy * dy;
           if (d2 > rr * rr || d2 < 1e-6) { if (d2 < 1e-6) { c.x += 0.01 * (Math.random() - 0.5); c.y += 0.01; } continue; }
           const d = Math.sqrt(d2); const push = (rr - d) * 0.5 * Math.min(1, dt * 8);
-          const am = a.moving && !c.moving ? 0.2 : !a.moving && c.moving ? 0.8 : 0.5;
+          const am = a.moving && !c.moving ? 0.8 : !a.moving && c.moving ? 0.2 : 0.5; // am = c's share of the push: someone standing still steps aside for someone walking (it was the other way round, so idle people acted like walls)
           const px = dx / d * push, py = dy / d * push;
           this.nudge(a, -px * (1 - am) * 2, -py * (1 - am) * 2);
           this.nudge(c, px * am * 2, py * am * 2);
+          // two people walking into each other (roughly head-on) each step to their own side, so they slide past instead of
+          // shoving back and forth forever in a narrow lane (e.g. between a lamp post and a wall)
+          if (a.moving && c.moving && Math.cos((a.facing || 0) - (c.facing || 0)) < 0.3) {
+            const side = Math.max(push, 0.02) * 1.6, sx = -dy / d * side, sy = dx / d * side;
+            this.nudge(a, sx, sy); this.nudge(c, -sx, -sy);
+          }
         }
       }
     }
@@ -1766,7 +1779,7 @@ export class Game {
     if (!adj) {
       if (!e.path || !e.path.length) {
         if (e.pathT && this.time - e.pathT < 0.3) return;
-        if (this.pathBudget <= 0) return; this.pathBudget--;
+        if (this.pathBudget <= 0) { e.pathWait ??= this.time; if (this.time - e.pathWait < 0.5) return; } this.pathBudget--; e.pathWait = undefined;
         e.pathT = this.time;
         const p = findPath(wx, wy, tx, ty, tx, ty, 1, this.passGround);
         const last = p && p.length ? p[p.length - 1] : null;
@@ -1897,7 +1910,9 @@ export class Game {
       if (this.time < t) continue;
       if (this.occ[i] || this.fire[i] > 0 || this.terrain[i] === T_WATER || this.terrain[i] === T_SHALLOW) { this.regrow.delete(i); continue; }
       const x = (i % N) + 0.5, y = ((i / N) | 0) + 0.5; let busy = false;
-      this.near(x, y, 1.3, u => { if (u.kind === 'unit' && !u.dead && u.u!.domain === 'ground') busy = true; });
+      this.near(x, y, 2.5, u => { if (u.kind === 'unit' && !u.dead && u.u!.domain === 'ground') busy = true; });
+      // never seal a walkable tile off: if a neighbouring open tile would be left with no other open side, wait
+      if (!busy) for (const o of [-1, 1, -N, N]) { const j = i + o; if (j < 0 || j >= N * N || !this.passGround(j)) continue; let exits = 0; for (const q of [-1, 1, -N, N]) { const k = j + q; if (k !== i && k >= 0 && k < N * N && this.passGround(k)) exits++; } if (exits === 0) { busy = true; break; } }
       if (busy) { this.regrow.set(i, this.time + 20); continue; }
       this.regrow.delete(i); this.trees[i] = this.treeMax[i] > 0 ? this.treeMax[i] * 0.5 : 40; this.burnt[i] = 0; this.onEvent('treefell', i);
     }

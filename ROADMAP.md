@@ -7,6 +7,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - v0.5.1: units can walk across the empty corners of big building footprints (no more detours round invisible squares)
+- Unit unsticking: walkers slide past each other in narrow lanes, idle units step aside, shared path corners, regrowth can't trap workers; late-game units no longer ignore orders (route budget shared fairly)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
