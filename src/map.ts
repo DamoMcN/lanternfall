@@ -40,7 +40,7 @@ export function fbm(rng: RNG, size: number, cells: number[], weights: number[]) 
 
 export interface MapObj { kind: string; x: number; y: number; data?: any }
 export interface GenMap {
-  terrain: Uint8Array; trees: Float32Array; deco: Uint8Array; height: Float32Array; grade: Float32Array; cliffs: number;
+  terrain: Uint8Array; trees: Float32Array; deco: Uint8Array; height: Float32Array; grade: Float32Array; cliffs: number; cliffMask: Uint8Array;
   starts: { x: number; y: number }[]; objs: MapObj[]; layout: string;
 }
 export const T_BRIDGE = 7;
@@ -308,7 +308,7 @@ export function generateMap(seed: number, layoutPick = 'random', players = 2): G
   const re = <T extends Uint8Array | Float32Array>(arr: T): T => { const out = new (arr.constructor as any)(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [a, b] = tf(x, y); out[b * N + a] = arr[y * N + x]; } return out; };
   const tfP = (q: { x: number; y: number }) => { const fx = Math.floor(q.x), fy = Math.floor(q.y); const [a, b] = tf(fx, fy); return { x: a + (q.x - fx), y: b + (q.y - fy) }; };
   return {
-    terrain: re(terrain), trees: re(trees), deco: re(deco), height: re(height), grade: re(relief.grade), cliffs: relief.cliffs, layout,
+    terrain: re(terrain), trees: re(trees), deco: re(deco), height: re(height), grade: re(relief.grade), cliffs: relief.cliffs, cliffMask: re(relief.mask), layout,
     starts: starts.map(tfP), objs: objs.map(o => ({ ...o, ...tfP(o) })),
   };
 }

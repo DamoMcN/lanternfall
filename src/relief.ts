@@ -15,7 +15,7 @@ export const MAX_STEP = 0.6;
 const wet = (t: number) => t === T_WATER || t === T_SHALLOW;
 const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export interface Relief { grade: Float32Array; cliffs: number }
+export interface Relief { grade: Float32Array; cliffs: number; /** 1 where a tile is cliff rock (made by the hills, not natural rock) */ mask: Uint8Array }
 
 export function makeRelief(
   seed: number, terrain: Uint8Array, trees: Float32Array,
@@ -48,7 +48,7 @@ export function makeRelief(
     const g = Math.pow(rank[i], 1.05) * 3.35; const f = g - Math.floor(g);
     base[i] = Math.min(MAX_GRADE, Math.floor(g) + smooth(0.42, 0.58, f)); // flat shelves, quick risers
   }
-  const grade = new Float32Array(size);
+  const grade = new Float32Array(size), sg = new Float32Array(size);
   const work = (cliffAmt: number): number => {
     for (let i = 0; i < size; i++) grade[i] = wet(terrain[i]) || terrain[i] === T_BRIDGE ? 0 : Math.min(base[i], dw[i] * 0.45);
     // bases and objectives sit on level ground
@@ -66,6 +66,9 @@ export function makeRelief(
     }
     // the outer ring (solid rock) simply continues the ground just inside it
     for (let k = 0; k < N; k++) for (const [x, y, ix, iy] of [[k, 0, k, 1], [k, N - 1, k, N - 2], [0, k, 1, k], [N - 1, k, N - 2, k]]) grade[y * N + x] = grade[iy * N + ix];
+    // a blurred copy of the ground, used to find where the whole-level steps run: smoother, longer, more sweeping cliff lines
+    sg.set(grade);
+    for (let pass = 0; pass < 5; pass++) { const src = sg.slice(); for (let i = N + 1; i < size - N - 1; i++) sg[i] = (src[i] * 4 + src[i - 1] * 2 + src[i + 1] * 2 + src[i - N] * 2 + src[i + N] * 2 + src[i - N - 1] + src[i - N + 1] + src[i + N - 1] + src[i + N + 1]) / 16; }
     // cliffs: where the ground is steep AND the fault line runs through, the slope turns to bare rock
     let n = 0;
     for (let i = N + 1; i < size - N - 1; i++) {
@@ -74,21 +77,61 @@ export function makeRelief(
       let steep = 0; for (const o of [-1, 1, -N, N]) steep = Math.max(steep, Math.abs(grade[i] - grade[i + o]));
       if (steep >= 0.34 && fault[i] > cliffAmt) { terrain[i] = T_ROCK; trees[i] = 0; n++; }
     }
+    // a cliff is a LINE, not a belt: keep only the tiles where the ground steps from one whole level to the next (both sides of the step,
+    // so the line stays solid), and let the rest of the old belt go back to ordinary slope
+    n = 0;
+    for (let i = N + 1; i < size - N - 1; i++) {
+      if (terrain[i] !== T_ROCK || t0[i] === T_ROCK) continue;
+      const r = Math.round(sg[i]); let edge = false; for (const o of [-1, 1, -N, N]) if (Math.round(sg[i + o]) !== r) edge = true;
+      if (edge) n++; else { terrain[i] = t0[i]; }
+    }
+    // trim stubby ends: a cliff tile that touches fewer than two other cliff tiles goes back to slope (a few rounds shortens the tips)
+    for (let round = 0; round < 3; round++) {
+      const drop: number[] = [];
+      for (let i = N + 1; i < size - N - 1; i++) {
+        if (terrain[i] !== T_ROCK || t0[i] === T_ROCK) continue;
+        let c = 0; for (const o of [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1]) if (terrain[i + o] === T_ROCK && t0[i + o] !== T_ROCK) c++;
+        if (c < 2) drop.push(i);
+      }
+      for (const i of drop) terrain[i] = t0[i];
+    }
+    n = 0; for (let i = 0; i < size; i++) if (terrain[i] === T_ROCK && t0[i] !== T_ROCK) n++;
     return n;
   };
   // Try the cliffs, keep them only if the two bases can still reach each other and most of the land is still open
   const t0 = terrain.slice(), tr0 = trees.slice();
   const openBefore = reach(terrain, starts[0]);
   let cliffs = 0;
-  for (const amt of [0.5, 0.58, 0.66, 0.76, 1]) {
+  for (const amt of [0.44, 0.5, 0.58, 0.66, 0.76, 1]) {
     terrain.set(t0); trees.set(tr0);
     cliffs = work(amt);
     if (amt >= 1) { cliffs = 0; break; }
     if (linked() && reach(terrain, starts[0]) >= openBefore * 0.93) break;
   }
+  // ramps: open a pass through every long cliff band, and its half-turn twin, so plateaus have a few deliberate entrances
+  const mask = new Uint8Array(size);
+  for (let i = 0; i < size; i++) if (terrain[i] === T_ROCK && t0[i] !== T_ROCK) mask[i] = 1;
+  // cliff material by region: high hills are bare stone (1), middling ground is earth bluff (2), low ground is pale chalk (3)
+  { const hs: number[] = []; for (let i = 0; i < size; i += 7) if (mask[i]) hs.push(hills[i]); hs.sort((a, b) => a - b);
+    const lo = hs[Math.floor(hs.length / 3)] ?? 0.4, hi = hs[Math.floor(hs.length * 2 / 3)] ?? 0.6;
+    for (let i = 0; i < size; i++) if (mask[i]) mask[i] = hills[i] >= hi ? 1 : hills[i] >= lo ? 2 : 3; }
+  if (cliffs > 0) {
+    const cand: number[] = []; for (let i = 0; i < size; i++) if (mask[i]) cand.push(i);
+    for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(rng.next() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
+    const ramps: { x: number; y: number }[] = []; const open = (cx: number, cy: number) => {
+      for (let y = Math.max(1, cy - 3); y <= Math.min(N - 2, cy + 3); y++) for (let x = Math.max(1, cx - 3); x <= Math.min(N - 2, cx + 3); x++) {
+        const j = y * N + x; if (mask[j] && Math.hypot(x - cx, y - cy) <= 2.6) { terrain[j] = t0[j] === T_ROCK ? T_DIRT : t0[j]; mask[j] = 0; }
+      }
+    };
+    for (const i of cand) {
+      if (!mask[i]) continue; const x = i % N, y = (i / N) | 0;
+      if (ramps.some(r => Math.hypot(r.x - x, r.y - y) < 17)) continue;
+      ramps.push({ x, y }); const m = mirror(i); ramps.push({ x: m % N, y: (m / N) | 0 }); open(x, y); open(m % N, (m / N) | 0);
+    }
+  }
   // a thin ring of cleared ground around each cliff keeps trees from poking through the rock
   for (let i = N + 1; i < size - N - 1; i++) if (terrain[i] === T_ROCK && !(t0[i] === T_ROCK)) for (const o of [-1, 1, -N, N]) trees[i + o] = 0;
-  return { grade, cliffs };
+  return { grade, cliffs, mask };
 }
 
 /** How many tiles a ground unit starting at p can reach. */

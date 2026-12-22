@@ -158,7 +158,7 @@ export class Gpu {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
     const cv = this.app.canvas; cv.style.cssText = 'position:fixed;inset:0;display:block;pointer-events:none';
     host.parentElement!.insertBefore(cv, host);
-    this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'nearest';
+    this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'linear';
     this.darkTex = Texture.from(dark); this.darkTex.source.scaleMode = 'linear';
     this.glowTex = Texture.from(glow); this.glowTex.source.scaleMode = 'linear';
     // one mesh for the whole map, shared by the ground, the darkness, the water and the fog: a grid with a vertex at every
@@ -196,11 +196,12 @@ export class Gpu {
       const i = (y * V + x) * 2, h = surf.hv[y * V + x];
       pos[i] = x - k * h; pos[i + 1] = y - k * h; uv[i] = x / N; uv[i + 1] = y / N;
     }
-    // each tile splits along the corner (x+1,y) to (x,y+1), the same diagonal Surface.height uses
+    // each tile splits along the corner (x+1,y) to (x,y+1), the same diagonal Surface.height uses. Tiles are listed back to front
+    // (by x+y), so a high shelf is drawn over the low ground behind it, like a painter would
     const idx = new Uint32Array(N * N * 6); let q = 0;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const a = y * V + x, b = a + 1, c = a + V, d = c + 1;
-      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c;
+    for (let d = 0; d <= 2 * N - 2; d++) for (let x = Math.max(0, d - N + 1); x <= Math.min(N - 1, d); x++) {
+      const y = d - x, a = y * V + x, b = a + 1, c = a + V, e = c + 1;
+      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = e; idx[q++] = c;
     }
     return new MeshGeometry({ positions: pos, uvs: uv, indices: idx });
   }

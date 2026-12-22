@@ -50,7 +50,7 @@ export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
-  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; regrow = new Map<number, number>(); folk: Folk[] = []; folkId = 1;
+  terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; cliffMask: Uint8Array; regrow = new Map<number, number>(); folk: Folk[] = []; folkId = 1;
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
@@ -78,7 +78,7 @@ export class Game {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
     this.mut = opts.mutators; this.difficulty = opts.difficulty;
     const nAI = Math.max(1, Math.min(3, opts.ais || 1)); const m = generateMap(opts.seed, opts.layout, nAI + 1); this.layout = m.layout;
-    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts.length > 2 ? [m.starts[0], m.starts[1], m.starts[0], m.starts[2], m.starts[3]] : m.starts; this.surf = new Surface(m.grade, m.terrain);
+    this.terrain = m.terrain; this.trees = m.trees; this.treeMax = new Float32Array(m.trees); this.deco = m.deco; this.heightMap = m.height; this.starts = m.starts.length > 2 ? [m.starts[0], m.starts[1], m.starts[0], m.starts[2], m.starts[3]] : m.starts; this.surf = new Surface(m.grade, m.terrain, m.cliffMask); this.cliffMask = m.cliffMask;
     // starts is indexed by owner id (slot 2 is the dark: a copy of base 0 so distance checks ignore it)
     this.burnt = new Uint8Array(N * N);
     this.BN = Math.ceil(N / 8); for (let i = 0; i < this.BN * this.BN; i++) this.buckets.push([]); // 8x8-tile buckets covering the whole map

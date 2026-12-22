@@ -372,3 +372,19 @@ Template:
 - Asked (coordinator): check the final PR 37 state on main (scale, hatch and diamond removal, worn grass and shadows, farm plot, flags) and fix anything broken in a follow-up PR.
 - Decided: everything renders and selection/placement still read clearly without the diamond. One perf fix: `drawGroundWear` built two radial gradients per building every frame (~0.23 ms each headless, ~23 ms for 100 buildings on screen); now cached per look (`drawGroundWearCached`, 0.007 ms each). Also moved a misplaced doc comment back onto `drawBldgArt`.
 - Shipped: follow-up PR on branch claude/ground-wear-cache. 10-minute 3-AI headless match, no errors.
+### 2026-12-21 Map improvements 1, 2, 3, 5
+- Asked (Damon): cliff faces, chokepoints and ramps, AI using high ground, ground detail (picks 1, 2, 3, 5 from my list).
+- Decided: cliff faces were drawn as ink-outlined rock walls but Damon preferred the old boulders, so those went back; ramps are dirt passes opened through each cliff band (mirrored so both sides match), and cliffs got denser (tried first at 0.44) because the ramps keep paths open; towers and lamps prefer high ground in AI placement (not yet: AI armies avoiding uphill fights); ground gets soft colour patches, a trodden yard and worn tracks round each base, fallen logs and stones.
+- Shipped: branch claude/project-thread-vdfv6u. Tested: AI-vs-AI Small and Large, click round trip. Known: a cross-map move test leaves units short of their target on the old and new build alike (not caused by hills; not investigated).
+
+### 2026-12-22 Real cliff edges
+- Asked (Damon): an actual cliff edge, hills you can top out on and reach the bottom by another path; walkable in parts; stone, earth and chalk by biome. Sent a hand-drawn sketch (curving ridges, forks, curved stairs).
+- Decided: cliffs are now thin lines at whole-level steps of the hills, with the face standing tall in the mesh itself (corners of the band pushed +/-0.55 levels apart, no 0.6 clamp across it). Mesh triangles are drawn back to front so a high shelf covers the low ground behind it; mouse picking scans from the near side. Material by region (hill height): stone, earth bluff, chalk. Ramps/passes from the earlier work stay the walkable gaps.
+- Shipped: on PR 36's branch. Known: units on low ground right behind a cliff draw through the wall; darkness overlay can double up behind a cliff; edges are stair-stepped, not the smooth sweeps in the sketch; texture is busy at 8px per tile.
+- 2026-12-22 later: cliff look redone: hand-inked face atlas (src/cliffart.ts) mapped onto the cliff tiles of the mesh; tips pruned and tapered; contour smoothed. Damon: textures must look much better in the game's ink style.
+- 2026-12-22 later still: Damon said the cliff mesh stuck out. Dropped the separate cliff mesh and atlas; the face is now painted into the ground texture from the terrain colour (tinted, lit, foot shadow, soft lip line), so it blends. CODE-MAP updated.
+- 2026-12-22: ground texture now drawn with linear filtering (was nearest): terrain, shore and cliff edges no longer show tile blocks; fine ground details are softer.
+- 2026-12-22: cliff band edges now fade softly into the terrain (bilinear weight over tile centres; patch from the Visuals thread, reviewed and applied).
+- 2026-12-22: terrain colours now blended with a cubic B-spline over 4x4 tiles (smooth colour changes, no visible tile pixels).
+- 2026-12-22: shore fix: colour blend next to water is tighter (no muddy halo between water, sand and grass).
+- 2026-12-22: cliff-edge corner heights smoothed (surface.ts) so diagonal ledges are not stair-stepped.

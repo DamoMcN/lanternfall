@@ -34,13 +34,14 @@ export class Camera {
     const ix = (sx - this.W / 2) / this.zoom + this.x, iy = (sy - this.H / 2) / this.zoom + this.y;
     const sf = this.surf;
     if (!sf) { const a = ix / (TW / 2), b = iy / (TH / 2); return [(a + b) / 2, (b - a) / 2]; }
-    // on the diagonal c = wx - wy fixed, walk s = wx + wy until the lifted ground meets the screen row
-    const c = ix / (TW / 2) / 1, lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c);
-    let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
-    for (let i = 0; i < 22; i++) {
-      const s = (lo + hi) / 2, h = sf.height((s + c) / 2, (s - c) / 2) * LIFT;
-      if (s * TH / 2 - h < iy) lo = s; else hi = s;
-    }
+    // on the diagonal c = wx - wy fixed, walk s = wx + wy from the near side back until the lifted ground meets the screen row
+    // (the first hit from the front is the surface you can see, even behind a cliff)
+    const c = ix / (TW / 2), lo0 = Math.abs(c), hi0 = 2 * N - Math.abs(c); let lo = Math.min(lo0, hi0), hi = Math.max(lo0, hi0);
+    const f = (s: number) => s * TH / 2 - sf.height((s + c) / 2, (s - c) / 2) * LIFT - iy;
+    let top = hi, prev = f(top);
+    if (prev > 0) { let found = false; for (let s = hi - 0.5; s >= lo - 0.5; s -= 0.5) { const v = f(s); if (v <= 0) { lo = s; hi = s + 0.5; found = true; break; } } if (!found) { hi = lo; } } else { lo = hi; }
+    for (let i = 0; i < 14 && hi > lo; i++) { const s = (lo + hi) / 2; if (f(s) < 0) lo = s; else hi = s; }
+    void top;
     const s = (lo + hi) / 2; return [(s + c) / 2, (s - c) / 2];
   }
   centerOn(wx: number, wy: number) { this.x = (wx - wy) * TW / 2; this.y = (wx + wy) * TH / 2; }
@@ -117,6 +118,20 @@ export class Renderer {
   buildTexture() {
     const c = this.texCtx; const img = c.createImageData(N * TEX, N * TEX); const data = img.data;
     const S = N * TEX; const sf = this.g.surf, hv = sf.hv, V = sf.V;
+    // direction each cliff tile faces, averaged over its neighbours so the light runs evenly along a line instead of flipping tile to tile
+    const cgx = new Float32Array(N * N), cgy = new Float32Array(N * N);
+    { const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * V + x; rx[y * N + x] = (hv[k + 1] + hv[k + V + 1] - hv[k] - hv[k + V]) / 2; ry[y * N + x] = (hv[k + V] + hv[k + V + 1] - hv[k] - hv[k + 1]) / 2; }
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
+    const tcol = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { const c3 = this.tileColor(i); tcol[i * 3] = c3[0]; tcol[i * 3 + 1] = c3[1]; tcol[i * 3 + 2] = c3[2]; }
+    const wat = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const t = this.g.terrain[i]; wat[i] = t === T_WATER || t === T_SHALLOW || t === T_BRIDGE ? 1 : 0; }
+    // per-tile water count over the 4x4 window (for the shore blend), and weight tables: tx/ty only take a few values (one per texel column), so cache them
+    const nwT = new Uint8Array(N * N); for (let y0 = 0; y0 < N; y0++) for (let x0 = 0; x0 < N; x0++) { let c = 0; for (let j = -1; j < 3; j++) for (let i = -1; i < 3; i++) c += wat[Math.min(N - 1, Math.max(0, y0 + j)) * N + Math.min(N - 1, Math.max(0, x0 + i))]; nwT[y0 * N + x0] = c; }
+    const wC = new Map<number, number[]>(), wtab = (t: number, shore: boolean) => { const key = shore ? t + 10 : t; let w = wC.get(key); if (!w) { const s = t * t * (3 - 2 * t); w = shore ? [0, 1 - s, s, 0] : bsw(t); wC.set(key, w); } return w; };
+    const bsw = (t: number): number[] => { const t2 = t * t, t3 = t2 * t; return [(1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]; };
+    // the patch pattern's inner sines depend on one axis only: worked out once per row / column
+    const sY17 = new Float64Array(S), sX13 = new Float64Array(S), sX071 = new Float64Array(S), sY083 = new Float64Array(S);
+    for (let q = 0; q < S; q++) { const h = q / TEX; sY17[q] = Math.sin(h * 0.17); sX13[q] = Math.sin(h * 0.13); sX071[q] = Math.sin(h * 0.071 + 1.3); sY083[q] = Math.sin(h * 0.083 - 0.7); }
     for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
       // hillshade: height at this pixel from the corner grid, light from the upper left, plus an ink contour on every slope's midline
       const hx = px / TEX, hy = py / TEX, ix = Math.min(N - 1, hx | 0), iy = Math.min(N - 1, hy | 0), ux = hx - ix, uy = hy - iy, kk = iy * V + ix;
@@ -129,19 +144,57 @@ export class Renderer {
       // bilinear blend between tile colors for soft transitions
       const fx = px / TEX - 0.5, fy = py / TEX - 0.5; const x0 = Math.max(0, Math.floor(fx)), y0 = Math.max(0, Math.floor(fy));
       const x1 = Math.min(N - 1, x0 + 1), y1 = Math.min(N - 1, y0 + 1); const tx = Math.min(1, Math.max(0, fx - x0)), ty = Math.min(1, Math.max(0, fy - y0));
-      const a = this.tileColor(y0 * N + x0), b = this.tileColor(y0 * N + x1), cc = this.tileColor(y1 * N + x0), d = this.tileColor(y1 * N + x1);
+      // cubic B-spline weights over the 4x4 tiles around the pixel: colour changes ease in and out over about two tiles, so the tile grid doesn't show
+      // next to water the 4x4 mix smears teal into the shore, so there (any water and any land in the window) use a tighter one-tile smoothstep blend
+      const nw = nwT[y0 * N + x0], shore = nw > 0 && nw < 16;
+      const wsx = wtab(tx, shore), wsy = wtab(ty, shore);
+      // big soft patches (mossy, dry, bare) so wide flat ground doesn't read as one flat colour
+      const pa = Math.sin(hx * 0.21 + sY17[py] * 1.7) * Math.sin(hy * 0.19 + sX13[px] * 1.9), pb = sX071[px] * sY083[py];
+      const pm = 1 + 0.075 * pa + 0.05 * pb, pg = 1 + 0.06 * pa - 0.04 * pb;
       const n = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1; const noise = (n < 0 ? n + 1 : n) * 14 - 7;
       const k = (py * S + px) * 4;
-      for (let ch = 0; ch < 3; ch++) {
-        const v = (a[ch] * (1 - tx) + b[ch] * tx) * (1 - ty) + (cc[ch] * (1 - tx) + d[ch] * tx) * ty;
-        data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) + 12 * ink * 0));
-      }
+      let v0 = 0, v1 = 0, v2 = 0; // one 4x4 pass for all three channels
+      for (let j = 0; j < 4; j++) { const wy = wsy[j]; if (!wy) continue; const yy = Math.min(N - 1, Math.max(0, y0 - 1 + j)) * N; for (let i = 0; i < 4; i++) { const w = wsx[i] * wy; if (!w) continue; const q = (yy + Math.min(N - 1, Math.max(0, x0 - 1 + i))) * 3; v0 += tcol[q] * w; v1 += tcol[q + 1] * w; v2 += tcol[q + 2] * w; } }
+      const sh = lit * (1 - ink);
+      data[k] = Math.max(0, Math.min(255, (v0 + noise) * sh * pm)); data[k + 1] = Math.max(0, Math.min(255, (v1 + noise) * sh * pg)); data[k + 2] = Math.max(0, Math.min(255, (v2 + noise) * sh * pm));
       data[k + 3] = 255;
+      // cliff faces are the ground itself, darkened and tinted: no separate object to look pasted on. The colour is the terrain colour already
+      // worked out above, pulled towards stone / earth / chalk, lit from the upper left, shadowed at the foot, with one soft ink line on the lip.
+      // cw: how much of this pixel is cliff, blended between the four nearest tile centres so the band's edge is soft, not stair-stepped
+      const cm = this.g.cliffMask, m00 = cm[y0 * N + x0], m10 = cm[y0 * N + x1], m01 = cm[y1 * N + x0], m11 = cm[y1 * N + x1];
+      const cwr = ((m00 ? 1 : 0) * (1 - tx) + (m10 ? 1 : 0) * tx) * (1 - ty) + ((m01 ? 1 : 0) * (1 - tx) + (m11 ? 1 : 0) * tx) * ty, cw = cwr * cwr * (3 - 2 * cwr);
+      const cs = cm[iy * N + ix] || m00 || m10 || m01 || m11;
+      if (cw > 0.004 && cs) {
+        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11);
+        const tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
+        const tint = cs === 1 ? [112, 104, 92] : cs === 2 ? [122, 90, 54] : [178, 168, 142];
+        let lt = 0.9 + 0.22 * dir;                       // shade side darker, sunny side lighter
+        const rel = top > bot ? (top - hh) / (top - bot) : 0.5; // 0 at the lip, 1 at the foot
+        lt *= 1 - 0.2 * Math.max(0, rel - 0.45);        // the foot sits in shadow
+        const mix = 0.5 + 0.12 * (rel > 0.3 ? 1 : 0);    // grassy near the lip, more rock lower down
+        let ink2 = 0; if (rel < 0.14) ink2 = 0.3 * (1 - rel / 0.14);
+        const band = hh * 3.2; if (band - Math.floor(band) < 0.05) lt *= 0.93;
+        for (let ch = 0; ch < 3; ch++) { const base = data[k + ch] / lit; const v = (base * (1 - mix) + tint[ch] * mix) * lt, cv = v * (1 - ink2) + 14 * ink2; data[k + ch] = Math.max(0, Math.min(255, data[k + ch] * (1 - cw) + cv * cw)); }
+      }
     }
     c.putImageData(img, 0, 0);
+    // worn tracks radiating from each base, and a trodden yard around the hall
+    { let sd = (this.g.starts[0] ? (this.g.starts[0].x * 73 + this.g.starts[0].y * 131) | 0 : 7) + 11; const rnd = () => ((sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296);
+      for (const [si, st] of this.g.starts.entries()) {
+        if (si === 2 && this.g.starts.length > 2) continue; // slot 2 is the dark's copy of base 0, not a base
+        c.fillStyle = 'rgba(112,88,54,0.30)'; c.beginPath(); c.ellipse(st.x * TEX, st.y * TEX, 6.5 * TEX, 4.5 * TEX, 0, 0, Math.PI * 2); c.fill();
+        for (let k = 0; k < 3; k++) {
+          let a = rnd() * Math.PI * 2, x = st.x, y = st.y; c.strokeStyle = 'rgba(104,82,50,0.42)'; c.lineWidth = TEX * 1.05; c.lineCap = 'round'; c.beginPath(); c.moveTo(x * TEX, y * TEX);
+          const len = 12 + rnd() * 12; for (let u = 0; u < len; u += 1.5) { a += (rnd() - 0.5) * 0.5; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5; const ti = Math.floor(y) * N + Math.floor(x); if (ti < 0 || ti >= N * N || this.g.terrain[ti] !== T_GRASS && this.g.terrain[ti] !== T_DIRT) break; c.lineTo(x * TEX, y * TEX); }
+          c.stroke();
+        }
+      }
+    }
     // details: grass tufts, flowers, pebbles, foam
     for (let i = 0; i < N * N; i++) {
       const t = this.g.terrain[i], x = (i % N) * TEX, y = ((i / N) | 0) * TEX, d = this.g.deco[i];
+      if (t === T_GRASS && d % 61 === 7 && this.g.trees[i] === 0) { const lx = x + 1, ly = y + 3 + (d % 3); c.fillStyle = 'rgba(14,10,8,0.55)'; c.fillRect(lx + 1, ly + 2, 7, 2); c.fillStyle = '#6a4a2c'; c.fillRect(lx, ly, 7, 2); c.fillStyle = '#8a6a44'; c.fillRect(lx, ly, 7, 1); c.fillStyle = '#c9a56a'; c.fillRect(lx + 6, ly, 1, 2); }
+      if (t === T_GRASS && d % 47 === 3) { c.fillStyle = 'rgba(70,64,60,0.85)'; c.fillRect(x + 2, y + 4, 3, 2); c.fillStyle = 'rgba(120,114,104,0.9)'; c.fillRect(x + 2, y + 4, 2, 1); }
       if (ink() && t === T_GRASS) { // inked grass ticks and bright little flowers
         if (d % 3 === 0) { c.strokeStyle = 'rgba(22,36,14,0.4)'; c.lineWidth = 0.7; c.beginPath();
         const gx = x + (d % 5) + 1.5, gy = y + ((d >> 2) % 4) + 4.5; c.moveTo(gx - 1.5, gy - 3); c.lineTo(gx, gy); c.lineTo(gx + 1, gy - 3.5); c.stroke(); }
@@ -152,7 +205,7 @@ export class Renderer {
       if (t === T_GRASS && d % 11 === 0) { c.fillStyle = '#d8c070'; c.fillRect(x + (d % 6), y + ((d >> 3) % 6), 1, 1); }
       if (t === T_DIRT && d % 4 === 0) { c.fillStyle = '#6e5e46'; c.fillRect(x + (d % 7), y + ((d >> 2) % 7), 2, 1); }
       if (t === T_MARSH && d % 3 === 0) { c.fillStyle = '#2a4a5a'; c.fillRect(x + (d % 5), y + (d % 6), 3, 2); }
-      if (t === T_ROCK) { c.fillStyle = '#5a5a64'; c.fillRect(x + (d % 6), y + ((d >> 2) % 6), 2, 2); }
+      if (t === T_ROCK && !this.g.cliffMask[i]) { c.fillStyle = '#5a5a64'; c.fillRect(x + (d % 6), y + ((d >> 2) % 6), 2, 2); }
       if (t === T_SHALLOW || t === T_WATER || t === T_BRIDGE) {
         const xx = i % N, yy = (i / N) | 0; let land = false;
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = xx + ox, ny = yy + oy; if (nx >= 0 && ny >= 0 && nx < N && ny < N) { const tt = this.g.terrain[ny * N + nx]; if (tt !== T_WATER && tt !== T_SHALLOW && tt !== T_BRIDGE) land = true; } }
@@ -219,8 +272,8 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // visible tile range
     const corners = [cam.toWorld(0, 0), cam.toWorld(cam.W, 0), cam.toWorld(0, cam.H), cam.toWorld(cam.W, cam.H)];
-    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 5);
-    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 7);
+    const minX = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - 2), maxX = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + 9);
+    const minY = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 2), maxY = Math.min(N - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 11);
     const z = cam.zoom;
     // water shimmer
     ctx.globalCompositeOperation = 'lighter';
@@ -239,7 +292,7 @@ export class Renderer {
       if (!g.explored[i]) continue;
       if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: x + y + 1, f: () => this.drawTree(x, y, i, tr) }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: x + y + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: x + y + 1, f: () => this.drawRock(x, y, i) });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: x + y + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
