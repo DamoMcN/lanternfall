@@ -709,7 +709,7 @@ const DST={
   ${skHead?`${skHead(56,150,.7,1,{col:'#5a3a24'})}${skHead(96,150,.7,1,{col:'#8a8a82'})}${skHead(136,150,.7,1,{col:'#2a1d14'})}`:''}
   ${[0,1,2].map(i=>`<path d="M${150+i*14} 184 L${152+i*14} 170 H${164+i*14} L${166+i*14} 184Z" fill="#e8c860" ${S(1.8)}/>`).join('')}</g>`,
  // Infirmary: tall white hospice with a GREEN lantern
- infirmary:()=>`${dTop(100,70,70,'#5fe08a')}${halo(100,150,36)}${bsh(80)}<g filter="url(#ink)">
+ infirmary:()=>`<defs><radialGradient id="ghalo"><stop offset="0" stop-color="#5fe08a" stop-opacity=".4"/><stop offset=".6" stop-color="#5fe08a" stop-opacity=".15"/><stop offset="1" stop-color="#5fe08a" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="76" r="62" fill="url(#ghalo)"/>${halo(100,150,36)}${bsh(80)}<g filter="url(#ink)">
   <path d="M62 184 L66 78 L134 76 L138 184Z" fill="${D.plaster}" ${S(3)}/><path d="M66 100 H134 M66 134 H134" stroke="${C.wood}" stroke-width="4"/><path d="M82 78 L84 184 M118 76 L120 184" stroke="${C.wood}" stroke-width="3"/>${hatchP('M102 77 L134 76 L138 184 L102 184Z',.35)}
   <path d="M66 84 L100 34 L134 82 V80 H66Z" fill="${D.plaster}"/><path d="M52 82 L100 18 L148 80 L134 80 L100 36 L66 82Z" fill="#3f6a5a" ${S(3)}/><path d="M66 82 L100 36 L134 80Z" fill="#3f6a5a" ${S(2.4)}/>${hatchP('M100 36 L134 80 L100 80Z',.5)}
   <path d="M100 18 V4" ${S(2.4)}/><path d="M92 4 H108 L104 -6 H96Z" fill="#9fe0b4" ${S(2)}/><path d="M100 -4 q-5 6 0 10 q5 -4 0 -10" fill="#7bf0a0" ${S(1.2)}/>

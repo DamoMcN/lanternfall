@@ -110,4 +110,4 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 - Build: `node build.mjs` (writes `dist/index.html`). Type check: `npx tsc --noEmit`. No unit test suite.
 - `tools/sim.mjs <L|G> <minutes> <difficulty>`: headless full-match sim through `window.__lw` (loads `dist/index.html`). Others: `ui.mjs` (UI), `shot.mjs` (screenshot), `fps.mjs`/`prof.mjs`/`rprof.mjs` (perf), `flow.mjs`, `vis.mjs`, `fx.mjs`, `diag.mjs`.
 - Gotcha: scripts hard-code `/home/user/lw/dist/index.html` and `/usr/bin/google-chrome`; edit the paths first.
-- `render.ts` `drawGroundWear` (ink style only): worn grass patch plus soft cast shadow hugging the base of each building, called from the building draw in place of the old dark footprint diamond. Classic style keeps the diamond.
+- `render.ts` `drawGroundWear` (ink style only): worn grass patch plus soft cast shadow hugging the base of each building, called from the building draw in place of the old dark footprint diamond. `drawFarmPlot` gives the farm a square worn-earth plot over its full footprint. Classic style keeps the diamond.

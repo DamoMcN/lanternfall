@@ -592,7 +592,8 @@ export class Renderer {
     // shadow
     const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
     if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); }
-    else this.drawGroundWear(c, (a1 + c1) / 2, (a2 + c2) / 2 + (c2 - a2) * 0.2, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
+    else if (e.key === 'farm') this.drawFarmPlot(c, p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1), tx * 31 + ty * 17);
+    else this.drawGroundWear(c, this.cam.toScreen(e.x, e.y)[0], this.cam.toScreen(e.x, e.y)[1] + (e.size === 1 ? 0 : 3 * e.size! + 0.66 * e.size!) * this.cam.zoom - (c2 - a2) * 0.02, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
     if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)
@@ -655,6 +656,18 @@ export class Renderer {
   }
   bldgPx(e: Ent) { return Math.min(720, 160 * (e.size || 1)); }
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
+  /** Ink style: the farm sits on a square plot of worn earth covering its whole footprint, with grass tufts along the edge. */
+  drawFarmPlot(c: CanvasRenderingContext2D, A: number[], B: number[], C: number[], D: number[], seed: number) {
+    const rnd = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const L = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    c.save(); c.fillStyle = 'rgba(96,74,38,0.9)'; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(C[0], C[1]); c.lineTo(D[0], D[1]); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(52,34,16,0.55)'; c.lineWidth = Math.max(1, Math.abs(B[0] - A[0]) * 0.012);
+    for (let i = 1; i < 6; i++) { const a = L(A, D, i / 6), b = L(B, C, i / 6); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } // plough furrows
+    c.strokeStyle = 'rgba(40,90,30,0.85)'; c.lineWidth = Math.max(1, Math.abs(B[0] - A[0]) * 0.016);
+    const edges = [[A, B], [B, C], [C, D], [D, A]];
+    for (let e = 0; e < 4; e++) for (let i = 0; i < 9; i++) { const q = L(edges[e][0], edges[e][1], (i + rnd(e * 9 + i)) / 9); const h = Math.abs(B[0] - A[0]) * 0.035; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0] - h * 0.3, q[1] - h); c.moveTo(q[0], q[1]); c.lineTo(q[0] + h * 0.35, q[1] - h * 0.9); c.stroke(); }
+    c.restore();
+  }
   /** Ink style ground under a building: trampled/worn grass patch with a few tufts, then a soft cast shadow offset away from the light. */
   drawGroundWear(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, seed: number, k: number) {
     const rnd = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -662,7 +675,7 @@ export class Renderer {
     // worn earth: soft brown-tan blob, uneven edge
     c.translate(cx, cy); c.scale(1, ry / rx);
     const g = c.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx * 1.08);
-    g.addColorStop(0, `rgba(122,98,52,${0.62 * k})`); g.addColorStop(0.65, `rgba(110,98,46,${0.4 * k})`); g.addColorStop(1, 'rgba(100,110,44,0)');
+    g.addColorStop(0, `rgba(96,74,38,${0.95 * k})`); g.addColorStop(0.65, `rgba(92,80,38,${0.7 * k})`); g.addColorStop(1, 'rgba(100,110,44,0)');
     c.fillStyle = g; c.beginPath();
     for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2, r = rx * (1 + (rnd(i) - 0.5) * 0.18); const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); }
     c.fill();
@@ -675,7 +688,7 @@ export class Renderer {
     // soft cast shadow, offset right and down
     c.save(); c.translate(cx + rx * 0.22, cy + ry * 0.12); c.scale(1, ry / rx);
     const sg = c.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx * 0.95);
-    sg.addColorStop(0, `rgba(10,8,4,${0.42 * k})`); sg.addColorStop(0.7, `rgba(10,8,4,${0.22 * k})`); sg.addColorStop(1, 'rgba(10,8,4,0)');
+    sg.addColorStop(0, `rgba(10,8,4,${0.55 * k})`); sg.addColorStop(0.7, `rgba(10,8,4,${0.3 * k})`); sg.addColorStop(1, 'rgba(10,8,4,0)');
     c.fillStyle = sg; c.beginPath(); c.arc(0, 0, rx * 0.95, 0, Math.PI * 2); c.fill(); c.restore();
   }
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
