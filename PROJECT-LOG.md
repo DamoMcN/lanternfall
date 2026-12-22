@@ -352,3 +352,8 @@ Template:
 - Asked (Damon): "start at 1000, increase by 1000 each building"; the HQ Storage Module adds 500.
 - Decided: timber, oil and metal each cap at 1000 (`Game.tune.storeBase`), +1000 per Storehouse, +500 for the HQ Storage Module. Anything over the cap is lost. New Storehouse building (generic art for now). Sandbox human exempt. AI is capped too but does not build Storehouses yet.
 - Shipped: on PR 40 (branch claude/hq-modules).
+
+### 2026-12-22 Cistern becomes the Storehouse
+- Asked (Damon, in the art thread): the cistern is just for raising resource storage limits.
+- Decided: no separate Storehouse building. The existing `cistern` is renamed Storehouse, role 'storage', +1000 to each cap, still a worker drop-off; its old Refinery upgrade is gone. The AI builds it where it used to build the cistern.
+- Shipped: on PR 40.
