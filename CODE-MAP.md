@@ -39,7 +39,7 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - Fields: `Ent.morale, nerve, routT, routKind ('desert'|...), rallyCd, flankMorale`.
 
 **Sanity / comfort / food**
-- `sanityTick` (every 0.5s), `comfortAt`, `breakdown`; comfort buildings are `role: 'comfort' | 'comfort2' | 'comfort3'` (Tavern, Chapel, Hearth Hall) plus the HQ Common Room (Hearth Annex upgrade).
+- `sanityTick` (every 0.5s), `comfortAt`, `breakdown`; comfort buildings are `role: 'comfort' | 'comfort2' | 'comfort3'` (Tavern, Chapel, Hearth Hall) plus the HQ Common Room (Comfort Module upgrade, key `annex`).
 - Numbers: `Game.tune` (dark, ally, edge, scaleDiv, lostA/B, turnA/B, reset, commons, annex...). Comfort strength/radius for tavern/chapel/hall are hard-coded inside `comfortAt`; their descriptions in `data.ts` must match. Comfort total caps at 3.2.
 - Food: farm `+0.45/s`, people eat `0.03/s` each (`Player.food/foodRate`). Drain scales with `supply / tune.scaleDiv`. Breakdown outcomes: lasting trait, lost (desert), or becomes a Taken (`tkhusk`).
 
@@ -58,6 +58,13 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 **Light, fog, vision**
 - `computeLight` (light/dark field `eff[]`), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
 - Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit land uses the Sandbox reveal look (merged, PR 28).
+
+**HQ module effects (2026-12-22)** (module slots/art are PR 39; effects are in `game.ts`, numbers in `Game.tune`: extSight, senseBase/senseExt, housing, foodMod, wardR/wardHp/wardSan/wardSanBelow, armoury)
+- `hqMods` / `refreshMods()` / `hqMod(owner, key)`: which modules each player's HQ has finished (refreshed every slow tick and in `finishImprove`).
+- Extended Tower (`extended`): HQ sight +5 in `computeVis`; enemy lantern glow range. `Ent.glow` is set in `computeVis` for unseen enemy lantern units within `senseBase` (16) of any of your units/buildings, or `senseExt` (32) of an HQ with the module; `render.ts` draws the faint amber glow only when `e.glow`.
+- Housing (`housing`): +5 supply in `recalcSupply`. Food (`food`): +0.25/s, added to the farm count in `sanityTick`.
+- Infirmary Module (`ward`): `nearWard(e)` (within `wardR`=10 of that HQ): double health regen in the light (slowTick) and +0.6 sanity restore below 60 sanity (`comfortAt`).
+- Armoury (`armoury`): barracks production speed x1.15 (production tick). Storage (`storage`): art only, no effect yet (no storage-limit system exists; waiting on Damon).
 
 **Economy / metal / HQ levels / barracks lines**
 - `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.

@@ -342,3 +342,8 @@ Template:
 - Shipped: HQART block in src/art/ink.js, render.ts passes upgrades to the sprite, BLDG_UPGS.beacon module list, slot check in game.ts. Sources in concept-art/ink-ember/hq-modules. Build clean, test screenshots in reviews/hq-modules.
 - Known: new modules say "Effect pending"; AI only buys ballistae. Level III used to be the balcony/turret tower (old III dropped).
 
+
+### 2026-12-22 HQ module effects
+- Asked (Damon, via coordinator): build the effects for the HQ tower modules (PR 39 has the art and sockets).
+- Decided: Extended Tower = HQ sight +5 and enemy lantern glow felt from 32 tiles of the HQ (baseline now 16 tiles from any of your units or buildings; before it had no distance limit); Housing +5 supply; Food +0.25/s (about half a farm, stacks with farms); Infirmary Module = double health regen and +0.6 sanity (below 60) within 10 tiles of the HQ; Armoury = barracks train 15% faster. Costs set: Defensive 150t/100o, Extended 200t/120o, Comfort 120t/60o, Housing 100t, Food 70t/20o, Infirmary 140t/40o, Armoury 150t/80o/20 metal. Storage left as art only: no storage limits exist, so numbers need Damon.
+- Shipped: branch claude/hq-modules, stacked on PR 39.

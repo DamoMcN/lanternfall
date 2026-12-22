@@ -987,7 +987,7 @@ export class Renderer {
       if (e.kind === 'unit') {
         if (e.owner !== g.human && (!g.vis[ti] || e.hid)) {
           // an enemy lantern still shows as a faint glow through the fog: you know something is there, not how many
-          if (isP(e.owner) && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
+          if (isP(e.owner) && e.glow && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
           continue;
         }
         const f = isP(e.owner) ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
