@@ -367,3 +367,8 @@ Template:
 - Asked (Damon): keep some indication the area was lit when last seen; show buildings but no movement.
 - Decided: `memLight` remembers each tile's light when last in view; unseen land draws it at half strength in a muted tone. Unseen enemy buildings are drawn frozen (no flicker), units are never drawn.
 - Shipped: on PR 40.
+
+### 2026-12-22 Review of merged PR 37 (building art, ground wear) (Opus reviewer)
+- Asked (coordinator): check the final PR 37 state on main (scale, hatch and diamond removal, worn grass and shadows, farm plot, flags) and fix anything broken in a follow-up PR.
+- Decided: everything renders and selection/placement still read clearly without the diamond. One perf fix: `drawGroundWear` built two radial gradients per building every frame (~0.23 ms each headless, ~23 ms for 100 buildings on screen); now cached per look (`drawGroundWearCached`, 0.007 ms each). Also moved a misplaced doc comment back onto `drawBldgArt`.
+- Shipped: follow-up PR on branch claude/ground-wear-cache. 10-minute 3-AI headless match, no errors.
