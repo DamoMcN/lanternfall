@@ -104,7 +104,7 @@ function startGame() {
   sound.faction = menuState.faction; sound.mood = 'calm';
   game.onEvent = onGameEvent;
   setupSandbox();
-  speed = menuState.mut.turbo ? 1.5 : 1; paused = false; $('pausebanner').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
+  speed = menuState.mut.turbo ? 1.5 : 1; paused = false; $('pausebanner').style.display = 'none'; $('pausemenu').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
   resize(); refreshCard();
   const f = menuState.faction;
   announce(f === 'L' ? 'Light the lanterns. Hold back the dark.' : 'Smother the light. The night is ours.', true);
@@ -817,9 +817,10 @@ function setupInput() {
     if (!running) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     keys.add(e.key);
+    if (pmOpen()) { if (e.key === 'Escape') { e.preventDefault(); closePauseMenu(); } return; }
     if (e.key === 'Escape' && $('behav').style.display === 'block') { toggleBehaviour(); return; }
     if (e.key === 'Escape' && sbSpawn) { sbSpawn = ''; setupSandboxDraw(); return; }
-    if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else if (topBWin() && selected().every(x => x.kind === 'bldg' && x.owner === game.human)) closeBWin(topBWin()!); else { R.selection.clear(); refreshCard(true); } return; }
+    if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else if (topBWin() && selected().every(x => x.kind === 'bldg' && x.owner === game.human)) closeBWin(topBWin()!); else if (R.selection.size) { R.selection.clear(); refreshCard(true); } else openPauseMenu(); return; }
     if (e.key === 'F10' || e.key === 'Pause' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
     if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }
     if ((k === 'Q' || k === 'E') && !e.ctrlKey && !e.metaKey && !e.altKey) { R.cam.turn(k === 'E' ? 1 : -1); e.preventDefault(); return; }
@@ -843,7 +844,13 @@ function setupInput() {
   });
   window.addEventListener('keyup', e => keys.delete(e.key));
   window.addEventListener('resize', resize);
-  $('btn-pause').onclick = togglePause;
+  $('btn-pause').onclick = () => { if (pmOpen()) closePauseMenu(); else openPauseMenu(); };
+  $('pm-resume').onclick = closePauseMenu;
+  $('pm-settings').onclick = () => { $('pm-main').style.display = 'none'; $('pm-set').style.display = 'block'; };
+  $('pm-setback').onclick = () => { $('pm-set').style.display = 'none'; $('pm-main').style.display = 'block'; };
+  $('pm-quit').onclick = () => { $('pm-main').style.display = 'none'; $('pm-confirm').style.display = 'block'; };
+  $('pm-no').onclick = () => { $('pm-confirm').style.display = 'none'; $('pm-main').style.display = 'block'; };
+  $('pm-yes').onclick = () => { $('pausemenu').style.display = 'none'; paused = false; $('pausebanner').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = false; $('hud').style.display = 'none'; $('menu').style.display = 'flex'; };
   $('btn-speed').onclick = () => { speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : speed === 2 ? 0.5 : 1; $('btn-speed').textContent = '×' + speed; };
   $('btn-mute').onclick = () => { sound.setMuted(!sound.muted); $('btn-mute').textContent = sound.muted ? '🔇' : '🔊'; };
   $('btn-voice').onclick = () => { sound.voiceOn = !sound.voiceOn; $('btn-voice').style.opacity = sound.voiceOn ? '1' : '0.4'; };
@@ -876,6 +883,10 @@ function loadRules() {
   try { const s = localStorage.getItem('lanternfall.rules'); if (!s) return; const saved = JSON.parse(s); const rules = game.players[game.human].rules as any;
     for (const c of CATS) for (const r of c.rules) { const v = saved?.[c.key]?.[r.key]; if (r.opts.some(o => o[0] === v)) rules[c.key][r.key] = v; } } catch { /* ignore */ }
 }
+let pmWasPaused = false;
+function pmOpen() { return $('pausemenu').style.display === 'flex'; }
+function openPauseMenu() { if (!running || game.winner >= 0) return; pmWasPaused = paused; paused = true; $('btn-pause').textContent = '▶'; $('pm-main').style.display = 'block'; $('pm-set').style.display = 'none'; $('pm-confirm').style.display = 'none'; $('pausemenu').style.display = 'flex'; }
+function closePauseMenu() { $('pausemenu').style.display = 'none'; paused = pmWasPaused; $('btn-pause').textContent = paused ? '▶' : '⏸'; }
 function togglePause() { paused = !paused; $('btn-pause').textContent = paused ? '▶' : '⏸'; $('pausebanner').style.display = paused ? 'block' : 'none'; }
 function resize() { document.documentElement.style.setProperty('--ui', String(Math.max(0.55, Math.min(1, window.innerHeight / 780, window.innerWidth / 1280)).toFixed(2))); const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
 

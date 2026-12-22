@@ -60,8 +60,8 @@ export function setupScreens(onSettings: () => void) {
   // draw the tiles the first time the skirmish screen opens, so the title screen shows at once
   let drawn = false; document.querySelector('#m-main [data-go=skirmish]')!.addEventListener('click', () => { if (!drawn) { drawn = true; redraw(); } });
   // settings
-  const paint = () => document.querySelectorAll<HTMLElement>('#m-settings [data-set]').forEach(a => { const [k, v] = a.dataset.set!.split('='); a.classList.toggle('on', String((SETTINGS as any)[k]) === v); });
-  document.querySelectorAll<HTMLElement>('#m-settings [data-set]').forEach(a => a.onclick = () => { const [k, v] = a.dataset.set!.split('='); (SETTINGS as any)[k] = v === 'true' ? true : v === 'false' ? false : v; save(); paint(); onSettings(); });
+  const paint = () => document.querySelectorAll<HTMLElement>('#m-settings [data-set], #pausemenu [data-set]').forEach(a => { const [k, v] = a.dataset.set!.split('='); a.classList.toggle('on', String((SETTINGS as any)[k]) === v); });
+  document.querySelectorAll<HTMLElement>('#m-settings [data-set], #pausemenu [data-set]').forEach(a => a.onclick = () => { const [k, v] = a.dataset.set!.split('='); (SETTINGS as any)[k] = v === 'true' ? true : v === 'false' ? false : v; save(); paint(); onSettings(); });
   paint();
 }
 

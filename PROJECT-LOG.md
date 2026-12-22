@@ -411,3 +411,4 @@ Template:
 - **Asked:** Damon: a pause button.
 - **Decided and why:** a pause already existed (⏸ HUD button, F10, Ctrl+P; sim frozen, camera free) but was easy to miss. Added the Pause/Break key and a PAUSED banner; plain P stays Patrol.
 - **Shipped:** PR on claude/project-thread-vdv1ug. Headless test: Pause key freezes game time, button resumes, banner toggles, no errors.
+- **Follow-up (same day):** Damon meant a pause MENU. Added `#pausemenu` (Resume, Settings, Quit to main menu with confirm) in Ink & Ember colours, opened by Esc or the ⏸ button; Pause/F10 still freezes without the menu. Headless test: Esc freezes, settings toggle works, resume continues, quit confirm returns to main menu, no errors.

@@ -63,6 +63,14 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 @keyframes ban{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #banner .bt{font-size:52px;letter-spacing:6px;text-shadow:0 0 30px currentColor}
 #banner .bs{font-size:18px;color:#ddd;text-shadow:0 0 6px #000}
+#pausemenu{display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;background:rgba(5,4,10,.72)}
+.pmbox{min-width:340px;max-width:460px;padding:34px 48px;background:#14100c;border:2px solid #3a2e22;box-shadow:0 0 0 1px #000,0 0 60px rgba(255,160,60,.15);text-align:center;font-family:Georgia,serif}
+.pmbox h2{margin:0 0 20px;font-weight:normal;letter-spacing:8px;color:#f0dcb6;text-shadow:0 0 14px rgba(240,170,90,.4)}
+.pmbox a{display:block;font-size:22px;color:#a89c88;margin:12px 0;cursor:pointer;letter-spacing:.05em;transition:color .2s}
+.pmbox a:hover{color:#ffd27a;text-shadow:0 0 14px rgba(240,170,90,.5)}.pmbox a.on{color:#f0dcb6}
+.pmbox .opts a{display:inline-block;font-size:17px;margin:4px 14px}.pmbox .lbl{font:12px 'Segoe UI',sans-serif;letter-spacing:.3em;color:#7d7a86;text-transform:uppercase;margin:16px 0 4px}
+.pmbox a.pmsm{margin-top:22px}.pmbox small,.pmbox p{color:#7d7a86;font-size:13px}.pmbox #pm-yes{color:#e0583a}
+#pm-set,#pm-confirm{display:none}
 #pausebanner{display:none;position:fixed;top:90px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:28px;letter-spacing:6px;text-shadow:0 0 8px #000,0 0 14px #c8791e;z-index:6;pointer-events:none;text-align:center}#pausebanner small{display:block;font-size:12px;letter-spacing:1px;margin-top:4px}
 #modehint{position:fixed;bottom:208px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:14px;text-shadow:0 0 4px #000;z-index:6;pointer-events:none}
 #idlebtn{position:fixed;left:8px;top:110px;background:rgba(0,0,0,.6);border:1px solid #886;padding:3px 7px;font-size:12px;cursor:pointer;z-index:6;border-radius:4px;display:none}
@@ -279,7 +287,7 @@ body.wtray #squads{top:104px}
     <div class="res" id="r-tier"></div>
   </div>
   <div id="tbtns">
-    <button class="tb" id="btn-pause" title="Pause / resume (Pause key, F10 or Ctrl+P)">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
+    <button class="tb" id="btn-pause" title="Pause menu (Esc). Pause key or F10 just freezes the game">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
   <div id="wtray"></div><div id="wins"></div>
   <div id="squads"></div><div id="idlebtn"></div>
@@ -306,6 +314,16 @@ body.wtray #squads{top:104px}
     <p style="color:#888">Click anywhere to close.</p>
   </div>
 </div>
+<div id="pausemenu"><div class="pmbox">
+  <div id="pm-main"><h2>PAUSED</h2><a id="pm-resume">Resume</a><a id="pm-settings">Settings</a><a id="pm-quit">Quit to main menu</a><small>Esc to resume</small></div>
+  <div id="pm-set"><h2>SETTINGS</h2>
+    <div class="lbl">Sound</div><div class="opts"><a data-set="sound=true">On</a><a data-set="sound=false">Off</a></div>
+    <div class="lbl">Announcer voice</div><div class="opts"><a data-set="voice=true">On</a><a data-set="voice=false">Off</a></div>
+    <div class="lbl">Graphics</div><div class="opts"><a data-set="gfx=full">Full</a><a data-set="gfx=light">Light</a><a data-set="gfx=basic">Basic</a></div>
+    <div class="lbl">Art style</div><div class="opts"><a data-set="style=ink">Ink &amp; Ember</a><a data-set="style=classic">Classic</a></div>
+    <a id="pm-setback" class="pmsm">Back</a></div>
+  <div id="pm-confirm"><h2>Quit this match?</h2><p>The match ends and your progress is lost.</p><a id="pm-yes">Yes, quit</a><a id="pm-no">No, keep playing</a></div>
+</div></div>
 <div id="end"><div id="end-title"></div><div id="end-stats"></div><canvas id="chart" width="520" height="160"></canvas><button id="again">Play again</button></div>
 <script>/*BUNDLE*/</script>
 </body></html>
