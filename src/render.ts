@@ -146,15 +146,20 @@ export class Renderer {
         data[k + ch] = Math.max(0, Math.min(255, (v + noise) * lit * (1 - ink) * (ch === 1 ? pg : pm)));
       }
       data[k + 3] = 255;
-      // cliff faces: stone, earth or chalk by region, layered strata that follow the height, a bright lip on top, shadow at the foot
+      // cliff faces are the ground itself, darkened and tinted: no separate object to look pasted on. The colour is the terrain colour already
+      // worked out above, pulled towards stone / earth / chalk, lit from the upper left, shadowed at the foot, with one soft ink line on the lip.
       const cs = this.g.cliffMask[iy * N + ix];
       if (cs) {
-        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11), tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = (0.9 * tgx + 0.45 * tgy) / gmm, t = 0.5 + 0.42 * Math.max(-1, Math.min(1, dir * 1.4));
-        const lite = cs === 1 ? [116, 114, 126] : cs === 2 ? [146, 104, 60] : [190, 182, 158], dark = cs === 1 ? [58, 56, 68] : cs === 2 ? [84, 56, 32] : [122, 115, 100];
-        const nz = (Math.sin(px * 12.9898 + py * 78.233) * 43758.5453) % 1, nn = (nz < 0 ? nz + 1 : nz) * 0.05 - 0.025;
-        const band = hh * 3.2; let sh = 1 + nn; if (band - Math.floor(band) < 0.07) sh *= 0.66;
-                if (top - hh < 0.12) sh *= 1.16; else if (hh - bot < 0.1) sh *= 0.66;
-        for (let ch = 0; ch < 3; ch++) data[k + ch] = Math.max(0, Math.min(255, (dark[ch] + (lite[ch] - dark[ch]) * t) * sh));
+        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11);
+        const tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
+        const tint = cs === 1 ? [112, 104, 92] : cs === 2 ? [122, 90, 54] : [178, 168, 142];
+        let lt = 0.9 + 0.22 * dir;                       // shade side darker, sunny side lighter
+        const rel = top > bot ? (top - hh) / (top - bot) : 0.5; // 0 at the lip, 1 at the foot
+        lt *= 1 - 0.2 * Math.max(0, rel - 0.45);        // the foot sits in shadow
+        const mix = 0.5 + 0.12 * (rel > 0.3 ? 1 : 0);    // grassy near the lip, more rock lower down
+        let ink2 = 0; if (rel < 0.14) ink2 = 0.3 * (1 - rel / 0.14);
+        const band = hh * 3.2; if (band - Math.floor(band) < 0.05) lt *= 0.93;
+        for (let ch = 0; ch < 3; ch++) { const base = data[k + ch] / lit; const v = (base * (1 - mix) + tint[ch] * mix) * lt; data[k + ch] = Math.max(0, Math.min(255, v * (1 - ink2) + 14 * ink2)); }
       }
     }
     c.putImageData(img, 0, 0);
@@ -185,7 +190,7 @@ export class Renderer {
       if (t === T_GRASS && d % 11 === 0) { c.fillStyle = '#d8c070'; c.fillRect(x + (d % 6), y + ((d >> 3) % 6), 1, 1); }
       if (t === T_DIRT && d % 4 === 0) { c.fillStyle = '#6e5e46'; c.fillRect(x + (d % 7), y + ((d >> 2) % 7), 2, 1); }
       if (t === T_MARSH && d % 3 === 0) { c.fillStyle = '#2a4a5a'; c.fillRect(x + (d % 5), y + (d % 6), 3, 2); }
-      if (t === T_ROCK) { c.fillStyle = '#5a5a64'; c.fillRect(x + (d % 6), y + ((d >> 2) % 6), 2, 2); }
+      if (t === T_ROCK && !this.g.cliffMask[i]) { c.fillStyle = '#5a5a64'; c.fillRect(x + (d % 6), y + ((d >> 2) % 6), 2, 2); }
       if (t === T_SHALLOW || t === T_WATER || t === T_BRIDGE) {
         const xx = i % N, yy = (i / N) | 0; let land = false;
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = xx + ox, ny = yy + oy; if (nx >= 0 && ny >= 0 && nx < N && ny < N) { const tt = this.g.terrain[ny * N + nx]; if (tt !== T_WATER && tt !== T_SHALLOW && tt !== T_BRIDGE) land = true; } }

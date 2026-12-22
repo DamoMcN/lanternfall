@@ -68,7 +68,7 @@ export function makeRelief(
     for (let k = 0; k < N; k++) for (const [x, y, ix, iy] of [[k, 0, k, 1], [k, N - 1, k, N - 2], [0, k, 1, k], [N - 1, k, N - 2, k]]) grade[y * N + x] = grade[iy * N + ix];
     // a blurred copy of the ground, used to find where the whole-level steps run: smoother, longer, more sweeping cliff lines
     sg.set(grade);
-    for (let pass = 0; pass < 3; pass++) { const src = sg.slice(); for (let i = N + 1; i < size - N - 1; i++) sg[i] = (src[i] * 4 + src[i - 1] * 2 + src[i + 1] * 2 + src[i - N] * 2 + src[i + N] * 2 + src[i - N - 1] + src[i - N + 1] + src[i + N - 1] + src[i + N + 1]) / 16; }
+    for (let pass = 0; pass < 5; pass++) { const src = sg.slice(); for (let i = N + 1; i < size - N - 1; i++) sg[i] = (src[i] * 4 + src[i - 1] * 2 + src[i + 1] * 2 + src[i - N] * 2 + src[i + N] * 2 + src[i - N - 1] + src[i - N + 1] + src[i + N - 1] + src[i + N + 1]) / 16; }
     // cliffs: where the ground is steep AND the fault line runs through, the slope turns to bare rock
     let n = 0;
     for (let i = N + 1; i < size - N - 1; i++) {

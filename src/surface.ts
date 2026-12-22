@@ -22,7 +22,7 @@ export class Surface {
     this.hv = new Float32Array(V * V); this.level = new Uint8Array(n * n);
     const flat = (t: number) => t === T_WATER || t === T_SHALLOW || t === T_BRIDGE;
     for (let i = 0; i < n * n; i++) this.level[i] = flat(terrain[i]) ? 0 : Math.max(0, Math.min(3, Math.round(grade[i])));
-    const CLIFF = 0.55;
+    const CLIFF = 0.3;
     for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) {
       let sum = 0, cnt = 0, low = false, cl = 0, sumAll = 0, cntAll = 0;
       for (let oy = -1; oy <= 0; oy++) for (let ox = -1; ox <= 0; ox++) {
