@@ -158,7 +158,7 @@ export class Gpu {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
     const cv = this.app.canvas; cv.style.cssText = 'position:fixed;inset:0;display:block;pointer-events:none';
     host.parentElement!.insertBefore(cv, host);
-    this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'nearest';
+    this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'linear';
     this.darkTex = Texture.from(dark); this.darkTex.source.scaleMode = 'linear';
     this.glowTex = Texture.from(glow); this.glowTex.source.scaleMode = 'linear';
     // one mesh for the whole map, shared by the ground, the darkness, the water and the fog: a grid with a vertex at every

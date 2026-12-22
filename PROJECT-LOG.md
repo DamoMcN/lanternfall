@@ -331,3 +331,4 @@ Template:
 - Shipped: on PR 36's branch. Known: units on low ground right behind a cliff draw through the wall; darkness overlay can double up behind a cliff; edges are stair-stepped, not the smooth sweeps in the sketch; texture is busy at 8px per tile.
 - 2026-12-22 later: cliff look redone: hand-inked face atlas (src/cliffart.ts) mapped onto the cliff tiles of the mesh; tips pruned and tapered; contour smoothed. Damon: textures must look much better in the game's ink style.
 - 2026-12-22 later still: Damon said the cliff mesh stuck out. Dropped the separate cliff mesh and atlas; the face is now painted into the ground texture from the terrain colour (tinted, lit, foot shadow, soft lip line), so it blends. CODE-MAP updated.
+- 2026-12-22: ground texture now drawn with linear filtering (was nearest): terrain, shore and cliff edges no longer show tile blocks; fine ground details are softer.
