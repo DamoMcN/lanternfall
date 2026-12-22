@@ -148,8 +148,11 @@ export class Renderer {
       data[k + 3] = 255;
       // cliff faces are the ground itself, darkened and tinted: no separate object to look pasted on. The colour is the terrain colour already
       // worked out above, pulled towards stone / earth / chalk, lit from the upper left, shadowed at the foot, with one soft ink line on the lip.
-      const cs = this.g.cliffMask[iy * N + ix];
-      if (cs) {
+      // cw: how much of this pixel is cliff, blended between the four nearest tile centres so the band's edge is soft, not stair-stepped
+      const cm = this.g.cliffMask, m00 = cm[y0 * N + x0], m10 = cm[y0 * N + x1], m01 = cm[y1 * N + x0], m11 = cm[y1 * N + x1];
+      const cwr = ((m00 ? 1 : 0) * (1 - tx) + (m10 ? 1 : 0) * tx) * (1 - ty) + ((m01 ? 1 : 0) * (1 - tx) + (m11 ? 1 : 0) * tx) * ty, cw = cwr * cwr * (3 - 2 * cwr);
+      const cs = cm[iy * N + ix] || m00 || m10 || m01 || m11;
+      if (cw > 0.004 && cs) {
         const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11);
         const tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
         const tint = cs === 1 ? [112, 104, 92] : cs === 2 ? [122, 90, 54] : [178, 168, 142];
@@ -159,7 +162,7 @@ export class Renderer {
         const mix = 0.5 + 0.12 * (rel > 0.3 ? 1 : 0);    // grassy near the lip, more rock lower down
         let ink2 = 0; if (rel < 0.14) ink2 = 0.3 * (1 - rel / 0.14);
         const band = hh * 3.2; if (band - Math.floor(band) < 0.05) lt *= 0.93;
-        for (let ch = 0; ch < 3; ch++) { const base = data[k + ch] / lit; const v = (base * (1 - mix) + tint[ch] * mix) * lt; data[k + ch] = Math.max(0, Math.min(255, v * (1 - ink2) + 14 * ink2)); }
+        for (let ch = 0; ch < 3; ch++) { const base = data[k + ch] / lit; const v = (base * (1 - mix) + tint[ch] * mix) * lt, cv = v * (1 - ink2) + 14 * ink2; data[k + ch] = Math.max(0, Math.min(255, data[k + ch] * (1 - cw) + cv * cw)); }
       }
     }
     c.putImageData(img, 0, 0);

@@ -332,3 +332,4 @@ Template:
 - 2026-12-22 later: cliff look redone: hand-inked face atlas (src/cliffart.ts) mapped onto the cliff tiles of the mesh; tips pruned and tapered; contour smoothed. Damon: textures must look much better in the game's ink style.
 - 2026-12-22 later still: Damon said the cliff mesh stuck out. Dropped the separate cliff mesh and atlas; the face is now painted into the ground texture from the terrain colour (tinted, lit, foot shadow, soft lip line), so it blends. CODE-MAP updated.
 - 2026-12-22: ground texture now drawn with linear filtering (was nearest): terrain, shore and cliff edges no longer show tile blocks; fine ground details are softer.
+- 2026-12-22: cliff band edges now fade softly into the terrain (bilinear weight over tile centres; patch from the Visuals thread, reviewed and applied).
