@@ -29,7 +29,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Next
 - Systems build steps 2-7 (people basics, morale, lantern modes, wounded/medics, economy, sanity) [[systems-build]]
-- Ink & Ember: Watch buildings redrawn distinct (PR open); HQ tower modules and cistern storage-limit gameplay still to do. Redraw the rest of the Taken roster and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
+- Ink & Ember: Watch buildings redrawn distinct and lamp poles from Damon's sketches (merged, PR 37); HQ tower modules and cistern/storehouse storage-limit gameplay still to do. Redraw the rest of the Taken roster and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
 - Ink & Ember: hand-draw the Taken roster and the Candle Saints; modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks
@@ -63,3 +63,4 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Renamed to Lanternfall
 - Project log, roadmap and brain files
 - Desktop .exe (Electron, fullscreen, GPU) on `claude/pixi-renderer`
+- Merged 2026-12-22 (PR 37): distinct Watch building art, Dye Works aerie, lamp pole levels I-III, scale pass, worn-grass ground and soft shadows under buildings (ink style), no team flag on your own buildings
