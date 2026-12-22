@@ -6,9 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Camera: Q/E turn the view in 4 quarter turns (minimap, picking, depth sort follow); units behind a cliff wall are hidden (stacked on PR 36)
-- Map improvements: ramps through cliff bands, AI towers/lamps on high ground, ground detail (patches, tracks, logs)
-- Ink & Ember trees (inked pines and round oaks); Damon kept the original rocks; ground detail deferred
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -67,3 +64,4 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Project log, roadmap and brain files
 - Desktop .exe (Electron, fullscreen, GPU) on `claude/pixi-renderer`
 - Merged 2026-12-22 (PR 37): distinct Watch building art, Dye Works aerie, lamp pole levels I-III, scale pass, worn-grass ground and soft shadows under buildings (ink style), no team flag on your own buildings
+- Merged 2026-12-22 (PRs 36, 38, 39, 40, 41, 42 together, after a combined test): real cliff edges, ramps and smooth ground blending; cached building ground wear; HQ tower levels I-III with top/side module sockets and module effects; storage limits (1000 base, the Oil Cistern is now the Storehouse +1000, HQ Storage Module +500); explored land remembers light faintly and never shows enemy light; inked pines and round oaks; Q/E camera turning with cliff cover.
