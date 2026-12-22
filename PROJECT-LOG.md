@@ -336,3 +336,9 @@ Template:
 - Decided: per-building scale factors in an art block (barracks 1.15, stables 0.9, foundry 0.78, sunforge 0.65, footprints unchanged); strip the hatch ground-shadow ellipses from all building art; skip the dark footprint diamond in ink style (render.ts, drawBuilding shadow).
 - Shipped: pushed to PR 37. Classic art style keeps the diamond.
 
+### 2026-12-22 HQ tower and modules
+- Asked (Damon): the HQ is just the middle tower with modules on top and on both sides: housing, comfort, defensive tower, extended tower, food, storage, plus my infirmary and armoury (keep the original white infirmary). Bell built in (not drawn), no kite mast. Tower levels: I all timber (no stone), II = old I, III = old II. Extended tower = normal tower with one more timber section (lens, mirror, telescope ideas all rejected). Defensive tower = plain stone battlement, no ballista.
+- Decided: one top and two side sockets, enforced in improveInfo. Only effects that already existed are real (Defensive = ballistae x2 fire, Comfort = annex). Other module effects and costs are placeholders: effects proposed to Damon, not invented.
+- Shipped: HQART block in src/art/ink.js, render.ts passes upgrades to the sprite, BLDG_UPGS.beacon module list, slot check in game.ts. Sources in concept-art/ink-ember/hq-modules. Build clean, test screenshots in reviews/hq-modules.
+- Known: new modules say "Effect pending"; AI only buys ballistae. Level III used to be the balcony/turret tower (old III dropped).
+

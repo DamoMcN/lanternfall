@@ -201,10 +201,20 @@ export const PAL = {
 };
 
 // ---------------- BUILDING UPGRADES & RESEARCH ----------------
-export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string; req?: string }
+export interface UpgDef { key: string; name: string; cost: Cost; time: number; tier: number; desc: string; req?: string; slot?: 'top' | 'side' }
 // one or two specific upgrades per building; effects are read in game.ts via hasUpg()
 export const BLDG_UPGS: Record<string, UpgDef[]> = {
-  beacon: [{ key: 'ballistae', name: 'Hall Ballistae', cost: { t: 150, o: 100 }, time: 35, tier: 1, desc: 'The hall fires twice as fast.' }, { key: 'annex', name: 'Hearth Annex', cost: { t: 120, o: 60 }, time: 30, tier: 2, desc: 'Grows the hall\'s Common Room into a proper hearth room: more sanity restored, over a wider area.' }],
+  // HQ modules: ONE top module and TWO side modules (a side module can sit on either side). Effects marked "pending" are art-only until Damon confirms them (2026-12-22); costs are placeholders.
+  beacon: [
+    { key: 'ballistae', name: 'Defensive Tower', cost: { t: 150, o: 100 }, time: 35, tier: 1, slot: 'top', desc: 'Top module: a stone battlement. The hall fires twice as fast.' },
+    { key: 'extended', name: 'Extended Tower', cost: { t: 150, o: 100 }, time: 35, tier: 2, slot: 'top', desc: 'Top module: a taller tower to see enemy light from further out of the dark. Effect pending.' },
+    { key: 'annex', name: 'Comfort Module', cost: { t: 120, o: 60 }, time: 30, tier: 2, slot: 'side', desc: 'Side module: a cosy communal corner. More sanity restored, over a wider area.' },
+    { key: 'housing', name: 'Housing Module', cost: { t: 120, o: 60 }, time: 30, tier: 1, slot: 'side', desc: 'Side module: a bunkhouse. Effect pending.' },
+    { key: 'food', name: 'Food Module', cost: { t: 120, o: 60 }, time: 30, tier: 1, slot: 'side', desc: 'Side module: a granary and cookpot. Effect pending.' },
+    { key: 'storage', name: 'Storage Module', cost: { t: 120, o: 60 }, time: 30, tier: 1, slot: 'side', desc: 'Side module: a warehouse. Effect pending.' },
+    { key: 'ward', name: 'Infirmary Module', cost: { t: 120, o: 60 }, time: 30, tier: 2, slot: 'side', desc: 'Side module: a plaster ward with a green lantern. Effect pending.' },
+    { key: 'armoury', name: 'Armoury Module', cost: { t: 120, o: 60 }, time: 30, tier: 2, slot: 'side', desc: 'Side module: a stone armoury with a spear rack and anvil. Effect pending.' },
+  ],
   lamppost: [{ key: 'greatlamp', name: 'Great Lamp', cost: { t: 40, o: 40 }, time: 15, tier: 1, desc: 'A bigger lamp: +40% light radius, +50% health.' }],
   cottage: [{ key: 'hearth', name: 'Hearthfire', cost: { t: 60, o: 20 }, time: 18, tier: 1, desc: '+3 supply.' }],
   cistern: [{ key: 'refinery', name: 'Refinery', cost: { t: 100, o: 50 }, time: 30, tier: 1, desc: 'Oil delivered here is worth 20% more.' }],
