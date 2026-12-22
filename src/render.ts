@@ -578,7 +578,9 @@ export class Renderer {
 
   // buildings --------------------------------------------------------
   /** An enemy building you can't see right now is drawn as last seen: no flicker or animation. */
-  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; } }
+  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; this.frozenB = frozen; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; this.frozenB = false; } }
+  /** true while drawing an unseen enemy building: live-only extras (work effects, superweapon charge) are skipped */
+  frozenB = false;
   drawBuilding0(e: Ent) {
     let c = this.ctx; const z = this.cam.zoom, b = e.b!; const f = this.g.players[e.owner].faction; const pal = PAL[f];
     const s = e.size!;
@@ -634,13 +636,13 @@ export class Renderer {
       drawGloamBldg(c, e.key, cx, cy, s, z, prog, { t: this.t + e.id * 0.37, lv: e.level || 1, up: (k: string) => this.g.hasUpg(e, k), charge: e.charge || 0, built: !!e.built });
       c.filter = 'none';
     }
-    if (e.built && e.working) this.drawWorkFx(e, p);
+    if (e.built && e.working && !this.frozenB) this.drawWorkFx(e, p);
     if (e.built && e.noRoom && e.owner === this.g.human) { const [hx, hy] = p(e.x, e.y, h + 26); c.font = `${Math.max(9, 11 * z)}px serif`; c.textAlign = 'center'; c.fillStyle = 'rgba(21,16,12,0.8)'; c.fillRect(hx - 38 * z, hy - 11 * z, 76 * z, 14 * z); c.fillStyle = '#f2c777'; c.fillText('No room: build housing', hx, hy); c.textAlign = 'start'; }
     if (!e.built) { // scaffolding
       c.strokeStyle = 'rgba(200,180,140,0.7)'; c.lineWidth = 1 * z;
       for (let k = 0; k < 4; k++) { const [ax, ay] = p(x0 + k * (x1 - x0) / 3, y1, 0), [bx, by] = p(x0 + k * (x1 - x0) / 3, y1, H); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
     }
-    if (b.super && e.built) { // charge indicator
+    if (b.super && e.built && !this.frozenB) { // charge indicator (hidden on unseen enemy buildings: it would leak their charge)
       const [cx, cy] = p(e.x, e.y, H + 30); const ch = e.charge! / 180;
       c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 5 * z; c.beginPath(); c.arc(cx, cy, 10 * z, 0, Math.PI * 2); c.stroke();
       c.strokeStyle = ch >= 1 ? (f === 'L' ? '#fff2a0' : '#e0a0ff') : pal.light; c.lineWidth = 3 * z; c.beginPath(); c.arc(cx, cy, 10 * z, -Math.PI / 2, -Math.PI / 2 + ch * Math.PI * 2); c.stroke();
