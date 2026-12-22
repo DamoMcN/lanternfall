@@ -13,7 +13,7 @@ preload();
 export const TW = 64, TH = 32;
 const TEX = 8; // terrain texture px per tile
 const ink = () => SETTINGS.style === 'ink'; // Ink & Ember look (Settings > Art style; applies to the next game)
-const LAMP_SC = 0.16; // lamp post sprite scale (was 0.36, too big next to units; v0.5.1)
+const LAMP_SC = [0.16, 0.25, 0.36]; // lamp post sprite scale per level I-III (was 0.36 for all; level I too big next to units, level III about half a building; v0.5.1)
 /** Ink & Ember: a thick near-black outline around everything drawn on a sprite canvas. */
 function inkOutline(src: HTMLCanvasElement) {
   const o = document.createElement('canvas'); o.width = src.width; o.height = src.height; const x = o.getContext('2d')!;
@@ -817,7 +817,7 @@ export class Renderer {
     if (isP(e.owner) && e.owner !== 0 && f === 'L') f = 'S';
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' ? (e.upgs || []).join(',') : ''); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
-    const one = s === 1, sc = (one ? (e.key === 'watchtower' && ink() ? 0.5 : e.key === 'lamppost' ? LAMP_SC : 0.36) : s * 0.33) * z;
+    const one = s === 1, sc = (one ? (e.key === 'watchtower' && ink() ? 0.5 : e.key === 'lamppost' ? LAMP_SC[Math.min(3, e.level || 1) - 1] : 0.36) : s * 0.33) * z;
     if (this.gpu) { const k = 280 * sc / spr.width; const t = prog >= 1 ? this.gpu.tex(spr) : this.gpu.clipTex(spr, Math.min(1, Math.max(0.05, prog) * 250 / 280 + 30 / 280));
       this.gpu.obj(t, cx, cy + (one ? 0 : s * 3 * z) + 30 * sc, 0.5, 1, k, k, 0, 0, e.built ? 1 : 0.8, flash); return true; }
     c.save(); c.translate(cx, cy + (one ? 0 : s * 3 * z)); if (flash) c.filter = 'brightness(2.5)'; if (!e.built) c.globalAlpha = 0.8;
@@ -1122,7 +1122,7 @@ export class Renderer {
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
       } else if (e.kind === 'bldg' && e.built && g.explored[ti] && (e.owner === g.human || g.vis[ti] || e.glow || !isP(e.owner))) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
-        if (f === 'L') { const lift = e.key === 'lamppost' ? 24 + 8 * (e.level || 1) : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
+        if (f === 'L') { const lift = e.key === 'lamppost' ? [30, 50, 80][Math.min(3, e.level || 1) - 1] : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
       } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, e.key === 'ore' ? 16 : 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
