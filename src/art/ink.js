@@ -856,6 +856,145 @@ INK_L.lamppost = (c, k, l = 1) => (l >= 3 ? LP3.three() : l === 2 ? LP3.two() : 
   for (const k in SC) { const fn = INK_L[k]; INK_L[k] = (c, kk, l, m) => `<g transform="translate(100 182) scale(${SC[k]}) translate(-100 -182)">${fn(c, kk, l, m)}</g>`; }
 }
 
+
+// ---- HQ tower + modules (Ink & Ember, 2026-12-22; concept-art/ink-ember/hq-modules/mods.mjs) ----
+// Tower levels: I all timber, II stone base + timber, III stone tower with balcony + turrets. One TOP module and up to two SIDE modules.
+const HQART = (() => {
+const TOWER='#5e4630';
+const flame=(x,y,s=1)=>`<path d="M${x} ${y-14*s} C${x+7*s} ${y-5*s} ${x+6*s} ${y+4*s} ${x} ${y+5*s} C${x-6*s} ${y+4*s} ${x-7*s} ${y-5*s} ${x} ${y-14*s}Z" fill="${AMB}" stroke="${K}" stroke-width="${1.6*s}"/><path d="M${x} ${y-6*s} C${x+3*s} ${y-1*s} ${x+2.5*s} ${y+3*s} ${x} ${y+3.5*s} C${x-2.5*s} ${y+3*s} ${x-3*s} ${y-1*s} ${x} ${y-6*s}Z" fill="#fff1c4"/>`;
+const cage=(x,y,s=1)=>`<path d="M${x} ${y-4*s} v4" stroke="${K}" stroke-width="${2*s}"/><path d="M${x-8*s} ${y+3*s} L${x-5*s} ${y-1*s} H${x+5*s} L${x+8*s} ${y+3*s}Z" fill="${K}"/><rect x="${x-7*s}" y="${y+3*s}" width="${14*s}" height="${17*s}" fill="${AMB}" stroke="${K}" stroke-width="${2*s}"/>${flame(x,y+15*s,.55*s)}<path d="M${x-2.5*s} ${y+3*s} v17 M${x+2.5*s} ${y+3*s} v17" stroke="${K}" stroke-width="${1.4*s}"/><path d="M${x-9*s} ${y+20*s} H${x+9*s} L${x+6*s} ${y+24*s} H${x-6*s}Z" fill="${K}"/>`;
+const arch=(x,y,w,h)=>`M${x} ${y} V${y-h+w*.7} Q${x+w*.04} ${y-h+w*.2} ${x+w/2} ${y-h} Q${x+w*.96} ${y-h+w*.2} ${x+w} ${y-h+w*.7} V${y}Z`;
+const xl=y=>117+(263-y)*7/193, xr=y=>185-(263-y)*7/193;
+// the lone Beacon Hall tower. L = level 1-3; cap = draw its own small roof (off when a top module covers it)
+const core0=(L=1,{cap=true}={})=>{
+ const sy=[204,178,150][L-1];
+ let o=`<path d="M${xl(sy)} ${sy} L124 70 L178 70 L${xr(sy)} ${sy}Z" fill="${TOWER}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/>`;
+ for(let x=130;x<176;x+=9) o+=`<path d="M${x} 72 L${x+(xl(sy)<120?-1:0)} ${sy-2}" stroke="${K}" stroke-width="1.1" opacity=".6"/>`;
+ o+=`<path d="M152 70 L178 70 L${xr(sy)} ${sy} L154 ${sy}Z" fill="url(#hatch)" opacity=".7"/>`;
+ o+=`<path d="M122 110 L180 106 M121 142 L181 139" stroke="${K}" stroke-width="2.6" opacity=".8"/>`+(L>=2?`<path d="M122 110 L180 106 M121 142 L181 139" stroke="${IRON}" stroke-width="1.2"/>`:'');
+ // lower stone
+ o+=`<path d="M117 263 L${xl(sy)} ${sy} L${xr(sy)} ${sy} L185 263Z" fill="${STONE}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/>`;
+ for(let y=sy+10,r=0;y<263;y+=10,r++){ o+=`<path d="M${xl(y)+1} ${y} H${xr(y)-1}" stroke="${K}" stroke-width="1.1"/>`; for(let x=124+(r%2)*8;x<xr(y)-3;x+=16) o+=`<path d="M${x} ${y} v-10" stroke="${K}" stroke-width=".9"/>`; }
+ o+=`<path d="M150 ${sy} L${xr(sy)} ${sy} L185 263 L150 263Z" fill="url(#hatch)" opacity=".6"/>`;
+ // jetty beam + corbels at the stone/timber join
+ o+=`<path d="M${xl(sy)-5} ${sy+1} H${xr(sy)+5}" stroke="${K}" stroke-width="6"/><path d="M${xl(sy)-5} ${sy+1} H${xr(sy)+5}" stroke="${WOOD}" stroke-width="2.6"/>`;
+ // door
+ o+=`<path d="${arch(134,263,34,52)}" fill="#1b130c" stroke="${K}" stroke-width="3.2"/><path d="M151 214 V263" stroke="${AMB}" stroke-width="2.4"/><path d="M134 244 H168" stroke="${IRON}" stroke-width="2.6"/>`;
+ o+=`<path d="M122 263 L121 234" stroke="${K}" stroke-width="3.4"/>${cage(121,232,.7)}<path d="M180 263 L181 234" stroke="${K}" stroke-width="3.4"/>${cage(181,234,.7)}`;
+ // windows
+ const wins=L===1?[[142,150],[142,112]]:L===2?[[134,150],[160,150],[146,112]]:[[132,130],[162,130],[147,98]];
+ for(const [x,y] of wins) o+=`<path d="${arch(x,y+22,14,28)}" fill="${AMB}" stroke="${K}" stroke-width="2.4"/><path d="M${x+7} ${y-4} V${y+22}" stroke="${K}" stroke-width="1.4"/>`;
+ if(L>=2) o+=`<path d="M117 263 L110 263 L118 214 L121 222Z M185 263 L192 263 L184 214 L181 222Z" fill="${STONE}" stroke="${K}" stroke-width="2.6"/>`;
+ if(L>=3){ // battlement gallery + bartizans + banners
+  o+=`<path d="M108 150 L192 146 L190 138 L110 142Z" fill="${STONE}" stroke="${K}" stroke-width="3"/>${[110,122,134,146,158,170,182].map((x,i)=>`<path d="M${x} ${142-i*.4} v-12 h8 v12" fill="${STONE}" stroke="${K}" stroke-width="2.2"/>`).join('')}`;
+  o+=[[104,126],[196,122]].map(([x,y])=>`<path d="M${x-9} ${y+22} L${x-9} ${y} L${x} ${y-14} L${x+9} ${y} L${x+9} ${y+22}Z" fill="${STONE}" stroke="${K}" stroke-width="2.6"/><path d="M${x} ${y-14} V${y-30}" stroke="${K}" stroke-width="2"/><path d="M${x} ${y-30} l12 3 l-12 5z" fill="${RED}" stroke="${K}" stroke-width="1.4"/>`).join('');
+  o+=`<path d="M138 160 H164 V196 L151 190 L138 196Z" fill="${RED}" stroke="${K}" stroke-width="2.4"/><circle cx="151" cy="174" r="5" fill="${AMB}" stroke="${K}" stroke-width="1.4"/>`;
+ }
+ // lantern room
+ o+=`<path d="M112 72 L188 64" stroke="${K}" stroke-width="5"/><path d="M118 70 L182 64 L184 22 L120 28Z" fill="${AMB}" stroke="${K}" stroke-width="3"/>${flame(151,54,1.6+(L-1)*.25)}<path d="M135 27 L134 69 M151 25.5 V67 M167 24 L168 66" stroke="${K}" stroke-width="3.2"/><path d="M114 30 L190 22" stroke="${K}" stroke-width="5"/>`;
+ if(cap) o+=`<path d="M112 26 L192 18 L152 -40Z" fill="${ROOF}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/><path d="M152 -30 L192 18 L132 24Z" fill="url(#hatch2)" opacity=".6"/><path d="M152 -40 V-56" stroke="${K}" stroke-width="2.6"/><path d="M152 -56 l16 4 l-16 6z" fill="${RED}" stroke="${K}" stroke-width="1.6"/>`;
+ return o;
+};
+
+const K='#15100c', STONE='#7b7d78', ROOF='#2f3a52', AMB='#f2a541', IRON='#8a939a', IRON2='#5e646c', RED='#b0402a', WOOD='#6e4b30', WOOD2='#8a6a42', BONE='#d8cba8', THATCH='#c9a85a', BRASS='#c9a24a';
+const S=(w=3)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+const flame2=(x,y,s=1)=>`<path d="M${x} ${y-14*s} C${x+7*s} ${y-5*s} ${x+6*s} ${y+4*s} ${x} ${y+5*s} C${x-6*s} ${y+4*s} ${x-7*s} ${y-5*s} ${x} ${y-14*s}Z" fill="${AMB}" ${S(1.4)}/>`;
+const hatch=(d,o=.5)=>`<path d="${d}" fill="url(#hatch)" opacity="${o}"/>`;
+const win=(x,y,w=12,h=16)=>`<path d="M${x} ${y+h} V${y+4} Q${x+w/2} ${y-4} ${x+w} ${y+4} V${y+h}Z" fill="${AMB}" ${S(2)}/><path d="M${x+w/2} ${y} V${y+h}" stroke="${K}" stroke-width="1.2"/>`;
+const smoke=(x,y)=>`<path d="M${x} ${y} q-8 -10 0 -20 q8 -10 0 -20" stroke="#3a3430" stroke-width="7" fill="none" opacity=".45" stroke-linecap="round"/>`;
+const planks=(xs,y0,y1)=>xs.map(x=>`<path d="M${x} ${y0} V${y1}" stroke="${K}" stroke-width="1.1" opacity=".6"/>`).join('');
+const crate=(x,y,w=16)=>`<path d="M${x} ${y} h${w} v-${w} h-${w}Z" fill="${WOOD2}" ${S(2)}/><path d="M${x} ${y} L${x+w} ${y-w} M${x+w} ${y} L${x} ${y-w}" stroke="${K}" stroke-width="1.2"/>`;
+const barrel=(x,y)=>`<path d="M${x} ${y} Q${x-3} ${y-9} ${x} ${y-18} H${x+14} Q${x+17} ${y-9} ${x+14} ${y}Z" fill="${WOOD2}" ${S(2)}/><path d="M${x-1} ${y-5} H${x+15} M${x-1} ${y-13} H${x+15}" stroke="${K}" stroke-width="1.6"/>`;
+// side modules: local x grows away from the tower wall (x=0), ground y=263; left side mirrors
+const SIDE={
+ housing:()=>`<path d="M0 263 V208 H66 V263Z" fill="${WOOD}" ${S(3)}/>${planks([14,28,42,56],210,262)}${hatch('M33 208 H66 V263 H33Z',.4)}
+  <path d="M-4 204 L72 218 L72 226 L-4 212Z" fill="${ROOF}" ${S(3)}/><path d="M50 214 V186 H62 V216Z" fill="${STONE}" ${S(2.6)}/>${smoke(56,182)}
+  ${win(10,222)}${win(40,222)}<path d="M24 263 V240 H36 V263Z" fill="#1b130c" ${S(2.2)}/><path d="M6 218 H62" stroke="${K}" stroke-width="1" opacity=".5"/>
+  <path d="M60 240 H82 M70 240 v10" stroke="${K}" stroke-width="2"/><path d="M62 242 h18 v14 h-18z" fill="${BONE}" ${S(1.6)}/>`,
+ comfort:()=>`<path d="M0 263 H90 V256 H0Z" fill="${WOOD2}" ${S(2.4)}/>
+  <path d="M6 256 V206 M84 256 V206" stroke="${K}" stroke-width="6"/><path d="M6 256 V206 M84 256 V206" stroke="${WOOD2}" stroke-width="2.4"/>
+  <path d="M-6 210 L45 176 L96 210Z" fill="${ROOF}" ${S(3)}/>${hatch('M45 176 L96 210 H45Z',.45)}
+  <path d="M6 212 Q25 226 45 214 Q65 226 84 212" stroke="${K}" stroke-width="1.6" fill="none"/>${[14,30,45,60,76].map((x,i)=>`<circle cx="${x}" cy="${i%2?224:219}" r="3.2" fill="${AMB}" ${S(1.2)}/>`).join('')}
+  <path d="M20 256 H70 V250 H20Z" fill="${RED}" ${S(2)}/>
+  <path d="M30 252 L45 240 L60 252Z" fill="${IRON2}" ${S(2.2)}/>${flame2(45,238,.9)}
+  <path d="M12 256 V244 H34 V256 M56 256 V244 H78 V256" fill="${WOOD}" ${S(2.2)}/><path d="M12 244 H34 M56 244 H78" stroke="${K}" stroke-width="3"/>
+  <path d="M92 263 V236" stroke="${K}" stroke-width="3"/>${flame2(92,230,.55)}`,
+ food:()=>`<path d="M8 263 V214 Q8 206 36 206 Q64 206 64 214 V263Z" fill="${WOOD2}" ${S(3)}/>${[14,22,30,38,46,54].map(x=>`<path d="M${x} 208 V262" stroke="${K}" stroke-width="1" opacity=".55"/>`).join('')}<path d="M8 226 H64 M8 246 H64" stroke="${K}" stroke-width="3"/>${hatch('M36 206 Q64 206 64 214 V263 H36Z',.45)}
+  <path d="M2 210 L36 168 L70 210Z" fill="${THATCH}" ${S(3)}/>${[0,1,2,3,4].map(i=>`<path d="M${36} 168 L${8+i*14} 208" stroke="${K}" stroke-width="1" opacity=".5"/>`).join('')}
+  <path d="M26 263 V240 H46 V263Z" fill="#1b130c" ${S(2.4)}/>
+  <path d="M72 263 V230 M110 263 V230 M72 232 H110" stroke="${K}" stroke-width="3"/><path d="M72 232 H110" stroke="${WOOD}" stroke-width="1.2"/>${[78,88,98].map((x,i)=>`<path d="M${x} 232 V${244+i*3} q-4 4 0 10 q4 -4 0 -10" fill="${RED}" ${S(1.6)}/>`).join('')}
+  <path d="M74 263 q4 -8 8 0 M98 263 q4 -8 8 0" stroke="#4f8a4a" stroke-width="2" fill="none"/>
+  <path d="M80 263 L84 248 H100 L104 263Z" fill="${IRON2}" ${S(2.2)}/>${flame2(92,248,.6)}${smoke(92,236)}`,
+ storage:()=>`<path d="M0 263 V210 H76 V263Z" fill="${WOOD}" ${S(3)}/>${planks([14,28,42,56,70],212,262)}${hatch('M38 210 H76 V263 H38Z',.4)}
+  <path d="M-4 212 L38 184 L80 212Z" fill="${ROOF}" ${S(3)}/>
+  <path d="M10 263 V222 H66 V263Z" fill="#1b130c" ${S(2.6)}/>${crate(14,263,18)}${crate(34,263,18)}${crate(24,245,18)}${barrel(54,263)}
+  <path d="M38 184 V164 H84" stroke="${K}" stroke-width="5" fill="none"/><path d="M84 164 V196" stroke="${K}" stroke-width="1.8"/><path d="M78 196 H90 V210 H78Z" fill="#d8cba8" ${S(2)}/>
+  <path d="M80 263 V250 H98 V263Z" fill="${WOOD2}" ${S(2.2)}/>${barrel(84,250)}`,
+ ward:()=>`<path d="M0 263 V212 H68 V263Z" fill="#e6dcc2" ${S(3)}/><path d="M0 232 H68 M22 212 V263 M46 212 V263" stroke="${WOOD}" stroke-width="3"/>${hatch('M34 212 H68 V263 H34Z',.35)}
+  <path d="M-4 214 L34 182 L72 214Z" fill="#3f6a5a" ${S(3)}/><path d="M34 182 V168" ${S(2)}/><path d="M28 168 H40 L38 158 H30Z" fill="#9fe0b4" ${S(1.8)}/>
+  <path d="M8 218 H18 V228 H8Z M50 218 H60 V228 H50Z" fill="#8be0a4" ${S(1.8)}/><path d="M26 263 V240 Q35 230 44 240 V263Z" fill="#1b130c" ${S(2.2)}/><path d="M34 224 v-9 M29.5 219.5 h9" stroke="#2e9a5a" stroke-width="3.6"/>
+  <path d="M74 263 L84 236 L90 238 L82 263Z" fill="${WOOD2}" ${S(1.8)}/>`,
+ armoury:()=>`<path d="M0 263 V214 H72 V263Z" fill="${STONE}" ${S(3)}/>${[226,238,250].map(y=>`<path d="M0 ${y} H72" stroke="${K}" stroke-width="1" opacity=".6"/>`).join('')}${hatch('M36 214 H72 V263 H36Z',.4)}
+  <path d="M-4 216 L36 190 L76 216Z" fill="#3a3430" ${S(3)}/>
+  <path d="M10 263 V226 H62 V263Z" fill="#1b130c" ${S(2.4)}/>${[0,1,2,3].map(i=>`<path d="M${18+i*10} 262 L${20+i*10} 222" stroke="${IRON}" stroke-width="2"/><path d="M${20+i*10} 222 l-3 -7 l6 0z" fill="${IRON}" ${S(1)}/>`).join('')}
+  <path d="M78 263 L82 248 H102 L106 263Z" fill="${IRON2}" ${S(2.2)}/><path d="M76 248 H108" ${S(3.4)}/><path d="M108 244 l10 3 l-10 3z" fill="${IRON2}" ${S(1.6)}/><path d="M60 214 V196 H72 V218Z" fill="${STONE}" ${S(2.4)}/>${smoke(66,192)}`
+};
+// top modules: sit on the lantern room (x 112..192, top y~26), replace the cap
+const TOP={
+ defensive:()=>`<path d="M104 30 L200 22 L204 -4 L100 2Z" fill="${STONE}" ${S(3)}/>${[104,118,132,146,160,174,188].map((x,i)=>`<path d="M${x} ${2-i*.4} v-14 h9 v14" fill="${STONE}" ${S(2.4)}/>`).join('')}${hatch('M150 26 L200 22 L204 -4 L150 0Z',.5)}
+  <path d="M184 -12 V-64" ${S(3)}/><path d="M184 -64 l22 7 l-22 8z" fill="${RED}" ${S(2)}/>`,
+ lenstower:()=>`<path d="M118 28 L186 22 L184 -8 L120 -2Z" fill="${AMB}" ${S(3)}/>${flame2(152,6,1.7)}<path d="M135 -2 L134 27 M152 -4 V25 M167 -6 L168 24" stroke="${K}" stroke-width="3.2"/>
+  <path d="M114 -4 L190 -10" stroke="${K}" stroke-width="5"/>
+  <path d="M112 -6 L192 -14 L152 -72Z" fill="${ROOF}" ${S(3)}/><path d="M152 -62 L192 -14 L132 -8Z" fill="url(#hatch2)" opacity=".6"/><path d="M152 -72 V-88" ${S(2.6)}/><path d="M152 -88 l16 4 l-16 6z" fill="${RED}" ${S(1.6)}/>`,
+ extA:()=>`<path d="M116 28 L188 22 L186 -4 L118 2Z" fill="${AMB}" ${S(3)}/>
+  <path d="M112 2 L192 -4 L196 -64 L108 -58Z" fill="none" ${S(3.4)}/>${[124,140,156,172,184].map(x=>`<path d="M${x} 0 V-60" stroke="${K}" stroke-width="3"/>`).join('')}
+  <path d="M112 -58 L196 -64" ${S(4)}/><path d="M118 -56 Q152 -112 190 -62Z" fill="${IRON}" ${S(3)}/><path d="M122 -58 Q152 -100 186 -64Z" fill="#fff1c4" opacity=".7"/>
+  ${flame2(150,-24,1.7)}<path d="M200 -30 L330 -80 L330 20Z" fill="#fff1c4" opacity=".3"/>`,
+ extB:()=>`<path d="M116 28 L188 22 L186 -2 L118 4Z" fill="${AMB}" ${S(3)}/>
+  <path d="M122 4 L186 -2 L184 -14 L124 -8Z" fill="${BRASS}" ${S(2.6)}/>
+  ${[0,1,2,3,4].map(i=>`<path d="M${130+i*2} ${-12-i*13} H${174-i*2} V${-23-i*13} H${130+i*2}Z" fill="#fff1c4" ${S(2.4)}/><path d="M${126+i*2} ${-12-i*13} H${178-i*2}" stroke="${BRASS}" stroke-width="3.4"/>`).join('')}
+  ${flame2(152,-40,1.4)}<path d="M146 -82 H158 V-92 H146Z" fill="${BRASS}" ${S(2.4)}/><path d="M152 -92 V-102" ${S(2)}/>
+  <path d="M190 -46 L330 -100 L330 10Z" fill="#fff1c4" opacity=".3"/><path d="M114 -46 L-30 -100 L-30 10Z" fill="#fff1c4" opacity=".18"/>`,
+ extC:()=>`<path d="M116 28 L188 22 L186 -4 L118 2Z" fill="${AMB}" ${S(3)}/>
+  <path d="M122 -2 H182 V-40 H122Z" fill="${IRON2}" ${S(3)}/>${flame2(152,-14,1.6)}
+  <path d="M182 -40 L220 -52 V4 L182 -4Z" fill="${IRON}" ${S(3)}/><path d="M188 -38 V-2 M196 -41 V-1 M204 -45 V0 M212 -48 V2" stroke="${K}" stroke-width="2"/>
+  <path d="M122 -40 L84 -52 V4 L122 -4Z" fill="${IRON}" ${S(3)}/><path d="M116 -38 V-2 M108 -41 V-1 M100 -45 V0 M92 -48 V2" stroke="${K}" stroke-width="2"/>
+  <path d="M116 -42 L152 -66 L188 -42Z" fill="${ROOF}" ${S(3)}/>
+  <path d="M222 -24 L330 -70 L330 20Z" fill="#fff1c4" opacity=".3"/><path d="M82 -24 L-30 -70 L-30 20Z" fill="#fff1c4" opacity=".18"/>`,
+ extD:()=>`<path d="M118 28 L186 22 L176 4 L128 6Z" fill="${WOOD}" ${S(3)}/>
+  <path d="M132 6 L128 -60 H176 L172 4Z" fill="${STONE}" ${S(3)}/>${hatch('M152 -60 H176 L172 4 H152Z',.5)}${[-10,-24,-38,-52].map(y=>`<path d="M${131+(y+60)*0} ${y} H172" stroke="${K}" stroke-width="1" opacity=".6"/>`).join('')}
+  <path d="M120 -60 L184 -66 L176 -78 L128 -72Z" fill="${IRON2}" ${S(3)}/><path d="M124 -72 L116 -92 M180 -76 L192 -96 M152 -76 L152 -100" stroke="${K}" stroke-width="3"/>
+  <path d="M132 -78 C122 -110 146 -126 140 -150 C170 -126 178 -108 172 -78Z" fill="${AMB}" ${S(3)}/><path d="M144 -80 C140 -104 152 -112 152 -128 C164 -112 164 -98 160 -80Z" fill="#fff1c4"/>
+  <path d="M176 -16 H206 V-4 H176Z" fill="${WOOD2}" ${S(2.4)}/><path d="M206 -10 L224 -2 L206 2Z" fill="${IRON2}" ${S(2)}/>
+  <path d="M180 -100 L330 -150 L330 -50Z" fill="#fff1c4" opacity=".25"/>`,
+ belfry:()=>`<path d="M118 28 L186 22 L182 -2 L122 2Z" fill="${WOOD}" ${S(3)}/>
+  <path d="M124 2 L126 -62 M180 -2 L178 -62" stroke="${K}" stroke-width="7"/><path d="M124 2 L126 -62 M180 -2 L178 -62" stroke="${WOOD2}" stroke-width="3"/><path d="M126 -30 H178" stroke="${K}" stroke-width="4"/>
+  <path d="M112 -60 L152 -102 L192 -60Z" fill="${ROOF}" ${S(3)}/>${hatch('M152 -102 L192 -60 H152Z',.5)}
+  <path d="M132 -30 Q130 -58 152 -62 Q174 -58 172 -30 L180 -24 H124Z" fill="${BRASS}" ${S(3)}/><circle cx="152" cy="-20" r="4" fill="${IRON2}" ${S(1.6)}/>
+  <path d="M152 -102 V-116" ${S(2)}/>`,
+ kitemast:()=>`<path d="M118 28 L186 22 L176 4 L128 6Z" fill="${WOOD}" ${S(3)}/>
+  <path d="M152 6 V-110" stroke="${K}" stroke-width="8"/><path d="M152 6 V-110" stroke="${WOOD2}" stroke-width="3.4"/><path d="M152 -40 L178 4 M152 -40 L126 4" stroke="${K}" stroke-width="3"/>
+  <path d="M152 -110 L184 -138 L216 -108 L184 -66Z" fill="${RED}" ${S(3)}/><path d="M152 -110 L216 -108 M184 -138 V-66" stroke="${K}" stroke-width="1.6"/><path d="M184 -138 L216 -108 L184 -108Z" fill="${BONE}" ${S(1.4)}/>
+  <path d="M184 -66 Q170 -30 160 -4" stroke="${K}" stroke-width="1.8" fill="none"/>
+  <path d="M130 6 H112 V-12 H130Z" fill="${WOOD2}" ${S(2.2)}/>`
+};
+const stageSvg=(top,left,right,L=3)=>`<circle cx="152" cy="60" r="150" fill="url(#amb)"/><g filter="url(#ink)">${left?`<g transform="translate(117 0) scale(-1 1)">${SIDE[left]()}</g>`:''}${right?`<g transform="translate(185 0)">${SIDE[right]()}</g>`:''}${top==='lenstower'?`<clipPath id="cl-lo"><rect x="0" y="138" width="300" height="200"/></clipPath><clipPath id="cl-up"><rect x="0" y="-200" width="300" height="338"/></clipPath><g clip-path="url(#cl-lo)">${core(L,{cap:true})}</g><path d="M122 76 H180 V140 H122Z" fill="#5e4630" ${S(3)}/>${[131,140,149,158,167].map(x=>`<path d="M${x} 78 V138" stroke="${K}" stroke-width="1.1" opacity=".6"/>`).join('')}<path d="M152 76 H180 V140 H152Z" fill="url(#hatch)" opacity=".7"/><path d="M121 108 L181 106" stroke="${K}" stroke-width="2.6" opacity=".8"/><path d="${'M143 128 V112 Q143 100 150 98 Q157 100 157 112 V128Z'}" fill="${AMB}" ${S(2.4)}/><path d="M150 98 V128" stroke="${K}" stroke-width="1.4"/><g clip-path="url(#cl-up)" transform="translate(0 -60)">${core(L,{cap:true})}</g>`:`${core(L,{cap:!top})}${top?TOP[top]():''}`}</g>`;
+
+const core=(L,o)=>{ if(L>=2) return core0(L-1,o); let t=core0(1,o); t=t.split('fill="#7b7d78"').join('fill="#7a5636"'); const pl=[119,127,135,143,151,159,167,175,183].map(x=>`<path d="M${x} 262 V206" stroke="#15100c" stroke-width="1.4" opacity=".55"/>`).join(''); return t.replace('<path d="M134 244', pl+'<path d="M134 244'); };
+
+// map upgrade keys to art: top = ballistae (defensive tower) | extended; sides in the order bought (first goes right, second left)
+const TOPK = { ballistae: 'defensive', extended: 'lenstower' };
+const SIDEK = { annex: 'comfort', housing: 'housing', food: 'food', storage: 'storage', ward: 'ward', armoury: 'armoury' };
+function art(L, mods) {
+  const ks = (mods || '').split(',').filter(Boolean);
+  const top = ks.map(k => TOPK[k]).find(Boolean) || null;
+  const sides = ks.map(k => SIDEK[k]).filter(Boolean);
+  return stageSvg(top, sides[1] || null, sides[0] || null, L);
+}
+return { art };
+})();
+INK_L.beacon = (c, k, l = 1, m = '') => `<g transform="translate(100 182) scale(0.48) translate(-151 -263)">${HQART.art(l, m)}</g>`;
+
 // No hatch scribble on the ground under buildings (Damon 2026-12-22): strip the ground-shadow ellipses from every building drawing.
 {
   const BK = ['beacon', 'lamppost', 'cottage', 'cistern', 'barracks', 'stables', 'infirmary', 'farm', 'tavern', 'chapel', 'hearthhall', 'dockyard', 'aerie', 'foundry', 'watchtower', 'sunforge', 'lumbercamp', 'rendery', 'mine'];

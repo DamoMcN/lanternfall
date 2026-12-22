@@ -610,7 +610,9 @@ export class Game {
       const k = key.slice(4); const d = (BLDG_UPGS[b.key] || []).find(x => x.key === k); if (!d) return null;
       const done = this.hasUpg(b, k), queued = b.prod!.some(q => q.key === key);
       const needReq = !!d.req && !this.hasUpg(b, d.req);
-      return { cost: d.cost, time: d.time, tier: d.tier, name: d.name, ok: !done && !queued && p.tier >= d.tier && !needReq, why: done ? 'Already done' : queued ? 'In progress' : needReq ? 'Needs Veteran Lines first' : 'Requires tier ' + d.tier };
+      // HQ module sockets: one top module, two side modules (counting ones still being built)
+      let full = false; if (d.slot) { const defs = BLDG_UPGS[b.key] || []; const used = defs.filter(x => x.slot === d.slot && (this.hasUpg(b, x.key) || b.prod!.some(q => q.key === 'upg:' + x.key))).length; full = used >= (d.slot === 'top' ? 1 : 2); }
+      return { cost: d.cost, time: d.time, tier: d.tier, name: d.name, ok: !done && !queued && !full && p.tier >= d.tier && !needReq, why: done ? 'Already done' : queued ? 'In progress' : full ? (d.slot === 'top' ? 'Top socket is taken' : 'Both side sockets are taken') : needReq ? 'Needs Veteran Lines first' : 'Requires tier ' + d.tier };
     }
     if (key.startsWith('res:')) {
       const k = key.slice(4) as 'atk' | 'arm' | 'spd'; const d = RESEARCH.find(r => r.key === k)!;
