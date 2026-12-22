@@ -388,3 +388,9 @@ Template:
 - 2026-12-22: terrain colours now blended with a cubic B-spline over 4x4 tiles (smooth colour changes, no visible tile pixels).
 - 2026-12-22: shore fix: colour blend next to water is tighter (no muddy halo between water, sand and grass).
 - 2026-12-22: cliff-edge corner heights smoothed (surface.ts) so diagonal ledges are not stair-stepped.
+
+### 2026-12-22 Camera rotation and cliff cover
+- Asked (Damon): move the camera to 4 angles 90 degrees apart, on Q and E; then also fix units showing through cliffs (all 4 angles), buildings not this time.
+- Decided: flat sprites, only positions and ground rotate (Damon picked it over redrawing buildings four ways). Q/E taken from the command card: card keys now skip Q and E, Explore moved to C. Cliff faces are gentle mesh plus shading, so true occlusion never happens; units are hidden by walking toward the viewer through the cliff mask (own units ghosted at 30% so you can find them).
+- Shipped: branch claude/project-thread-7za32h stacked on PR 36. Tested headless: click round trip exact at 4 angles, units hidden at each, no errors. Known: hillshade light direction turns with the map; sprites do not turn; partially hidden units vanish whole.
+

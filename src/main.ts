@@ -320,7 +320,7 @@ function cardButtons(): Btn[] {
   const units = sel.filter(e => e.kind === 'unit');
   const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
   if (cardTab === 'train') {
-    const keys = 'QWERTYUIOZPNMXVC'; const seen = new Set<string>();
+    const keys = 'WRTYUIOZPNMXVC'; const seen = new Set<string>();
     for (const b of game.list) {
       if (b.dead || b.kind !== 'bldg' || b.owner !== game.human || !b.built) continue;
       for (const k of b.b!.trains || []) {
@@ -337,7 +337,7 @@ function cardButtons(): Btn[] {
     out.push({ key: 'S', label: 'Stop', tip: 'Stop [S]', act: () => game.cmdStop(units.map(u => u.id)) });
     out.push({ key: 'H', label: 'Hold', tip: 'Hold position [H]', act: () => game.cmdHold(units.map(u => u.id)) });
     out.push({ key: 'P', label: 'Patrol', tip: 'Patrol between here and a point [P]', act: () => { patrolMode = true; amoveMode = false; } });
-    if (units.some(u => !u.u!.worker)) out.push({ key: 'E', label: 'Explore', tip: '<b>Explore</b> [E]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
+    if (units.some(u => !u.u!.worker)) out.push({ key: 'C', label: 'Explore', tip: '<b>Explore</b> [C]<br>Drag a box on the map: the unit scouts unexplored ground inside it and never goes past its border. Click without dragging to explore anywhere.', act: () => { R.targeting = 'explore'; R.fbStart = null; amoveMode = patrolMode = false; } });
     const upKey = units.find(u => u.u!.upTo)?.key; const upg = upKey ? units.filter(u => u.key === upKey) : []; // one kind at a time, so the price is exact
     if (upg.length) {
       const info = game.canUpgradeUnit(upg[0]); const ok = upg.filter(u => game.canUpgradeUnit(u).ok); const to = UNITS[upg[0].u!.upTo!]; const c = upg[0].u!.upCost!;
@@ -378,7 +378,7 @@ function cardButtons(): Btn[] {
     }
   }
   if (units.length && cardTab !== 'orders' && units.some(u => u.u!.worker)) {
-    const keysList = 'QWERTYUIOZPNMXVC'; let n = 0;
+    const keysList = 'WRTYUIOZPNMXVC'; let n = 0;
     BUILD_LIST[f].forEach(k => {
       const b = BLDGS[k]; if ((ROLE_TAB[b.role] || 'sup') !== cardTab) return;
       const locked = b.tier > p.tier;
@@ -394,7 +394,7 @@ function bldgButtons(b: Ent): { train: Btn[]; upg: Btn[] } {
   const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
   const train: Btn[] = [], upg: Btn[] = [];
   if (!b.built) { train.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return { train, upg }; }
-  const keysList = 'QWERTYUIOZPNMXVC';
+  const keysList = 'WRTYUIOZPNMXVC';
   (b.b!.trains || []).forEach((k, i) => {
     if (k.startsWith('tier')) {
       const need = k === 'tier2' ? 1 : 2; if (p.tier !== need) return; const c = TIER_COST[k];
@@ -800,7 +800,8 @@ function setupInput() {
     const [wx, wy] = R.cam.toWorld(e.clientX, e.clientY);
     R.cam.zoom = Math.max(0.3, Math.min(1.8, R.cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     const [nx, ny] = R.cam.toWorld(e.clientX, e.clientY);
-    R.cam.x += ((wx - nx) - (wy - ny)) * 32; R.cam.y += ((wx - nx) + (wy - ny)) * 16;
+    const [au, av] = R.cam.rotate(wx, wy), [bu, bv] = R.cam.rotate(nx, ny);
+    R.cam.x += ((au - bu) - (av - bv)) * 32; R.cam.y += ((au - bu) + (av - bv)) * 16;
   }, { passive: false });
   // minimap
   const mini = $('mini') as HTMLCanvasElement; let miniDrag = false;
@@ -821,6 +822,7 @@ function setupInput() {
     if (e.key === 'Escape') { if (R.placing || R.targeting || amoveMode || patrolMode) { R.placing = null; R.targeting = null; R.fbStart = null; amoveMode = patrolMode = false; } else if ($('help').style.display === 'block') $('help').style.display = 'none'; else if (topBWin() && selected().every(x => x.kind === 'bldg' && x.owner === game.human)) closeBWin(topBWin()!); else { R.selection.clear(); refreshCard(true); } return; }
     if (e.key === 'F10' || (k === 'P' && e.ctrlKey)) { e.preventDefault(); togglePause(); return; }
     if (k === ' ') { e.preventDefault(); if (lastAlert) R.cam.centerOn(lastAlert.x, lastAlert.y); return; }
+    if ((k === 'Q' || k === 'E') && !e.ctrlKey && !e.metaKey && !e.altKey) { R.cam.turn(k === 'E' ? 1 : -1); e.preventDefault(); return; }
     if (e.key === 'Home') { const s = game.starts[game.human]; R.cam.centerOn(s.x, s.y); return; }
     if (e.key === 'F1' || k === '`') { e.preventDefault(); const h = game.get(game.players[game.human].heroId); if (h) { selectEnts([h], false); R.cam.centerOn(h.x, h.y); } return; }
     if (e.key === 'F2') { e.preventDefault(); selectEnts(game.list.filter(u => !u.dead && u.kind === 'unit' && u.owner === game.human && !u.u!.worker), false); return; }
