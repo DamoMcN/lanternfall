@@ -362,3 +362,8 @@ Template:
 - Asked (Damon, with screenshot): after exploring an enemy base and leaving, its light stays visible.
 - Decided: in explored-but-unseen land, only your own light shows (`lightMine`); enemy light shows only while seen. Enemy lit buildings and lantern units keep a faint glow only under the 16-tile / Extended Tower rule. Buildings still appear as last seen.
 - Shipped: on PR 40.
+
+### 2026-12-22 Remembered light on unseen land
+- Asked (Damon): keep some indication the area was lit when last seen; show buildings but no movement.
+- Decided: `memLight` remembers each tile's light when last in view; unseen land draws it at half strength in a muted tone. Unseen enemy buildings are drawn frozen (no flicker), units are never drawn.
+- Shipped: on PR 40.

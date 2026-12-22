@@ -178,7 +178,8 @@ export class Renderer {
     const lp = g.players[g.human].faction === 'L';
     for (let i = 0; i < N * N; i++) {
       // land you can't see right now shows only your own light, never an enemy's (explore, find them, leave: their light is gone)
-      const e = g.vis[i] ? g.eff[i] : Math.min(g.eff[i], g.lightMine[i]), dk = g.darkG[i]; const exp = g.explored[i];
+      const seen = g.vis[i]; const own = seen ? g.eff[i] : Math.min(g.eff[i], g.lightMine[i]); const memo = seen ? 0 : g.memLight[i] * 0.5; // unseen land keeps a faint memory of how lit it was
+      const e = Math.max(own, memo), dk = g.darkG[i]; const exp = g.explored[i]; const remembered = memo > own;
       let a = 0.76 * (1 - e) + 0.06; // world darkness
       let r = 6, gg = 6, b = 20;
       if (dk > 0.1) { r = 5; gg = 5; b = 6; }
@@ -190,7 +191,7 @@ export class Renderer {
       // the Gloam (the Taken) see their own dark as a faint cold pallor instead of warm lamplight
       const lure = !lp && !aur && exp && dk > 0.1 && e < 0.3;
       const glowA = lure ? dk * 0.1 : exp ? e * (lp ? 0.22 : 0.2) : 0;
-      gl[k] = aur ? 120 : lure ? 150 : 255; gl[k + 1] = aur ? 230 : lure ? 155 : 160; gl[k + 2] = aur ? 190 : lure ? 165 : 70; gl[k + 3] = glowA * 255;
+      gl[k] = aur ? 120 : lure ? 150 : remembered ? 200 : 255; gl[k + 1] = aur ? 230 : lure ? 155 : remembered ? 165 : 160; gl[k + 2] = aur ? 190 : lure ? 165 : remembered ? 130 : 70; gl[k + 3] = glowA * 255 * (remembered ? 0.7 : 1);
     }
     this.darkCtx.putImageData(this.darkImg, 0, 0); this.glowCtx.putImageData(this.glowImg, 0, 0);
   }
@@ -576,7 +577,8 @@ export class Renderer {
   }
 
   // buildings --------------------------------------------------------
-  drawBuilding(e: Ent) { const prev = this.ctx; try { this.drawBuilding0(e); } finally { this.ctx = prev; } }
+  /** An enemy building you can't see right now is drawn as last seen: no flicker or animation. */
+  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; } }
   drawBuilding0(e: Ent) {
     let c = this.ctx; const z = this.cam.zoom, b = e.b!; const f = this.g.players[e.owner].faction; const pal = PAL[f];
     const s = e.size!;

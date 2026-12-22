@@ -56,6 +56,8 @@ export class Game {
   occ = new Int32Array(N * N); // building id occupying tile
   /** Light from the human player's own sources only: explored-but-unseen land shows this, never enemy light. */
   lightMine = new Float32Array(N * N);
+  /** How lit each tile was the last time you saw it (any owner's light): drawn as a faint memory on land you can't see now. */
+  memLight = new Float32Array(N * N);
   lightL = new Float32Array(N * N); darkG = new Float32Array(N * N); eff = new Float32Array(N * N);
   vis = new Uint8Array(N * N); explored = new Uint8Array(N * N);
   ents = new Map<number, Ent>(); list: Ent[] = []; projs: Proj[] = []; fx: Fx[] = []; zones: Zone[] = [];
@@ -813,6 +815,7 @@ export class Game {
       } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) + (this.hasUpg(e, 'extended') ? this.tune.extSight : 0) : 3) * fogMult + e.size! / 2 + 0.5 * this.surf.height(e.x, e.y));
     }
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
+    for (let i = 0; i < vis.length; i++) if (vis[i]) this.memLight[i] = this.eff[i];
     // enemies standing in the dark are only seen from close by
     const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
