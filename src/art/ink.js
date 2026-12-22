@@ -849,3 +849,9 @@ const LP3={
 };
 
 INK_L.lamppost = (c, k, l = 1) => (l >= 3 ? LP3.three() : l === 2 ? LP3.two() : LP3.one());
+
+// Drawn-scale balance (Damon's pins on your-base.png, 2026-12-22): per-building factors so the new art sits right next to its neighbours (feet stay on the ground line).
+{
+  const SC = { barracks: 1.35, stables: 0.9, foundry: 0.78, sunforge: 0.65 };
+  for (const k in SC) { const fn = INK_L[k]; INK_L[k] = (c, kk, l, m) => `<g transform="translate(100 182) scale(${SC[k]}) translate(-100 -182)">${fn(c, kk, l, m)}</g>`; }
+}
