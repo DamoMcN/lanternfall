@@ -336,3 +336,8 @@ Template:
 - Decided: per-building scale factors in an art block (barracks 1.15, stables 0.9, foundry 0.78, sunforge 0.65, footprints unchanged); strip the hatch ground-shadow ellipses from all building art; skip the dark footprint diamond in ink style (render.ts, drawBuilding shadow).
 - Shipped: pushed to PR 37. Classic art style keeps the diamond.
 
+
+## 2026-12-22: Inked pines and boulders (Visuals thread)
+- **Asked:** Damon picked items 1 and 6 from the visual polish list (painted trees and rocks, ground detail), saw mockups (project files `visuals/trees-rocks-ground.html`), chose trees A (inked pine) and rocks A (flat boulder), and said ground detail is not needed for now.
+- **Decided:** in the Ink & Ember style, trees are hand-drawn pines (three variants: normal, short and broad, tall and slim; burning ones go brown) and rocks are flat grey boulders with a few hatch lines (one or two per tile). Classic style keeps the old art. Round oaks, dead trees, mossy rocks and all ground detail (tufts, bones, carts) were shown but not picked; they stay in the mockup as options. Kept simple on purpose (Damon prefers flat, low-detail looks, like the flattened cliffs).
+- **Shipped:** PR on `claude/project-thread-izwsql`, not merged until Damon has seen it. New file `src/art/inkprops.ts`; `render.ts` swaps the sprite in `drawTree` / `drawRock` when `ink()`. Sprites are cached per variant, so no frame-rate cost.
