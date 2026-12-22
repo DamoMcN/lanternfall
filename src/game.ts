@@ -17,7 +17,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number; noRoom?: boolean;
+  glow?: boolean; squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number; noRoom?: boolean;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -54,6 +54,10 @@ export class Game {
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
+  /** Light from the human player's own sources only: explored-but-unseen land shows this, never enemy light. */
+  lightMine = new Float32Array(N * N);
+  /** How lit each tile was the last time you saw it (any owner's light): drawn as a faint memory on land you can't see now. */
+  memLight = new Float32Array(N * N);
   lightL = new Float32Array(N * N); darkG = new Float32Array(N * N); eff = new Float32Array(N * N);
   vis = new Uint8Array(N * N); explored = new Uint8Array(N * N);
   ents = new Map<number, Ent>(); list: Ent[] = []; projs: Proj[] = []; fx: Fx[] = []; zones: Zone[] = [];
@@ -153,7 +157,7 @@ export class Game {
   syncHqLevel(b: Ent) { if (b.b!.role !== 'hq') return; const t = this.players[b.owner].tier; while ((b.level || 1) < t) { b.level = (b.level || 1) + 1; b.maxHp *= 1.25; b.hp *= 1.25; } }
   recalcSupply() {
     for (const p of this.players) p.cap = 0;
-    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && isP(e.owner)) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0);
+    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.supply && isP(e.owner)) this.players[e.owner].cap += e.b!.supply! + (this.hasUpg(e, 'hearth') ? 3 : 0) + (this.hasUpg(e, 'housing') ? this.tune.housing : 0);
     for (const p of this.players) p.cap = Math.min(200, p.cap);
   }
   /** Damage ledger between players (for AI grudges and opportunism). `hurt[victim][attacker]` fades with a 90 s half-ish life; `fightT[a][b]` is when a and b last hit each other. */
@@ -638,7 +642,7 @@ export class Game {
   finishImprove(b: Ent, key: string) {
     const p = this.players[b.owner];
     if (key === 'lvl') { b.level = Math.min(3, (b.level || 1) + 1); const k = 1.25; b.maxHp *= k; b.hp *= k; }
-    else if (key.startsWith('upg:')) { const k = key.slice(4); b.upgs = [...(b.upgs || []), k]; if (k === 'greatlamp') { b.maxHp *= 1.5; b.hp *= 1.5; } if (k === 'hearth') this.recalcSupply(); }
+    else if (key.startsWith('upg:')) { const k = key.slice(4); b.upgs = [...(b.upgs || []), k]; if (k === 'greatlamp') { b.maxHp *= 1.5; b.hp *= 1.5; } if (k === 'hearth' || k === 'housing') this.recalcSupply(); this.refreshMods(); }
     else if (key.startsWith('res:')) { const k = key.slice(4) as 'atk' | 'arm' | 'spd'; p.research[k]++; }
     this.lightTimer = 0;
     this.fx.push({ kind: 'nova', x: b.x, y: b.y, t: 0, life: 0.9, r: b.size! + 1, c: p.faction === 'L' ? '#ffe9a0' : '#e9eef5' });
@@ -739,6 +743,7 @@ export class Game {
     this.updateEvents(dt);
     this.updateFx(dt);
     if (this.mut.sandbox) this.sandboxTick();
+    this.clampRes();
     this.separate(dt);
     // compact list occasionally
     if (this.list.length > 50 && Math.random() < 0.02) { this.list = this.list.filter(e => !e.dead); }
@@ -756,7 +761,7 @@ export class Game {
   // light & darkness ------------------------------------------------
   computeLight() {
     this.visVersion++;
-    const L = this.lightL, D = this.darkG; L.fill(0); D.fill(0);
+    const L = this.lightL, D = this.darkG, M = this.lightMine; L.fill(0); D.fill(0); M.fill(0); const hum = this.human;
     const evL = this.event?.kind === 'eclipse' ? 0.78 : this.event?.kind === 'aurora' ? 1.35 : 1;
     const nightL = this.mut.endlessNight ? 0.75 : 1;
     const evD = this.event?.kind === 'eclipse' ? 1.3 : this.event?.kind === 'aurora' ? 0.8 : 1;
@@ -773,19 +778,19 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) stamp(L, e.x, e.y, e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)));
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
-        if (this.hasLantern(e)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, this.lightOf(e) * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)), 0.9); }
+        if (this.hasLantern(e)) { const lm = this.lanternK(e); if (lm > 0) { const r = this.lightOf(e) * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r, 0.9); if (e.owner === hum) stamp(M, e.x, e.y, r, 0.9); } }
         if (e.u!.dark && (e.u!.dark >= 3)) stamp(D, e.x, e.y, e.u!.dark * evD, 0.9);
       } else if (e.kind === 'obj' && (e.objKind === 'lighthouse') && e.capOwner! >= 0) {
         const f = this.players[e.capOwner!].faction;
-        if (f === 'L') stamp(L, e.x, e.y, 12 * evL * nightL); else stamp(D, e.x, e.y, 12 * evD);
+        if (f === 'L') { stamp(L, e.x, e.y, 12 * evL * nightL); if (e.capOwner === hum) stamp(M, e.x, e.y, 12 * evL * nightL); } else stamp(D, e.x, e.y, 12 * evD);
       }
     }
     for (const z of this.zones) {
-      if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') stamp(L, z.x, z.y, z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4, 1);
+      if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') { const zr = z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4; stamp(L, z.x, z.y, zr, 1); if (z.owner === hum) stamp(M, z.x, z.y, zr, 1); }
       if (z.kind === 'swallow' || z.kind === 'vortex') stamp(D, z.x, z.y, z.r + 2, 1);
     }
     for (const i of this.burning) stamp(L, (i % N) + 0.5, ((i / N) | 0) + 0.5, 3.2, 0.85);
@@ -807,15 +812,33 @@ export class Game {
         let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
         if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !this.lightOf(e)) s = Math.max(3, s * 0.6);
         reveal(e.x, e.y, s);
-      } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) : 3) * fogMult + e.size! / 2 + 0.5 * this.surf.height(e.x, e.y));
+      } else if (e.kind === 'bldg') reveal(e.x, e.y, (e.built ? e.b!.sight + (this.hasUpg(e, 'scope') ? 3 : 0) + (this.hasUpg(e, 'extended') ? this.tune.extSight : 0) : 3) * fogMult + e.size! / 2 + 0.5 * this.surf.height(e.x, e.y));
     }
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.capOwner === h && e.objKind === 'lighthouse') reveal(e.x, e.y, 12);
+    for (let i = 0; i < vis.length; i++) if (vis[i]) this.memLight[i] = this.eff[i];
     // enemies standing in the dark are only seen from close by
+    const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
       if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
       if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
       t.hid = hid;
+      // enemy lanterns glow through the dark: felt within senseBase of anything of yours, or senseExt of a hall with the Extended Tower
+      t.glow = false;
+      if (isP(t.owner) && this.hasLantern(t) && this.lanternK(t) > 0 && !vis[this.tileOf(t.x, t.y)]) {
+        let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
+        if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
+        t.glow = g;
+      }
+    }
+    // lit enemy buildings follow the same rule: their halo shows in unseen land only within senseBase of your stuff, or senseExt of an Extended Tower
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner)) continue;
+      t.glow = false;
+      if (!t.built || !t.b!.light || vis[this.tileOf(t.x, t.y)]) continue;
+      let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
+      if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
+      t.glow = g;
     }
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
@@ -825,6 +848,7 @@ export class Game {
   slowTick(dt: number) {
     this.formationTick();
     this.ruleTick(dt);
+    this.refreshMods();
     this.moraleTick(dt); this.sanityTick(dt);
     this.gatherTick(dt); this.regrowTick(); this.folkSpawnTick();
     for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
@@ -837,7 +861,7 @@ export class Game {
         const air = e.u!.domain === 'air';
         if (f === 'L') {
           if (this.eff[i] < 0.2 && !e.u!.hero && !air) { this.damage(e, 0.6 * UNIT_HP_MULT * dt * (this.event?.kind === 'eclipse' ? 1.5 : 1), 'dark', -1, 0, true); }
-          else if (this.eff[i] > 0.6 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * UNIT_HP_MULT * dt);
+          else if (this.eff[i] > 0.6 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + (1.0 + (this.nearWard(e) ? this.tune.wardHp : 0)) * UNIT_HP_MULT * dt);
         } else {
           if (this.eff[i] > 0.55 && !e.u!.hero) this.damage(e, 2.4 * UNIT_HP_MULT * dt * (this.event?.kind === 'aurora' ? 1.8 : 1), 'light', -1, 0, true);
           else if (this.darkG[i] > 0.3 || this.eff[i] < 0.12) { if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 1.0 * UNIT_HP_MULT * dt); }
@@ -1368,8 +1392,28 @@ export class Game {
   }
   // ------------------------------------------------------------ sanity, food and comfort
   /** Sanity numbers in one place so they can be tuned (and tested) without hunting through the code. */
-  tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13 };
+  tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13,
+    // HQ modules
+    extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
+  /** The most timber, oil and metal each player can hold: a base amount plus Storehouses and the HQ Storage Module. */
+  storeCap = [1000, 1000, 1000, 1000, 1000];
+  /** Which HQ modules each player has finished (refreshed every slow tick and when an upgrade completes). */
+  hqMods: Set<string>[] = [0, 1, 2, 3, 4].map(() => new Set<string>()); // indexed by owner id (AIs can be 1, 3 and 4)
+  refreshMods() {
+    this.hqMods = [0, 1, 2, 3, 4].map(() => new Set<string>()); const extra = [0, 0, 0, 0, 0];
+    for (const b of this.list) {
+      if (b.dead || b.kind !== 'bldg' || !b.built || !isP(b.owner)) continue;
+      if (b.b!.role === 'hq') for (const k of b.upgs || []) { this.hqMods[b.owner].add(k); if (k === 'storage') extra[b.owner] += this.tune.storeMod; }
+      else if (b.b!.role === 'storage') extra[b.owner] += this.tune.storeAdd;
+    }
+    this.storeCap = extra.map(x => this.tune.storeBase + x);
+  }
+  /** Anything over the storage limit is lost (gathering, kill rewards, refunds). Sandbox has no limit. */
+  private clampRes() { for (const p of this.players) { if (!isP(p.id) || (this.mut.sandbox && p.id === this.human)) continue; const r = p.res, c = this.storeCap[p.id] ?? this.tune.storeBase; if (r.t > c) r.t = c; if (r.o > c) r.o = c; if (r.m > c) r.m = c; } }
+  hqMod(owner: number, k: string) { return isP(owner) && !!this.hqMods[owner]?.has(k); }
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
+  /** Inside the Infirmary Module's reach: within wardR of a built hall that has it. */
+  nearWard(e: Ent): boolean { if (!this.hqMod(e.owner, 'ward')) return false; for (const b of this.comfortB) if (b.owner === e.owner && b.b!.role === 'hq' && this.hasUpg(b, 'ward') && Math.hypot(b.x - e.x, b.y - e.y) <= this.tune.wardR) return true; return false; }
   /** Where a person stands: comfort buildings (tavern, chapel, hall, infirmary) restore sanity, but only to people near them. */
   comfortB: Ent[] = []; farmN = [0, 0, 0, 0, 0];
   comfortAt(e: Ent): number {
@@ -1379,7 +1423,9 @@ export class Game {
       const r = b.b!.role === 'hq' ? (this.hasUpg(b, 'annex') ? [this.tune.annexR, this.tune.annex] : [this.tune.commonsR, this.tune.commons]) : b.key === 'tavern' ? [9, 1.5] : b.key === 'chapel' ? [7, 1.0] : b.key === 'hearthhall' ? [12, 2.2] : [6, 0.8];
       if (Math.hypot(b.x - e.x, b.y - e.y) <= r[0]) c += r[1];
     }
-    return Math.min(c, 3.2);
+    c = Math.min(c, 3.2); // the usual comfort cap; only the Infirmary Module goes above it
+    if (e.san !== undefined && e.san < this.tune.wardSanBelow && this.nearWard(e)) c += this.tune.wardSan;
+    return c;
   }
   /** Runs every 0.5s. Everyone has sanity; the base drains it (crowding, hunger, dark, deaths) in proportion to its size, comfort buildings near a person restore it. */
   sanityTick(dt: number) {
@@ -1392,6 +1438,7 @@ export class Game {
     this.comfortB.length = 0; this.farmN.fill(0);
     for (const b of this.list) {
       if (b.dead || b.kind !== 'bldg' || !b.built || !isP(b.owner)) continue;
+      if (b.b!.role === 'hq' && this.hasUpg(b, 'food')) this.farmN[b.owner] += this.tune.foodMod / 0.45; // Food Module; the HQ still counts as a comfort building below
       if (b.key === 'farm') this.farmN[b.owner]++;
       else if (b.b!.role === 'hq' || b.key === 'tavern' || b.key === 'chapel' || b.key === 'hearthhall' || b.key === 'infirmary') this.comfortB.push(b);
     }
@@ -1936,7 +1983,7 @@ export class Game {
     if (q.length) {
       const item = q[0]; const p = this.players[b.owner];
       const speed = p.ai ? (this.difficulty === 'hard' ? 1.25 : this.difficulty === 'easy' ? 0.8 : 1) : 1;
-      item.t += dt * speed * (1 + 0.2 * ((b.level || 1) - 1)) * (this.hasUpg(b, 'bellows') ? 1.35 : 1);
+      item.t += dt * speed * (1 + 0.2 * ((b.level || 1) - 1)) * (this.hasUpg(b, 'bellows') ? 1.35 : 1) * (b.key === 'barracks' && UNITS[item.key] && this.hqMod(b.owner, 'armoury') ? this.tune.armoury : 1);
       if (item.t >= item.total) {
         if (item.key === 'lvl' || item.key.startsWith('upg:') || item.key.startsWith('res:')) { q.shift(); this.finishImprove(b, item.key); }
         else if (item.key.startsWith('tier')) {

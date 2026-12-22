@@ -342,3 +342,28 @@ Template:
 - Shipped: HQART block in src/art/ink.js, render.ts passes upgrades to the sprite, BLDG_UPGS.beacon module list, slot check in game.ts. Sources in concept-art/ink-ember/hq-modules. Build clean, test screenshots in reviews/hq-modules.
 - Known: new modules say "Effect pending"; AI only buys ballistae. Level III used to be the balcony/turret tower (old III dropped).
 
+
+### 2026-12-22 HQ module effects
+- Asked (Damon, via coordinator): build the effects for the HQ tower modules (PR 39 has the art and sockets).
+- Decided: Extended Tower = HQ sight +5 and enemy lantern glow felt from 32 tiles of the HQ (baseline now 16 tiles from any of your units or buildings; before it had no distance limit); Housing +5 supply; Food +0.25/s (about half a farm, stacks with farms); Infirmary Module = double health regen and +0.6 sanity (below 60) within 10 tiles of the HQ; Armoury = barracks train 15% faster. Costs set: Defensive 150t/100o, Extended 200t/120o, Comfort 120t/60o, Housing 100t, Food 70t/20o, Infirmary 140t/40o, Armoury 150t/80o/20 metal. Storage left as art only: no storage limits exist, so numbers need Damon.
+- Shipped: branch claude/hq-modules, stacked on PR 39.
+
+### 2026-12-22 Storage limits
+- Asked (Damon): "start at 1000, increase by 1000 each building"; the HQ Storage Module adds 500.
+- Decided: timber, oil and metal each cap at 1000 (`Game.tune.storeBase`), +1000 per Storehouse, +500 for the HQ Storage Module. Anything over the cap is lost. New Storehouse building (generic art for now). Sandbox human exempt. AI is capped too but does not build Storehouses yet.
+- Shipped: on PR 40 (branch claude/hq-modules).
+
+### 2026-12-22 Cistern becomes the Storehouse
+- Asked (Damon, in the art thread): the cistern is just for raising resource storage limits.
+- Decided: no separate Storehouse building. The existing `cistern` is renamed Storehouse, role 'storage', +1000 to each cap, still a worker drop-off; its old Refinery upgrade is gone. The AI builds it where it used to build the cistern.
+- Shipped: on PR 40.
+
+### 2026-12-22 Enemy light no longer remembered
+- Asked (Damon, with screenshot): after exploring an enemy base and leaving, its light stays visible.
+- Decided: in explored-but-unseen land, only your own light shows (`lightMine`); enemy light shows only while seen. Enemy lit buildings and lantern units keep a faint glow only under the 16-tile / Extended Tower rule. Buildings still appear as last seen.
+- Shipped: on PR 40.
+
+### 2026-12-22 Remembered light on unseen land
+- Asked (Damon): keep some indication the area was lit when last seen; show buildings but no movement.
+- Decided: `memLight` remembers each tile's light when last in view; unseen land draws it at half strength in a muted tone. Unseen enemy buildings are drawn frozen (no flicker), units are never drawn.
+- Shipped: on PR 40.

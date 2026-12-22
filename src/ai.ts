@@ -56,7 +56,7 @@ export class AI {
     // ---- build order
     const time = g.time; const tier = this.p.tier;
     const want: [string, number, number][] = [ // role, count, min time
-      ['prod', 1, 60], ['light', 1, 90], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
+      ['prod', 1, 60], ['light', 1, 90], ['storage', 1, 200], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
     ];
     want.push(['farm', 2, 200], ['comfort', 1, 420], ['farm', 4, 700], ['comfort2', 1, 800]);
     if (tier >= 2) want.push(['comfort3', 1, 0]);
@@ -177,7 +177,7 @@ export class AI {
     const g = this.g; if (!key) return false; const b = BLDGS[key];
     if (!g.afford(this.p, b.cost) || b.tier > this.p.tier) return false;
     let spot: { x: number; y: number } | null = null;
-    if (b.role === 'dropoff') { const s = this.nearestSafeSeep(hq); if (s && Math.hypot(s.x - hq.x, s.y - hq.y) > 9) spot = this.findSpot(key, s.x, s.y, 6); if (!spot) return false; }
+    if (b.role === 'dropoff' || b.role === 'storage') { const s = this.nearestSafeSeep(hq); if (s && Math.hypot(s.x - hq.x, s.y - hq.y) > 9) spot = this.findSpot(key, s.x, s.y, 6); if (!spot) return false; }
     else if (b.shore) {
       // look for shore near base
       for (let r = 6; r < 40 && !spot; r += 4) spot = this.findSpot(key, hq.x, hq.y, r);

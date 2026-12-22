@@ -174,9 +174,10 @@ function onGameEvent(type: string, d: any) {
 function fmtTime(t: number) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); }
 function updateHud() {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
-  $('r-t').textContent = rn[0] + ' ' + Math.floor(p.res.t);
-  $('r-o').textContent = rn[1] + ' ' + Math.floor(p.res.o);
-  $('r-m').textContent = 'Metal ' + Math.floor(p.res.m); ($('r-m').parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; // the Gloam have no lines yet
+  const cap = game.storeCap[game.human], sb = !!game.mut.sandbox; const fmt = (v: number) => Math.floor(v) + (sb ? '' : ' / ' + cap);
+  $('r-t').textContent = rn[0] + ' ' + fmt(p.res.t); $('r-t').style.color = !sb && p.res.t >= cap ? '#ff9a7a' : '';
+  $('r-o').textContent = rn[1] + ' ' + fmt(p.res.o); $('r-o').style.color = !sb && p.res.o >= cap ? '#ff9a7a' : '';
+  $('r-m').textContent = 'Metal ' + fmt(p.res.m); $('r-m').style.color = !sb && p.res.m >= cap ? '#ff9a7a' : ''; ($('r-m').parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; // the Gloam have no lines yet
   const fe = $('r-f'); fe.textContent = 'Food ' + Math.floor(p.food) + ' (' + (p.foodRate >= 0 ? '+' : '') + p.foodRate.toFixed(1) + '/s) · Mood ' + Math.round(p.mood); (fe.parentElement as HTMLElement).style.display = p.faction === 'L' ? '' : 'none'; fe.style.color = p.food <= 0 ? '#ff7a6a' : p.mood < 40 ? '#ffb347' : '';
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
@@ -289,7 +290,7 @@ interface Btn { key: string; label: string; icon?: string; tip: string; act: () 
 type Cost2 = { t: number; o: number; m?: number };
 type CardTab = 'orders' | 'eco' | 'mil' | 'def' | 'sup' | 'train';
 const TAB_NAMES: Record<CardTab, string> = { orders: 'Orders', eco: 'Economy', mil: 'Military', def: 'Defence', sup: 'Support', train: 'Train' };
-const ROLE_TAB: Record<string, CardTab> = { dropoff: 'eco', supply: 'eco', farm: 'eco', gather: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
+const ROLE_TAB: Record<string, CardTab> = { storage: 'eco', dropoff: 'eco', supply: 'eco', farm: 'eco', gather: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
 let cardTab: CardTab = 'orders'; let tabCtx = '';
 /** Which tabs the command card offers for the current selection. Training from anywhere is always there. */
 function cardTabs(): CardTab[] {

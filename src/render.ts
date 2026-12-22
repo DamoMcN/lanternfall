@@ -177,7 +177,9 @@ export class Renderer {
     const g = this.g; const d = this.darkImg.data, gl = this.glowImg.data;
     const lp = g.players[g.human].faction === 'L';
     for (let i = 0; i < N * N; i++) {
-      const e = g.eff[i], dk = g.darkG[i]; const exp = g.explored[i];
+      // land you can't see right now shows only your own light, never an enemy's (explore, find them, leave: their light is gone)
+      const seen = g.vis[i]; const own = seen ? g.eff[i] : Math.min(g.eff[i], g.lightMine[i]); const memo = seen ? 0 : g.memLight[i] * 0.5; // unseen land keeps a faint memory of how lit it was
+      const e = Math.max(own, memo), dk = g.darkG[i]; const exp = g.explored[i]; const remembered = memo > own;
       let a = 0.76 * (1 - e) + 0.06; // world darkness
       let r = 6, gg = 6, b = 20;
       if (dk > 0.1) { r = 5; gg = 5; b = 6; }
@@ -189,7 +191,7 @@ export class Renderer {
       // the Gloam (the Taken) see their own dark as a faint cold pallor instead of warm lamplight
       const lure = !lp && !aur && exp && dk > 0.1 && e < 0.3;
       const glowA = lure ? dk * 0.1 : exp ? e * (lp ? 0.22 : 0.2) : 0;
-      gl[k] = aur ? 120 : lure ? 150 : 255; gl[k + 1] = aur ? 230 : lure ? 155 : 160; gl[k + 2] = aur ? 190 : lure ? 165 : 70; gl[k + 3] = glowA * 255;
+      gl[k] = aur ? 120 : lure ? 150 : remembered ? 200 : 255; gl[k + 1] = aur ? 230 : lure ? 155 : remembered ? 165 : 160; gl[k + 2] = aur ? 190 : lure ? 165 : remembered ? 130 : 70; gl[k + 3] = glowA * 255 * (remembered ? 0.7 : 1);
     }
     this.darkCtx.putImageData(this.darkImg, 0, 0); this.glowCtx.putImageData(this.glowImg, 0, 0);
   }
@@ -575,7 +577,10 @@ export class Renderer {
   }
 
   // buildings --------------------------------------------------------
-  drawBuilding(e: Ent) { const prev = this.ctx; try { this.drawBuilding0(e); } finally { this.ctx = prev; } }
+  /** An enemy building you can't see right now is drawn as last seen: no flicker or animation. */
+  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; this.frozenB = frozen; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; this.frozenB = false; } }
+  /** true while drawing an unseen enemy building: live-only extras (work effects, superweapon charge) are skipped */
+  frozenB = false;
   drawBuilding0(e: Ent) {
     let c = this.ctx; const z = this.cam.zoom, b = e.b!; const f = this.g.players[e.owner].faction; const pal = PAL[f];
     const s = e.size!;
@@ -631,13 +636,13 @@ export class Renderer {
       drawGloamBldg(c, e.key, cx, cy, s, z, prog, { t: this.t + e.id * 0.37, lv: e.level || 1, up: (k: string) => this.g.hasUpg(e, k), charge: e.charge || 0, built: !!e.built });
       c.filter = 'none';
     }
-    if (e.built && e.working) this.drawWorkFx(e, p);
+    if (e.built && e.working && !this.frozenB) this.drawWorkFx(e, p);
     if (e.built && e.noRoom && e.owner === this.g.human) { const [hx, hy] = p(e.x, e.y, h + 26); c.font = `${Math.max(9, 11 * z)}px serif`; c.textAlign = 'center'; c.fillStyle = 'rgba(21,16,12,0.8)'; c.fillRect(hx - 38 * z, hy - 11 * z, 76 * z, 14 * z); c.fillStyle = '#f2c777'; c.fillText('No room: build housing', hx, hy); c.textAlign = 'start'; }
     if (!e.built) { // scaffolding
       c.strokeStyle = 'rgba(200,180,140,0.7)'; c.lineWidth = 1 * z;
       for (let k = 0; k < 4; k++) { const [ax, ay] = p(x0 + k * (x1 - x0) / 3, y1, 0), [bx, by] = p(x0 + k * (x1 - x0) / 3, y1, H); c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); }
     }
-    if (b.super && e.built) { // charge indicator
+    if (b.super && e.built && !this.frozenB) { // charge indicator (hidden on unseen enemy buildings: it would leak their charge)
       const [cx, cy] = p(e.x, e.y, H + 30); const ch = e.charge! / 180;
       c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 5 * z; c.beginPath(); c.arc(cx, cy, 10 * z, 0, Math.PI * 2); c.stroke();
       c.strokeStyle = ch >= 1 ? (f === 'L' ? '#fff2a0' : '#e0a0ff') : pal.light; c.lineWidth = 3 * z; c.beginPath(); c.arc(cx, cy, 10 * z, -Math.PI / 2, -Math.PI / 2 + ch * Math.PI * 2); c.stroke();
@@ -987,7 +992,7 @@ export class Renderer {
       if (e.kind === 'unit') {
         if (e.owner !== g.human && (!g.vis[ti] || e.hid)) {
           // an enemy lantern still shows as a faint glow through the fog: you know something is there, not how many
-          if (isP(e.owner) && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
+          if (isP(e.owner) && e.glow && g.hasLantern(e) && g.lanternK(e) > 0 && !g.vis[ti]) { const [gx, gy] = this.cam.toScreen(Math.floor(e.x / 6) * 6 + 3, Math.floor(e.y / 6) * 6 + 3, 0); this.glowAt(gx, gy - 20 * z, (g.lanternK(e) > 0.5 ? 40 : 18), 'amber', 0.35); }
           continue;
         }
         const f = isP(e.owner) ? g.players[e.owner].faction : 'N'; const air = e.u!.domain === 'air';
@@ -998,7 +1003,7 @@ export class Renderer {
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
-      } else if (e.kind === 'bldg' && e.built && g.explored[ti]) {
+      } else if (e.kind === 'bldg' && e.built && g.explored[ti] && (e.owner === g.human || g.vis[ti] || e.glow || !isP(e.owner))) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
         if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);

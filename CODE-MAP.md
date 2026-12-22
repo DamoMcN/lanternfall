@@ -39,7 +39,7 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - Fields: `Ent.morale, nerve, routT, routKind ('desert'|...), rallyCd, flankMorale`.
 
 **Sanity / comfort / food**
-- `sanityTick` (every 0.5s), `comfortAt`, `breakdown`; comfort buildings are `role: 'comfort' | 'comfort2' | 'comfort3'` (Tavern, Chapel, Hearth Hall) plus the HQ Common Room (Hearth Annex upgrade).
+- `sanityTick` (every 0.5s), `comfortAt`, `breakdown`; comfort buildings are `role: 'comfort' | 'comfort2' | 'comfort3'` (Tavern, Chapel, Hearth Hall) plus the HQ Common Room (Comfort Module upgrade, key `annex`).
 - Numbers: `Game.tune` (dark, ally, edge, scaleDiv, lostA/B, turnA/B, reset, commons, annex...). Comfort strength/radius for tavern/chapel/hall are hard-coded inside `comfortAt`; their descriptions in `data.ts` must match. Comfort total caps at 3.2.
 - Food: farm `+0.45/s`, people eat `0.03/s` each (`Player.food/foodRate`). Drain scales with `supply / tune.scaleDiv`. Breakdown outcomes: lasting trait, lost (desert), or becomes a Taken (`tkhusk`).
 
@@ -56,8 +56,16 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - `lanternK` (open 1, hooded 0.4, out 0), `setLantern`; stealth feeds `computeLight`/`computeVis` and enemy acquisition in `findTarget`. Field `Ent.lmode`.
 
 **Light, fog, vision**
-- `computeLight` (light/dark field `eff[]`), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
+- `computeLight` (light/dark field `eff[]`; `lightMine[]` = light from the human's own sources only), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
+- Enemy light is not remembered: `updateOverlays` lights a tile from `eff` only while it is currently seen (`vis`), otherwise from `min(eff, lightMine)`. Enemy lit buildings and lantern units glow in unseen land only when `Ent.glow` (16-tile / Extended Tower rule, set in `computeVis`). Enemy buildings still show (drawn frozen: `drawBuilding` sets `this.t = 0` for unseen enemy buildings), units never do; `Renderer.frozenB` hides their work effects and superweapon charge ring. Still live while unseen: level, upgrades, construction stage, and buildings built or destroyed out of sight (no last-seen snapshot yet). `memLight[]` (set in `computeVis` for tiles in view) is drawn at half strength in a muted tone on unseen land as a memory of how lit it was.
 - Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit land uses the Sandbox reveal look (merged, PR 28).
+
+**HQ module effects (2026-12-22)** (module slots/art are PR 39; effects are in `game.ts`, numbers in `Game.tune`: extSight, senseBase/senseExt, housing, foodMod, wardR/wardHp/wardSan/wardSanBelow, armoury)
+- `hqMods` / `refreshMods()` / `hqMod(owner, key)`: which modules each player's HQ has finished, indexed by owner id 0-4 (AIs can be 1, 3, 4; refreshed every slow tick and in `finishImprove`). `computeVis` looks up Extended Tower halls once per call (`extHalls`).
+- Extended Tower (`extended`): HQ sight +5 in `computeVis`; enemy lantern glow range. `Ent.glow` is set in `computeVis` for unseen enemy lantern units within `senseBase` (16) of any of your units/buildings, or `senseExt` (32) of an HQ with the module; `render.ts` draws the faint amber glow only when `e.glow`.
+- Housing (`housing`): +5 supply in `recalcSupply`. Food (`food`): +0.25/s, added to the farm count in `sanityTick` (the HQ still counts as a comfort building).
+- Infirmary Module (`ward`): `nearWard(e)` (within `wardR`=10 of that HQ): double health regen in the light (slowTick) and +0.6 sanity restore below 60 sanity (`comfortAt`, added after the normal 3.2 comfort cap, so only the ward goes above it).
+- Armoury (`armoury`): barracks production speed x1.15 (production tick). Storage limits (Damon, 2026-12-22): `Game.storeCap[owner]` = `tune.storeBase` 1000 + `storeAdd` 1000 per built Storehouse (the `cistern` building renamed Storehouse, `role:'storage'`, still a drop-off; no oil role or Refinery upgrade any more; the AI builds one near a seep like it used to build the cistern) + `storeMod` 500 per HQ Storage Module; computed in `refreshMods`, enforced by `clampRes()` every update (overflow is lost; sandbox human is exempt). HUD shows `x / cap` (red when full).
 
 **Economy / metal / HQ levels / barracks lines**
 - `train`, `queueImprove`, `finishImprove`, `itemCost`, `recalcSupply`, `syncHqLevel`, `doGather/doReturn`.
