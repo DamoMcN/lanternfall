@@ -590,8 +590,8 @@ export class Renderer {
     const wall = flash ? '#fff' : f === 'L' ? (e.key === 'foundry' || e.key === 'sunforge' ? '#6a5a4a' : '#7a5a3a') : '#2e1e40';
     const wallR = flash ? '#ddd' : f === 'L' ? shade(e.key === 'foundry' || e.key === 'sunforge' ? '#6a5a4a' : '#7a5a3a', 0.7) : '#22162e';
     // shadow
-    c.fillStyle = 'rgba(0,0,0,0.35)'; const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
-    c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill();
+    if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
+    c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); } // ink style: no dark footprint diamond under buildings (Damon 2026-12-22)
     if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)

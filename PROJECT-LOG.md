@@ -331,3 +331,8 @@ Template:
 - Decided: trace his sketches closely; parts overlap so nothing floats (standing drawing rule saved to memory).
 - Shipped: LP3 block appended to src/art/ink.js and INK_L.lamppost now picks pole I/II/III by level (lamppost was already in LEVELLED). Same branch as the distinct buildings (PR 37). Sources in concept-art/ink-ember/lamppole.
 
+### 2026-12-22 Scale pass and ground marks (PR 37)
+- Asked (Damon, pins on a screenshot): some new buildings too big or small; remove the black marks under buildings.
+- Decided: per-building scale factors in an art block (barracks 1.15, stables 0.9, foundry 0.78, sunforge 0.65, footprints unchanged); strip the hatch ground-shadow ellipses from all building art; skip the dark footprint diamond in ink style (render.ts, drawBuilding shadow).
+- Shipped: pushed to PR 37. Classic art style keeps the diamond.
+
