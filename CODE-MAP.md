@@ -103,10 +103,11 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 
 ## Art pipeline
 - `sprites.ts`: `sprite(f, key, lvl, px)` caches an SVG-rendered canvas; `hasArt`; palettes `INKW_PAL` etc.; `UP_ART` reuses art for level 2/3 units; `LEVELLED` buildings get per-level art; `autoInk` inks anything without hand art. Faction codes: `L` Watch/Lamplighters, `G` Gloam, `S` Saints.
-- `art/ink.js` (`INK_L`, `INK_G`, hand-inked, current style; the Watch cottage has three levels: hovel, two-family house, communal longhouse for several families, `CMN.cottage`), `watch.js`/`taken.js` (older SVG sets). Sources and generators live in the shared folder `concept-art/ink-ember/` (not in repo).
+- `art/ink.js` (`INK_L`, `INK_G`, hand-inked, current style; lamp post levels I-III come from the `LP3` block at the end of the file (Damon's sketches); a block before it overrides barracks, stables, infirmary, tavern, chapel, hearthhall, cistern (storehouse look), dockyard, aerie (Dye Works), foundry and sunforge with the distinct 2026-12-22 designs; the Watch cottage has three levels: hovel, two-family house, communal longhouse for several families, `CMN.cottage`), `watch.js`/`taken.js` (older SVG sets). Sources and generators live in the shared folder `concept-art/ink-ember/` (not in repo).
 - Add art: put an SVG string in the right export keyed by unit/building key; if missing, `autoInk` or `drawShape` (classic) fills in. `SETTINGS.style='classic'` skips Ink.
 
 ## Tests / tools
 - Build: `node build.mjs` (writes `dist/index.html`). Type check: `npx tsc --noEmit`. No unit test suite.
 - `tools/sim.mjs <L|G> <minutes> <difficulty>`: headless full-match sim through `window.__lw` (loads `dist/index.html`). Others: `ui.mjs` (UI), `shot.mjs` (screenshot), `fps.mjs`/`prof.mjs`/`rprof.mjs` (perf), `flow.mjs`, `vis.mjs`, `fx.mjs`, `diag.mjs`.
 - Gotcha: scripts hard-code `/home/user/lw/dist/index.html` and `/usr/bin/google-chrome`; edit the paths first.
+- `render.ts` `drawGroundWear` (ink style only): worn grass patch plus soft cast shadow hugging the base of each building, called from the building draw in place of the old dark footprint diamond. `drawFarmPlot` gives the farm a square worn-earth plot over its full footprint. Classic style keeps the diamond.

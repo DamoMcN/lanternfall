@@ -29,7 +29,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Next
 - Systems build steps 2-7 (people basics, morale, lantern modes, wounded/medics, economy, sanity) [[systems-build]]
-- Ink & Ember: redraw the rest of the Watch and Taken rosters and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
+- Ink & Ember: Watch buildings redrawn distinct (PR open); HQ tower modules and cistern storage-limit gameplay still to do. Redraw the rest of the Taken roster and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
 - Ink & Ember: hand-draw the Taken roster and the Candle Saints; modular add-ons for every building (pick add-ons and effects with Damon)
 - Steam build: achievements, cloud saves, signed installer (near the end)
 - AI learns to use firebreaks

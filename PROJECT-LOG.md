@@ -319,3 +319,20 @@ Template:
 - Decided: merged as-is (fast-forward onto main) with the reviewer's fix (damage ledger counts damage after armour).
 - Shipped: main updated, play link https://claude.ai/artifact/3MueTbMQ1i9kRFksav7nKV, exports lanternfall-ai-targeting-2026-12-21.html and Lanternfall-ai-targeting-2026-12-21-win64.zip in /mnt/project-files/exports/.
 - Known: AI enemy picks rarely change (closeness + stickiness); tune if FFA feels static.
+
+### 2026-12-22 Distinct Watch buildings
+- Asked (Damon): the non-housing Watch buildings all looked alike; redraw them far more distinct (housing unchanged), mockups first. He liked the sheet, asked for the Aerie to be a kite-making building (Dye Works, after several rejected rounds), roof gaps filled, and the Cistern to be a storehouse for storage limits.
+- Decided: one silhouette and material per building (palisade fort barracks, ochre barn stables, white hospice infirmary, leaning 3-storey tavern, needle-spire chapel, turf longhall, crate storehouse for the cistern key, ship-slip dockyard, dye works aerie with kite red and cream cloth, black forge foundry, brass mirror sunforge). Kept the same data keys so no gameplay changes.
+- Shipped: art block appended to src/art/ink.js (Object.assign over INK_L), branch claude/distinct-watch-buildings. Build and tsc clean, test match shows all buildings with no page errors. HQ, lamp post, watchtower, cottage unchanged. Sources in concept-art/ink-ember/distinct, aerie8.
+- Known: art block is appended, not generated (mkink.mjs does not include it). The cistern key now looks like a storehouse; its gameplay (storage limits) is Damon's intent but not changed here.
+
+### 2026-12-22 Lamp pole levels from Damon's sketches
+- Asked (Damon): lamp poles I and III drawn by him, a middle ground for II; metal hats and skirts, pole I all wood; thinner posts, joined parts, III taller, II its own look.
+- Decided: trace his sketches closely; parts overlap so nothing floats (standing drawing rule saved to memory).
+- Shipped: LP3 block appended to src/art/ink.js and INK_L.lamppost now picks pole I/II/III by level (lamppost was already in LEVELLED). Same branch as the distinct buildings (PR 37). Sources in concept-art/ink-ember/lamppole.
+
+### 2026-12-22 Scale pass and ground marks (PR 37)
+- Asked (Damon, pins on a screenshot): some new buildings too big or small; remove the black marks under buildings.
+- Decided: per-building scale factors in an art block (barracks 1.15, stables 0.9, foundry 0.78, sunforge 0.65, footprints unchanged); strip the hatch ground-shadow ellipses from all building art; skip the dark footprint diamond in ink style (render.ts, drawBuilding shadow).
+- Shipped: pushed to PR 37. Classic art style keeps the diamond.
+
