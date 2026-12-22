@@ -406,3 +406,8 @@ Template:
 - **Tested:** type check and build clean; a 22-minute 4-player Hard match on Large with no errors and resources never above the storage cap (AIs built Storehouses late and reached 2000); picking with 0 px error at all four angles, drag and click select, minimap clicks; Q/E don't clash with any command card key (Explore is now C); screenshots of cliffs, trees and the HQ with modules at every angle in /mnt/project-files/reviews/combined/.
 - **Shipped:** all six PRs on main; export lanternfall-combined-2026-12-22.html + Lanternfall-combined-2026-12-22-win64.zip; play link updated.
 - **Open:** AI never buys HQ modules; enemy buildings out of sight still show live level/upgrades/construction (no last-seen snapshot yet); a stray branch `claude/map-cliffs-ramps` (same fix commit as PR 36) can be deleted.
+
+## 2026-12-22 13:30: Shrink the lamp posts (v0.5.1)
+- **Asked:** Damon (screenshot): lamp posts from PR 37 are far too big, "these should be much smaller".
+- **Decided:** lamp post sprite scale 0.36 to 0.16 (about unit height, level III a bit taller), and the glow moved down onto the lamp head with a smaller radius, so the light blob stays in proportion. Gameplay light radius is unchanged.
+- **Shipped:** PR on `claude/project-thread-a9ct2f` (`LAMP_SC` in `render.ts`, CODE-MAP updated). Before/after in `/mnt/project-files/lamp-fix/`.
