@@ -177,7 +177,8 @@ export class Renderer {
     const g = this.g; const d = this.darkImg.data, gl = this.glowImg.data;
     const lp = g.players[g.human].faction === 'L';
     for (let i = 0; i < N * N; i++) {
-      const e = g.eff[i], dk = g.darkG[i]; const exp = g.explored[i];
+      // land you can't see right now shows only your own light, never an enemy's (explore, find them, leave: their light is gone)
+      const e = g.vis[i] ? g.eff[i] : Math.min(g.eff[i], g.lightMine[i]), dk = g.darkG[i]; const exp = g.explored[i];
       let a = 0.76 * (1 - e) + 0.06; // world darkness
       let r = 6, gg = 6, b = 20;
       if (dk > 0.1) { r = 5; gg = 5; b = 6; }
@@ -998,7 +999,7 @@ export class Renderer {
         else if (e.key === 'leviathan') this.glowAt(px, py - 30 * z, 60, 'teal', 0.4);
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
-      } else if (e.kind === 'bldg' && e.built && g.explored[ti]) {
+      } else if (e.kind === 'bldg' && e.built && g.explored[ti] && (e.owner === g.human || g.vis[ti] || e.glow || !isP(e.owner))) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
         if (f === 'L') { const lift = e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * 14 * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);

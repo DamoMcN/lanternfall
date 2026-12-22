@@ -56,7 +56,8 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 - `lanternK` (open 1, hooded 0.4, out 0), `setLantern`; stealth feeds `computeLight`/`computeVis` and enemy acquisition in `findTarget`. Field `Ent.lmode`.
 
 **Light, fog, vision**
-- `computeLight` (light/dark field `eff[]`), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
+- `computeLight` (light/dark field `eff[]`; `lightMine[]` = light from the human's own sources only), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.
+- Enemy light is not remembered: `updateOverlays` lights a tile from `eff` only while it is currently seen (`vis`), otherwise from `min(eff, lightMine)`. Enemy lit buildings and lantern units glow in unseen land only when `Ent.glow` (16-tile / Extended Tower rule, set in `computeVis`). Enemy buildings themselves still show as last seen.
 - Gotcha: `reveal` (sandbox) fills vis+explored. Render side: `updateOverlays` and `gpu.ts` FOG shader; explored-but-unlit land uses the Sandbox reveal look (merged, PR 28).
 
 **HQ module effects (2026-12-22)** (module slots/art are PR 39; effects are in `game.ts`, numbers in `Game.tune`: extSight, senseBase/senseExt, housing, foodMod, wardR/wardHp/wardSan/wardSanBelow, armoury)

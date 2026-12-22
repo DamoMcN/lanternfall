@@ -357,3 +357,8 @@ Template:
 - Asked (Damon, in the art thread): the cistern is just for raising resource storage limits.
 - Decided: no separate Storehouse building. The existing `cistern` is renamed Storehouse, role 'storage', +1000 to each cap, still a worker drop-off; its old Refinery upgrade is gone. The AI builds it where it used to build the cistern.
 - Shipped: on PR 40.
+
+### 2026-12-22 Enemy light no longer remembered
+- Asked (Damon, with screenshot): after exploring an enemy base and leaving, its light stays visible.
+- Decided: in explored-but-unseen land, only your own light shows (`lightMine`); enemy light shows only while seen. Enemy lit buildings and lantern units keep a faint glow only under the 16-tile / Extended Tower rule. Buildings still appear as last seen.
+- Shipped: on PR 40.

@@ -54,6 +54,8 @@ export class Game {
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
+  /** Light from the human player's own sources only: explored-but-unseen land shows this, never enemy light. */
+  lightMine = new Float32Array(N * N);
   lightL = new Float32Array(N * N); darkG = new Float32Array(N * N); eff = new Float32Array(N * N);
   vis = new Uint8Array(N * N); explored = new Uint8Array(N * N);
   ents = new Map<number, Ent>(); list: Ent[] = []; projs: Proj[] = []; fx: Fx[] = []; zones: Zone[] = [];
@@ -757,7 +759,7 @@ export class Game {
   // light & darkness ------------------------------------------------
   computeLight() {
     this.visVersion++;
-    const L = this.lightL, D = this.darkG; L.fill(0); D.fill(0);
+    const L = this.lightL, D = this.darkG, M = this.lightMine; L.fill(0); D.fill(0); M.fill(0); const hum = this.human;
     const evL = this.event?.kind === 'eclipse' ? 0.78 : this.event?.kind === 'aurora' ? 1.35 : 1;
     const nightL = this.mut.endlessNight ? 0.75 : 1;
     const evD = this.event?.kind === 'eclipse' ? 1.3 : this.event?.kind === 'aurora' ? 0.8 : 1;
@@ -774,19 +776,19 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) stamp(L, e.x, e.y, e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)));
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
-        if (this.hasLantern(e)) { const lm = this.lanternK(e); if (lm > 0) stamp(L, e.x, e.y, this.lightOf(e) * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)), 0.9); }
+        if (this.hasLantern(e)) { const lm = this.lanternK(e); if (lm > 0) { const r = this.lightOf(e) * lm * evL * nightL * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r, 0.9); if (e.owner === hum) stamp(M, e.x, e.y, r, 0.9); } }
         if (e.u!.dark && (e.u!.dark >= 3)) stamp(D, e.x, e.y, e.u!.dark * evD, 0.9);
       } else if (e.kind === 'obj' && (e.objKind === 'lighthouse') && e.capOwner! >= 0) {
         const f = this.players[e.capOwner!].faction;
-        if (f === 'L') stamp(L, e.x, e.y, 12 * evL * nightL); else stamp(D, e.x, e.y, 12 * evD);
+        if (f === 'L') { stamp(L, e.x, e.y, 12 * evL * nightL); if (e.capOwner === hum) stamp(M, e.x, e.y, 12 * evL * nightL); } else stamp(D, e.x, e.y, 12 * evD);
       }
     }
     for (const z of this.zones) {
-      if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') stamp(L, z.x, z.y, z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4, 1);
+      if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') { const zr = z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4; stamp(L, z.x, z.y, zr, 1); if (z.owner === hum) stamp(M, z.x, z.y, zr, 1); }
       if (z.kind === 'swallow' || z.kind === 'vortex') stamp(D, z.x, z.y, z.r + 2, 1);
     }
     for (const i of this.burning) stamp(L, (i % N) + 0.5, ((i / N) | 0) + 0.5, 3.2, 0.85);
@@ -825,6 +827,15 @@ export class Game {
         if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
         t.glow = g;
       }
+    }
+    // lit enemy buildings follow the same rule: their halo shows in unseen land only within senseBase of your stuff, or senseExt of an Extended Tower
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner)) continue;
+      t.glow = false;
+      if (!t.built || !t.b!.light || vis[this.tileOf(t.x, t.y)]) continue;
+      let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
+      if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
+      t.glow = g;
     }
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
