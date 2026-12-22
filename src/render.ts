@@ -56,6 +56,20 @@ export class Camera {
     for (let i = 0; i < 14 && hi > lo; i++) { const s = (lo + hi) / 2; if (f(s) < 0) lo = s; else hi = s; }
     const s = (lo + hi) / 2; return this.unrotate((s + c) / 2, (s - c) / 2);
   }
+  /** The cliff bands of the map (set with surf). */
+  cliff: Uint8Array | null = null;
+  /** True when a cliff band with higher ground behind it (nearer the viewer) stands between a map point and the camera, so the wall should cover it.
+   *  The cliff faces are a gentle slope plus shading, so the ground itself never hides anyone; this walks the same screen column toward the viewer instead. */
+  hiddenByTerrain(wx: number, wy: number) {
+    const sf = this.surf, cl = this.cliff; if (!sf || !cl) return false;
+    const [u, v] = this.rotate(wx, wy), c = u - v, s0 = u + v, h0 = sf.height(wx, wy); let inBand = false;
+    for (let k = 1; k <= 12; k++) {
+      const s = s0 + k * 0.5, [qx, qy] = this.unrotate((s + c) / 2, (s - c) / 2); if (qx < 0 || qy < 0 || qx >= N || qy >= N) return false;
+      if (cl[(qy | 0) * N + (qx | 0)]) { inBand = true; continue; }
+      if (inBand) return sf.height(qx, qy) > h0 + 0.3; // out the far side of the band: a wall only if that side is higher than the unit
+    }
+    return false;
+  }
   centerOn(wx: number, wy: number) { const [u, v] = this.rotate(wx, wy); this.x = (u - v) * TW / 2; this.y = (u + v) * TH / 2; }
   /** Turn the view a quarter turn (+1 clockwise, -1 anticlockwise); step() animates it. */
   turn(dir: number) { this.rot += dir; }
@@ -93,6 +107,7 @@ export class Renderer {
   t = 0; rain: { x: number; y: number; s: number }[] = []; fogBlobs: { x: number; y: number; r: number; v: number }[] = [];
   motes: { x: number; y: number; z: number; t: number; c: string }[] = [];
   glowSprites: Record<string, HTMLCanvasElement> = {};
+  hiddenIds = new Set<number>(); // units this frame that a cliff face covers
   selection = new Set<number>(); hover: Ent | null = null;
   placing: { key: string; tx: number; ty: number; ok: boolean } | null = null;
   targeting: string | null = null; fbStart: number[] | null = null; fbInfo: { len: number; reach: number; x: number; y: number } | null = null; mouseWorld = [0, 0]; dragBox: number[] | null = null;
@@ -118,7 +133,7 @@ export class Renderer {
       const wm = document.createElement('canvas'); wm.width = wm.height = N; const wx = wm.getContext('2d')!; const wi = wx.createImageData(N, N);
       for (let i = 0; i < N * N; i++) { const t = g.terrain[i]; const v = t === T_WATER ? 255 : t === T_SHALLOW ? 150 : 0; wi.data[i * 4] = wi.data[i * 4 + 1] = wi.data[i * 4 + 2] = v; wi.data[i * 4 + 3] = 255; }
       wx.putImageData(wi, 0, 0);
-      gp.init(g.surf, canvas, this.tex, this.dark, this.glow, this.glowSprites, wm).then(() => { this.gpu = gp; this.cam.surf = g.surf; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
+      gp.init(g.surf, canvas, this.tex, this.dark, this.glow, this.glowSprites, wm).then(() => { this.gpu = gp; this.cam.surf = g.surf; this.cam.cliff = g.cliffMask; this.lastLightT = -1; }).catch(err => console.warn('WebGL layer unavailable, using canvas', err));
     }
   }
   makeGlow(kind: string) {
@@ -310,7 +325,7 @@ export class Renderer {
     // territory border hint and placement grid
     if (this.placing) this.drawPlacementGrid(minX, maxX, minY, maxY);
     // collect drawables
-    const draws: { d: number; f: () => void }[] = [];
+    const draws: { d: number; f: () => void }[] = []; this.hiddenIds.clear();
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const i = y * N + x;
       if (!g.explored[i]) continue;
@@ -331,7 +346,11 @@ export class Renderer {
         if (e.inInfirmary || e.carriedBy) continue; // inside the Infirmary or on a medic's back
         const air = e.u!.domain === 'air';
         const own = isP(e.owner) && e.key && hasArt(this.g.players[e.owner].faction, e.key);
-        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e) });
+        // behind a cliff face the ground hides the unit: others vanish, your own people stay as a faint ghost so you can find them
+        const behind = !air && this.cam.hiddenByTerrain(e.x, e.y);
+        if (behind) { this.hiddenIds.add(e.id); if (e.owner !== g.human) continue; }
+        const body = gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e);
+        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
         draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
@@ -340,6 +359,7 @@ export class Renderer {
     }
     for (const f of g.folk) { // townsfolk: small uncontrolled people around work and comfort buildings
       if (!inView(f as any)) continue; const ti = g.tileOf(f.x, f.y); if (f.owner !== g.human && !g.vis[ti]) continue; if (!g.explored[ti] || f.state === 'in') continue;
+      if (this.cam.hiddenByTerrain(f.x, f.y)) continue;
       draws.push({ d: this.cam.dep(f.x, f.y) + 0.55, f: gpu ? () => this.dynDraw('f' + f.id, f.x, f.y, 22, 40, 12, () => this.drawFolk(f)) : () => this.drawFolk(f) });
     }
     // formation rings: the safe area each of your bearers holds
@@ -394,7 +414,7 @@ export class Renderer {
     for (const e of g.list) {
       if (e.dead || !inView(e) || (e.kind !== 'unit' && e.kind !== 'bldg')) continue;
       const vis = e.owner === g.human || (g.vis[g.tileOf(e.x, e.y)] && !e.hid);
-      if (!vis) continue;
+      if (!vis || (this.hiddenIds.has(e.id) && e.owner !== g.human)) continue;
       const sel = this.selection.has(e.id);
       if (sel || e.hp < e.maxHp * 0.999 || this.hover === e) this.drawHpBar(e, sel);
       if (e.kind === 'unit' && e.rank) this.drawRank(e);
