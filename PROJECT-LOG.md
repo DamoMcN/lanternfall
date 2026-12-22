@@ -336,3 +336,8 @@ Template:
 - Decided: per-building scale factors in an art block (barracks 1.15, stables 0.9, foundry 0.78, sunforge 0.65, footprints unchanged); strip the hatch ground-shadow ellipses from all building art; skip the dark footprint diamond in ink style (render.ts, drawBuilding shadow).
 - Shipped: pushed to PR 37. Classic art style keeps the diamond.
 
+
+### 2026-12-22 Review of merged PR 37 (building art, ground wear) (Opus reviewer)
+- Asked (coordinator): check the final PR 37 state on main (scale, hatch and diamond removal, worn grass and shadows, farm plot, flags) and fix anything broken in a follow-up PR.
+- Decided: everything renders and selection/placement still read clearly without the diamond. One perf fix: `drawGroundWear` built two radial gradients per building every frame (~0.23 ms each headless, ~23 ms for 100 buildings on screen); now cached per look (`drawGroundWearCached`, 0.007 ms each). Also moved a misplaced doc comment back onto `drawBldgArt`.
+- Shipped: follow-up PR on branch claude/ground-wear-cache. 10-minute 3-AI headless match, no errors.

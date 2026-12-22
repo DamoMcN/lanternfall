@@ -593,7 +593,7 @@ export class Renderer {
     const [a1, a2] = p(x0, y0), [b1, b2] = p(x1 + 0.4, y0), [c1, c2] = p(x1 + 0.4, y1 + 0.4), [d1, d2] = p(x0, y1);
     if (!ink()) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.moveTo(a1, a2); c.lineTo(b1, b2); c.lineTo(c1, c2); c.lineTo(d1, d2); c.fill(); }
     else if (e.key === 'farm') { const q = [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)], mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2 - (q[2][1] - q[0][1]) * 0.1, k = 0.7, sq = q.map(v => [mx + (v[0] - mx) * k, my + (v[1] - my) * k]); this.drawFarmPlot(c, sq[0], sq[1], sq[2], sq[3], tx * 31 + ty * 17); }
-    else this.drawGroundWear(c, this.cam.toScreen(e.x, e.y)[0], this.cam.toScreen(e.x, e.y)[1] + (e.size === 1 ? 0 : 3 * e.size! + 0.66 * e.size!) * this.cam.zoom - (c2 - a2) * 0.02, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
+    else this.drawGroundWearCached(c, this.cam.toScreen(e.x, e.y)[0], this.cam.toScreen(e.x, e.y)[1] + (e.size === 1 ? 0 : 3 * e.size! + 0.66 * e.size!) * this.cam.zoom - (c2 - a2) * 0.02, (b1 - d1) / 2 * 0.6, (c2 - a2) / 2 * 0.4, tx * 31 + ty * 17, !e.built ? 0.6 : 1); // ink style: worn grass patch + soft shadow instead of a dark diamond (Damon 2026-12-22)
     if (this.drawBldgArt(e, f, prog, flash)) { if (this.gpu) c = this.ctx = this.mainCtx; if (s === 1) { this.drawLevel(e, f, p(e.x, e.y, 0)); return; } }
     else if (s === 1) { if (b.role === 'tower') this.drawTower(e, f, pal, prog); else this.drawSpire(e, f, pal, prog); this.drawLevel(e, f, p(e.x, e.y, 0)); return; }
     // walls: left face (x0,y1)->(x1,y1), right face (x1,y0)->(x1,y1)
@@ -655,7 +655,6 @@ export class Renderer {
     else if (e.key === 'lumbercamp') { const [lx, ly] = p(e.x + s * 0.3, e.y + s * 0.3, 0); for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#d9b878', 0.85 * (1 - ph)); c.fillRect(lx + (k - 1) * 7 * z + ph * 6 * z, ly - (4 + Math.sin(ph * Math.PI) * 12) * z, 2.2 * z, 1.4 * z); } }
   }
   bldgPx(e: Ent) { return Math.min(720, 160 * (e.size || 1)); }
-  /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
   /** Ink style: the farm sits on a square plot of worn earth covering its whole footprint, with grass tufts along the edge. */
   drawFarmPlot(c: CanvasRenderingContext2D, A: number[], B: number[], C: number[], D: number[], seed: number) {
     const rnd = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -667,6 +666,17 @@ export class Renderer {
     const edges = [[A, B], [B, C], [C, D], [D, A]];
     for (let e = 0; e < 4; e++) for (let i = 0; i < 9; i++) { const q = L(edges[e][0], edges[e][1], (i + rnd(e * 9 + i)) / 9); const h = Math.abs(B[0] - A[0]) * 0.035; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0] - h * 0.3, q[1] - h); c.moveTo(q[0], q[1]); c.lineTo(q[0] + h * 0.35, q[1] - h * 0.9); c.stroke(); }
     c.restore();
+  }
+  /** Cached version of drawGroundWear: the gradients cost ~0.2 ms per building per frame, so each look (size, seed, built) is drawn once at zoom 1 and blitted scaled. */
+  wearCache = new Map<string, { cv: HTMLCanvasElement; r: number }>();
+  drawGroundWearCached(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, seed: number, k: number) {
+    const z = this.cam.zoom, R = Math.max(4, Math.round(rx / z)), RY = Math.max(2, Math.round(ry / z)), sd = ((seed % 6) + 6) % 6;
+    const key = R + '|' + RY + '|' + sd + '|' + k; let w = this.wearCache.get(key);
+    if (!w) {
+      const S = 2, half = Math.ceil(R * 1.4) + 2, cv = document.createElement('canvas'); cv.width = cv.height = half * 2 * S;
+      const cc = cv.getContext('2d')!; cc.scale(S, S); this.drawGroundWear(cc, half, half, R, RY, sd, k); w = { cv, r: half }; this.wearCache.set(key, w);
+    }
+    const sc = rx / R; c.drawImage(w.cv, cx - w.r * sc, cy - w.r * sc, w.r * 2 * sc, w.r * 2 * sc);
   }
   /** Ink style ground under a building: trampled/worn grass patch with a few tufts, then a soft cast shadow offset away from the light. */
   drawGroundWear(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, seed: number, k: number) {
@@ -691,6 +701,7 @@ export class Renderer {
     sg.addColorStop(0, `rgba(10,8,4,${0.55 * k})`); sg.addColorStop(0.7, `rgba(10,8,4,${0.3 * k})`); sg.addColorStop(1, 'rgba(10,8,4,0)');
     c.fillStyle = sg; c.beginPath(); c.arc(0, 0, rx * 0.95, 0, Math.PI * 2); c.fill(); c.restore();
   }
+  /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
     if (isP(e.owner) && e.owner !== 0 && f === 'L') f = 'S';
     if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' && this.g.hasUpg(e, 'ballistae') ? 'ballistae' : ''); if (!spr) return false;
