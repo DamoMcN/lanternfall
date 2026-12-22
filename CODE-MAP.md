@@ -16,6 +16,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 | `src/render.ts` | All canvas drawing (`Renderer.draw()`), `drawShape()` for classic unit art, `bldgPic/unitPic` for UI portraits. |
 | `src/gpu.ts` | PixiJS layer (ground, fog/darkness shaders, glows). `?canvas` turns it off. |
 | `src/sprites.ts` + `src/art/*.js` | Ink & Ember SVG art pipeline (`ink.js` new, `watch.js` / `taken.js` older). |
+| `src/art/inkprops.ts` | Ink & Ember trees: `drawPine(c, kind, burning)` (kinds 0-1 pines, 2 round oak), called from `render.ts` `drawTree` when the ink style is on (sprite keys `tree_p*`, which skip the automatic `inkOutline`). Rocks keep the original art. Classic style keeps the old triangle trees. |
 | `src/gloam.ts` | Hand-drawn Gloam shapes (`drawGloam`, `drawGloamBldg`). |
 | `src/main.ts` | Menus, HUD, input, command card, building windows, game loop. `window.__lw` exposes game/AI for tests. |
 | `src/menu.ts` | Menu screens, `SETTINGS` (gfx, `style: 'ink'|'classic'`). |

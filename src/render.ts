@@ -1,4 +1,5 @@
 // Isometric canvas renderer
+import { drawPine } from './art/inkprops';
 import { Game, Ent, Order, Folk, isP } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
@@ -460,16 +461,17 @@ export class Renderer {
   sprites: Record<string, { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }> = {};
   sprite(key: string, w: number, h: number, ax: number, ay: number, fn: (c: CanvasRenderingContext2D) => void) {
     if (ink()) key += '~i'; let sp = this.sprites[key];
-    if (!sp) { let cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d')!; c.scale(2, 2); c.translate(ax, ay); fn(c); if (ink() && /^(tree|rock)/.test(key)) cv = inkOutline(cv); sp = this.sprites[key] = { c: cv, ax, ay, w, h }; }
+    if (!sp) { let cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d')!; c.scale(2, 2); c.translate(ax, ay); fn(c); if (ink() && /^(tree|rock)/.test(key) && !key.startsWith('tree_p') && !key.startsWith('rock_p')) cv = inkOutline(cv); sp = this.sprites[key] = { c: cv, ax, ay, w, h }; }
     return sp;
   }
   blit(sp: { c: HTMLCanvasElement; ax: number; ay: number; w: number; h: number }, px: number, py: number, sc: number) { this.ctx.drawImage(sp.c, px - sp.ax * sc, py - sp.ay * sc, sp.w * sc, sp.h * sc); }
   drawTree(x: number, y: number, i: number, wood: number) {
     const z = this.cam.zoom; const d = this.g.deco[i];
-    const [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
+    let [px, py] = this.cam.toScreen(x + 0.5, y + 0.5);
+    if (ink()) { px += ((d >> 3) % 9 - 4) * 0.9 * z; py += ((d >> 5) % 5 - 2) * 0.8 * z; } // ink pines: nudge off the tile grid so forests read as a mass, not planted rows
     const sc = z * (0.75 + (d % 5) * 0.08) * (0.5 + 0.5 * Math.min(1, wood / 100));
     const burning = this.g.fire[i] > 0; const kind = d % 3;
-    const sp = this.sprite('tree' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => {
+    const sp = ink() ? this.sprite('tree_p' + kind + (burning ? 'b' : ''), 60, 96, 30, 88, c => drawPine(c, kind, burning)) : this.sprite('tree' + kind + (burning ? 'b' : ''), 40, 64, 20, 58, c => {
       const base = burning ? '#3a2a1a' : ink() ? ['#2f6a2a', '#3f7a2c', '#2c5e3a'][kind] : kind === 0 ? '#1e4a34' : kind === 1 ? '#24502e' : '#2a4a3c';
       const hi = burning ? '#5a3a1a' : ink() ? ['#4f9a38', '#62a83c', '#468a4c'][kind] : kind === 0 ? '#2e6a48' : kind === 1 ? '#3a7040' : '#3c6a56';
       c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2); c.fill();

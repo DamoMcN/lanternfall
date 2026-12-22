@@ -8,6 +8,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Waiting for review
 - Camera: Q/E turn the view in 4 quarter turns (minimap, picking, depth sort follow); units behind a cliff wall are hidden (stacked on PR 36)
 - Map improvements: ramps through cliff bands, AI towers/lamps on high ground, ground detail (patches, tracks, logs)
+- Ink & Ember trees (inked pines and round oaks); Damon kept the original rocks; ground detail deferred
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
