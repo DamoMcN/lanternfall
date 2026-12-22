@@ -411,3 +411,8 @@ Template:
 - **Asked:** Damon: units beside the HQ had to path round an invisible square bigger than the drawn building; they should walk straight past, for all buildings.
 - **Decided and why:** kept `occ` as the full footprint (placement and line of fire need it) and added a `soft` mask for the empty corner tiles of footprints 3x3 and up, which ground units may cross. The diamond corners are where the art is narrowest, so this removes the worst detours without per-sprite masks.
 - **Shipped:** `src/game.ts` (`soft`, `placeBuilding`, `passGround`, `passWoods`), CODE-MAP.md. Typecheck and build clean, 4 minute AI match no errors. PR open, not merged.
+## 2026-12-22 13:30: Shrink the lamp posts (v0.5.1)
+- **Asked:** Damon (screenshot): lamp posts from PR 37 are far too big, "these should be much smaller".
+- **Decided:** lamp post sprite scale per level 0.16 / 0.25 / 0.36 (was 0.36 for all; Damon: level III should be about half a building), and the glow moved down onto the lamp head with a smaller radius, so the light blob stays in proportion. Gameplay light radius is unchanged.
+- **Shipped:** PR on `claude/project-thread-a9ct2f` (`LAMP_SC` in `render.ts`, CODE-MAP updated). Before/after in `/mnt/project-files/lamp-fix/`.
+- Also: Damon asked for the level I lamp post to build almost instantly: `time` 9 to 1.5 (data.ts).

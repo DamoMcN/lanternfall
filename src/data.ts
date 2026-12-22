@@ -151,7 +151,7 @@ const B = (d: Partial<BldgDef> & { key: string }): BldgDef => ({ name: d.key, fa
 
 addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, cost: { t: 450, o: 100 }, time: 90, light: 11, supply: 10, dropoff: true, role: 'hq', sight: 11,
   trains: ['wickling', 'scout', 'wick', 'tier2', 'tier3'], attack: { type: 'pierce', dmg: 14, range: 6.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Headquarters. Trains Wicklings, Lantern Scouts and your hero. Advance tiers here. Its built-in Common Room restores a little sanity to people nearby.' }));
-addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 9, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
+addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 1.5, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 5, light: 2.5, role: 'supply', desc: '+5 supply.' }));
 addB(B({ key: 'cistern', name: 'Storehouse', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'storage', desc: 'Raises the most timber, oil and metal you can hold by 1000 each (everyone starts with room for 1000). Workers can also drop resources here.' }));
 addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'lightbearer'], desc: 'Trains infantry, archers and bearers. Knights now come from the Stables.' }));

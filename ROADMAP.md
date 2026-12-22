@@ -48,6 +48,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- v0.5.1 (PR open, not merged): lamp posts shrunk to unit size, glow kept in proportion
 - Merged 2026-12-21 (PR 35): smarter AI targeting in free-for-all: weakest/threat/revenge/opportunism scoring instead of nearest
 - Merged 2026-12-21 (PRs 32-34): resource buildings + townsfolk + officer torches; cottage levels (hovel, two-family house, communal longhouse); 1-3 AI opponents with free-for-all or 2v2 teams
 - Ink & Ember art style, first pass (PR 14): Settings > Art style, 4 units + modular Beacon Hall hand-inked, ink-hatched darkness, paper grain
