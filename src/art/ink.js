@@ -855,3 +855,9 @@ INK_L.lamppost = (c, k, l = 1) => (l >= 3 ? LP3.three() : l === 2 ? LP3.two() : 
   const SC = { barracks: 1.15, stables: 0.9, foundry: 0.78, sunforge: 0.65 };
   for (const k in SC) { const fn = INK_L[k]; INK_L[k] = (c, kk, l, m) => `<g transform="translate(100 182) scale(${SC[k]}) translate(-100 -182)">${fn(c, kk, l, m)}</g>`; }
 }
+
+// No hatch scribble on the ground under buildings (Damon 2026-12-22): strip the ground-shadow ellipses from every building drawing.
+{
+  const BK = ['beacon', 'lamppost', 'cottage', 'cistern', 'barracks', 'stables', 'infirmary', 'farm', 'tavern', 'chapel', 'hearthhall', 'dockyard', 'aerie', 'foundry', 'watchtower', 'sunforge', 'lumbercamp', 'rendery', 'mine'];
+  for (const k of BK) { const fn = INK_L[k]; if (fn) INK_L[k] = (c, kk, l, m) => fn(c, kk, l, m).replace(/<ellipse[^>]*fill="url\(#hatch\)"[^>]*\/>/g, ''); }
+}
