@@ -406,3 +406,8 @@ Template:
 - **Tested:** type check and build clean; a 22-minute 4-player Hard match on Large with no errors and resources never above the storage cap (AIs built Storehouses late and reached 2000); picking with 0 px error at all four angles, drag and click select, minimap clicks; Q/E don't clash with any command card key (Explore is now C); screenshots of cliffs, trees and the HQ with modules at every angle in /mnt/project-files/reviews/combined/.
 - **Shipped:** all six PRs on main; export lanternfall-combined-2026-12-22.html + Lanternfall-combined-2026-12-22-win64.zip; play link updated.
 - **Open:** AI never buys HQ modules; enemy buildings out of sight still show live level/upgrades/construction (no last-seen snapshot yet); a stray branch `claude/map-cliffs-ramps` (same fix commit as PR 36) can be deleted.
+
+## 2026-12-22 13:45: Units getting stuck near buildings (Tester thread)
+- **Asked:** Damon: soldiers and wicklings get stuck between buildings (barracks, lamp posts, the HQ when training wicklings).
+- **Decided and why:** found three real jams in headless tests. (1) Two units walking into each other in a 1-tile lane shoved back and forth forever; they now step to opposite sides and slide past. (2) The push between a walking and a standing unit was reversed, so idle units acted like walls; standing units now step aside. (3) A crowd sharing one path corner shoved round its exact centre; corners now count as reached within half a tile. Also, regrowing trees could seal a worker into a pocket; regrowth now waits if a unit is within 2.5 tiles or it would close off an open tile.
+- **Shipped:** PR on branch claude/unit-unstick (not merged). Head-on lane test went from 0/10 through in 40 s to 10/10 in 5.5 s.
