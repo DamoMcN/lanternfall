@@ -11,7 +11,7 @@ export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
   // unit
-  u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; cd?: number; tgt?: number;
+  u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; pathWait?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o' | 'm'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep' | 'ore'; id: number; tile: number };
   fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
@@ -1143,7 +1143,8 @@ export class Game {
       if (this.inMap(nx, ny) && (e.u!.domain === 'air' || pass(this.tileOf(nx, ny)))) { e.x = nx; e.y = ny; e.moving = true; e.facing = Math.atan2(y - e.y, x - e.x); e.path = undefined; return; }
     }
     if (e.path && e.fGoal && Math.hypot(e.fGoal[0] - x, e.fGoal[1] - y) > 1.5) e.path = undefined;
-    if (!e.fGoal || !e.path || !e.path.length) { e.fGoal = [x, y]; if (e.path && !e.path.length) e.path = undefined; }
+    // keep an empty (failed) path so moveTo's re-route delay applies; clearing it made followers with an unreachable slot re-route every tick
+    if (!e.fGoal || !e.path || !e.path.length) e.fGoal = [x, y];
     this.moveTo(e, e.fGoal![0], e.fGoal![1], dt);
   }
   leaderLost(e: Ent) {
@@ -1663,7 +1664,8 @@ export class Game {
     const pass = this.unitPass(u);
     if (!e.path || e.path.length === 0) {
       if (e.pathT && this.time - e.pathT < 0.25 && e.path) return false;
-      if (u.domain !== 'air') { if (this.pathBudget <= 0) return false; this.pathBudget--; }
+      // route budget per tick is shared in list order, so a unit that has waited half a second goes anyway (newest units used to starve)
+      if (u.domain !== 'air') { if (this.pathBudget <= 0) { e.pathWait ??= this.time; if (this.time - e.pathWait < 0.5) return false; } this.pathBudget--; e.pathWait = undefined; }
       e.pathT = this.time;
       if (u.domain === 'air') e.path = [{ x, y }];
       else {
@@ -1690,8 +1692,9 @@ export class Game {
     if (d <= sp || (d < 0.3 && u.domain !== 'air')) { if (d <= sp) { e.x = wp.x; e.y = wp.y; } e.path.shift(); if (!e.path.length) { if (bldg) return this.distTo(e, bldg) < 1.2; if (e.partial) { e.partial = false; return true; } return Math.hypot(e.x - x, e.y - y) < 0.6; } }
     else {
       const nx = e.x + dx / d * sp, ny = e.y + dy / d * sp;
-      if (u.domain === 'air' || pass(this.tileOf(nx, ny))) { e.x = nx; e.y = ny; }
-      else { e.path = undefined; }
+      // a unit already standing on blocked ground may walk off it; a blocked step waits for the usual re-route delay instead of re-routing every tick
+      if (u.domain === 'air' || pass(this.tileOf(nx, ny)) || !pass(this.tileOf(e.x, e.y))) { e.x = nx; e.y = ny; }
+      else { e.path = []; e.pathT = this.time; }
       e.facing = Math.atan2(dy, dx);
     }
     e.moving = true;
@@ -1770,7 +1773,7 @@ export class Game {
     if (!adj) {
       if (!e.path || !e.path.length) {
         if (e.pathT && this.time - e.pathT < 0.3) return;
-        if (this.pathBudget <= 0) return; this.pathBudget--;
+        if (this.pathBudget <= 0) { e.pathWait ??= this.time; if (this.time - e.pathWait < 0.5) return; } this.pathBudget--; e.pathWait = undefined;
         e.pathT = this.time;
         const p = findPath(wx, wy, tx, ty, tx, ty, 1, this.passGround);
         const last = p && p.length ? p[p.length - 1] : null;
