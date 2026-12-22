@@ -40,6 +40,16 @@ export class Surface {
       }
       this.hv[y * V + x] = h < 0 ? 0 : h;
     }
+    // round off the tile staircase along a cliff: corners next to a cliff tile (and not pinned to water level) move halfway to the mean of their 8 neighbours,
+    // so a ledge that runs diagonally across the tile grid draws as one diagonal line, not a row of steps
+    { const src = this.hv.slice(), at = (x: number, y: number) => src[Math.min(V - 1, Math.max(0, y)) * V + Math.min(V - 1, Math.max(0, x))];
+      for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
+        const i = y * V + x; if (src[i] <= 0) continue;
+        let near = false; for (let oy = -1; oy <= 0 && !near; oy++) for (let ox = -1; ox <= 0; ox++) { const tx = x + ox, ty = y + oy; if (tx >= 0 && ty >= 0 && tx < n && ty < n && cliff[ty * n + tx]) { near = true; break; } }
+        if (!near) continue;
+        let m = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (ox || oy) m += at(x + ox, y + oy);
+        this.hv[i] = src[i] * 0.5 + (m / 8) * 0.5;
+      } }
     // never steeper than 0.6 per tile along either axis, even where a shore pins corners to 0 (pull heights down towards the pins);
     // the faces of cliffs are the one exception
     const hv = this.hv, M = 0.6, cl = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < n && ty < n && cliff[ty * n + tx] > 0;

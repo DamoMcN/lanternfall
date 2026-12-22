@@ -335,3 +335,4 @@ Template:
 - 2026-12-22: cliff band edges now fade softly into the terrain (bilinear weight over tile centres; patch from the Visuals thread, reviewed and applied).
 - 2026-12-22: terrain colours now blended with a cubic B-spline over 4x4 tiles (smooth colour changes, no visible tile pixels).
 - 2026-12-22: shore fix: colour blend next to water is tighter (no muddy halo between water, sand and grass).
+- 2026-12-22: cliff-edge corner heights smoothed (surface.ts) so diagonal ledges are not stair-stepped.
