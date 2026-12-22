@@ -426,3 +426,8 @@ Template:
 - **Decided and why:** a pause already existed (⏸ HUD button, F10, Ctrl+P; sim frozen, camera free) but was easy to miss. Added the Pause/Break key and a PAUSED banner; plain P stays Patrol.
 - **Shipped:** PR on claude/project-thread-vdv1ug. Headless test: Pause key freezes game time, button resumes, banner toggles, no errors.
 - **Follow-up (same day):** Damon meant a pause MENU. Added `#pausemenu` (Resume, Settings, Quit to main menu with confirm) in Ink & Ember colours, opened by Esc or the ⏸ button; Pause/F10 still freezes without the menu. Headless test: Esc freezes, settings toggle works, resume continues, quit confirm returns to main menu, no errors.
+
+## 2026-12-22 23:40: v0.5.1 merged (Tester thread)
+- **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
+- **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
+- **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.

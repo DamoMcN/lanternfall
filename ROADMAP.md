@@ -6,9 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- v0.5.1: units can walk across the empty corners of big building footprints (no more detours round invisible squares)
-- Unit unsticking: walkers slide past each other in narrow lanes, idle units step aside, shared path corners, regrowth can't trap workers; late-game units no longer ignore orders (route budget shared fairly)
-- Pause menu (Esc: Resume, Settings, Quit with confirm) + Pause key freeze with PAUSED banner (v0.5.1)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -50,7 +47,10 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
-- v0.5.1 (PR open, not merged): lamp posts shrunk to unit size, glow kept in proportion
+- v0.5.1: units can walk across the empty corners of big building footprints (no more detours round invisible squares)
+- v0.5.1: Unit unsticking: walkers slide past each other in narrow lanes, idle units step aside, shared path corners, regrowth can't trap workers; late-game units no longer ignore orders (route budget shared fairly)
+- v0.5.1: Pause menu (Esc: Resume, Settings, Quit with confirm) + Pause key freeze with PAUSED banner (v0.5.1)
+- v0.5.1: lamp posts shrunk (grow per level I-III), level I builds in 1.5 s, glow kept in proportion
 - Merged 2026-12-21 (PR 35): smarter AI targeting in free-for-all: weakest/threat/revenge/opportunism scoring instead of nearest
 - Merged 2026-12-21 (PRs 32-34): resource buildings + townsfolk + officer torches; cottage levels (hovel, two-family house, communal longhouse); 1-3 AI opponents with free-for-all or 2v2 teams
 - Ink & Ember art style, first pass (PR 14): Settings > Art style, 4 units + modular Beacon Hall hand-inked, ink-hatched darkness, paper grain
