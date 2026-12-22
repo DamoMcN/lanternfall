@@ -54,6 +54,7 @@ export class Game {
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
+  soft = new Uint8Array(N * N); // 1 = building tile that units can still walk over (the empty corners of a big footprint; occ still blocks building here)
   /** Light from the human player's own sources only: explored-but-unseen land shows this, never enemy light. */
   lightMine = new Float32Array(N * N);
   /** How lit each tile was the last time you saw it (any owner's light): drawn as a faint memory on land you can't see now. */
@@ -149,7 +150,12 @@ export class Game {
     const b = BLDGS[key];
     const e = this.addEnt({ kind: 'bldg', owner, key, b, tx, ty, size: b.size, x: tx + b.size / 2, y: ty + b.size / 2, hp: complete ? b.hp : b.hp * 0.1, maxHp: b.hp,
       built: complete, progress: complete ? 1 : 0, prod: [], cd: 0, charge: 0, builders: 0, level: 1, upgs: [] });
-    for (let y = ty; y < ty + b.size; y++) for (let x = tx; x < tx + b.size; x++) { this.occ[y * N + x] = e.id; this.trees[y * N + x] = 0; }
+    const cut = b.size >= 5 ? 2 : b.size >= 3 ? 1 : 0; // corner tiles within `cut` (Manhattan) of a footprint corner are empty in the art
+    for (let y = ty; y < ty + b.size; y++) for (let x = tx; x < tx + b.size; x++) {
+      this.occ[y * N + x] = e.id; this.trees[y * N + x] = 0;
+      const dx = Math.min(x - tx, tx + b.size - 1 - x), dy = Math.min(y - ty, ty + b.size - 1 - y);
+      this.soft[y * N + x] = dx + dy < cut ? 1 : 0;
+    }
     if (complete) this.recalcSupply();
     return e;
   }
@@ -207,11 +213,11 @@ export class Game {
     return null;
   }
 
-  passGround = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.trees[i] <= 0 && this.occ[i] === 0; };
+  passGround = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.trees[i] <= 0 && (this.occ[i] === 0 || this.soft[i] === 1); };
   passSea = (i: number) => { const t = this.terrain[i]; return (t === T_WATER || t === T_SHALLOW || t === T_BRIDGE) && this.occ[i] === 0; };
   passAir = (_i: number) => true;
   /** Ground that ignores trees: woodland units (the Lantern Scout) slip through forests. */
-  passWoods = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && this.occ[i] === 0; };
+  passWoods = (i: number) => { const t = this.terrain[i]; return t !== T_WATER && t !== T_ROCK && (this.occ[i] === 0 || this.soft[i] === 1); };
   unitPass(u: UnitDef) { return u.woods ? this.passWoods : this.passFor(u.domain); }
   /** Connected areas of ground or water (tiles a unit can walk between), rebuilt at most once a second as trees fall and buildings rise. */
   regionCache: Record<string, { t: number; lab: Int32Array }> = {};
@@ -1628,7 +1634,7 @@ export class Game {
       }
       this.onEvent('sfx', { name: t.u!.domain === 'air' ? 'fall' : t.u!.armor === 'heavy' || t.u!.domain === 'sea' ? 'boom' : 'die', x: t.x, y: t.y });
     } else if (t.kind === 'bldg') {
-      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) { this.occ[y * N + x] = 0; this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x); }
+      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) { this.occ[y * N + x] = 0; this.soft[y * N + x] = 0; this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x); }
       if (!silent) {
         this.fx.push({ kind: 'collapse', x: t.x, y: t.y, t: 0, life: 2, r: t.size!, c: this.players[t.owner].faction });
         for (let k = 0; k < 6; k++) this.fx.push({ kind: 'boom', x: t.x + (Math.random() - 0.5) * t.size!, y: t.y + (Math.random() - 0.5) * t.size!, t: -k * 0.15, life: 0.7, r: 1.2 });

@@ -406,3 +406,8 @@ Template:
 - **Tested:** type check and build clean; a 22-minute 4-player Hard match on Large with no errors and resources never above the storage cap (AIs built Storehouses late and reached 2000); picking with 0 px error at all four angles, drag and click select, minimap clicks; Q/E don't clash with any command card key (Explore is now C); screenshots of cliffs, trees and the HQ with modules at every angle in /mnt/project-files/reviews/combined/.
 - **Shipped:** all six PRs on main; export lanternfall-combined-2026-12-22.html + Lanternfall-combined-2026-12-22-win64.zip; play link updated.
 - **Open:** AI never buys HQ modules; enemy buildings out of sight still show live level/upgrades/construction (no last-seen snapshot yet); a stray branch `claude/map-cliffs-ramps` (same fix commit as PR 36) can be deleted.
+
+## 2026-12-22: Tighter building blocking (v0.5.1)
+- **Asked:** Damon: units beside the HQ had to path round an invisible square bigger than the drawn building; they should walk straight past, for all buildings.
+- **Decided and why:** kept `occ` as the full footprint (placement and line of fire need it) and added a `soft` mask for the empty corner tiles of footprints 3x3 and up, which ground units may cross. The diamond corners are where the art is narrowest, so this removes the worst detours without per-sprite masks.
+- **Shipped:** `src/game.ts` (`soft`, `placeBuilding`, `passGround`, `passWoods`), CODE-MAP.md. Typecheck and build clean, 4 minute AI match no errors. PR open, not merged.
