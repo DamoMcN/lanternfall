@@ -362,7 +362,7 @@ export class Renderer {
         draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
-        if (e.owner !== g.human && isP(e.owner) && !g.vis[ti] && !e.seen) continue; // never seen: you don't know it's there
+        if (g.fogged(e) && !g.vis[ti] && !e.seen) continue; // never seen: you don't know it's there
         draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
@@ -689,7 +689,7 @@ export class Renderer {
   drawBuilding(e: Ent) {
     const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)];
     if (frozen) this.t = 0; this.frozenB = frozen;
-    const sn = frozen ? e.seen : undefined, live = sn ? { built: e.built, progress: e.progress, level: e.level, upgs: e.upgs, hp: e.hp, maxHp: e.maxHp, hitFlash: e.hitFlash } : undefined;
+    const sn = frozen && this.g.fogged(e) ? e.seen : undefined, live = sn ? { built: e.built, progress: e.progress, level: e.level, upgs: e.upgs, hp: e.hp, maxHp: e.maxHp, hitFlash: e.hitFlash } : undefined;
     if (sn) { e.built = sn.built; e.progress = sn.progress; e.level = sn.level; e.upgs = sn.upgs; e.hp = sn.hp; e.maxHp = sn.maxHp; e.hitFlash = 0; } // draw it as you last saw it
     try { this.drawBuilding0(e); } finally { if (live) Object.assign(e, live); this.ctx = prev; this.t = t0; this.frozenB = false; }
   }
@@ -1372,10 +1372,11 @@ export class Renderer {
     { const co = Math.cos(this.cam.ang), si = Math.sin(this.cam.ang), q = s * H / W, k = N; m.setTransform(s * (co - si), q * (co + si), -s * (co + si), q * (co - si), s * k * si + W / 2, q * (k - k * co)); }
     m.drawImage(this.miniBase, 0, 0);
     m.imageSmoothingEnabled = true; m.drawImage(this.dark, 0, 0);
+    for (const e of g.ghosts) { m.fillStyle = '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); } // destroyed out of sight: still shown as last seen
     for (const e of g.list) {
       if (e.dead) continue; const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : g.isAlly(g.human, e.owner) ? '#5bf' : isP(e.owner) ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
-      else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
+      else if (e.kind === 'bldg') { if (!g.explored[ti] || (g.fogged(e) && !g.vis[ti] && !e.seen)) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
       else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }

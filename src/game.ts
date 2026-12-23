@@ -852,13 +852,15 @@ export class Game {
     }
     // remember how every enemy building looked the last time you saw it; ghosts of ones destroyed unseen go once you look at the spot
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner) || !vis[this.tileOf(t.x, t.y)]) continue;
+      if (t.dead || t.kind !== 'bldg' || !this.fogged(t) || !vis[this.tileOf(t.x, t.y)]) continue;
       const sn = t.seen; if (sn && sn.built === !!t.built && sn.level === (t.level || 1) && sn.hp === t.hp && sn.upgs.length === (t.upgs?.length || 0) && Math.abs(sn.progress - (t.progress || 0)) < 1e-9) continue;
       t.seen = { built: !!t.built, progress: t.progress || 0, level: t.level || 1, upgs: (t.upgs || []).slice(), hp: t.hp, maxHp: t.maxHp };
     }
     if (this.ghosts.length) this.ghosts = this.ghosts.filter(gh => !vis[this.tileOf(gh.x, gh.y)]);
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
+  /** an enemy (not allied) player's building: out of your sight it shows only as you last saw it */
+  fogged(e: Ent) { return isP(e.owner) && e.owner !== this.human && !this.isAlly(this.human, e.owner); }
   visibleTo(owner: number, e: Ent) { if (owner !== this.human) return true; if (e.owner === owner) return true; const i = this.tileOf(e.x, e.y); return this.vis[i] === 1; }
 
   // slow tick: darkness damage, regen, objectives -----------------------
@@ -1621,7 +1623,8 @@ export class Game {
   }
   kill(t: Ent, killerOwner: number, silent = false, srcId = 0) {
     if (t.dead) return;
-    if (t.kind === 'bldg' && t.seen && t.owner !== this.human && isP(t.owner) && !this.vis[this.tileOf(t.x, t.y)]) this.ghosts.push({ ...t, hitFlash: 0, working: false });
+    const unseenB = t.kind === 'bldg' && this.fogged(t) && !this.vis[this.tileOf(t.x, t.y)]; // an enemy building falling out of your sight: no collapse, boom, shake or sound to give it away
+    if (unseenB && t.seen) this.ghosts.push({ ...t, hitFlash: 0, working: false });
     t.dead = true; t.hp = 0; this.ents.delete(t.id);
     if (t.kind === 'unit') {
       if (isP(t.owner) && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
@@ -1648,7 +1651,7 @@ export class Game {
       this.onEvent('sfx', { name: t.u!.domain === 'air' ? 'fall' : t.u!.armor === 'heavy' || t.u!.domain === 'sea' ? 'boom' : 'die', x: t.x, y: t.y });
     } else if (t.kind === 'bldg') {
       for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) { this.occ[y * N + x] = 0; this.soft[y * N + x] = 0; this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x); }
-      if (!silent) {
+      if (!silent && !unseenB) {
         this.fx.push({ kind: 'collapse', x: t.x, y: t.y, t: 0, life: 2, r: t.size!, c: this.players[t.owner].faction });
         for (let k = 0; k < 6; k++) this.fx.push({ kind: 'boom', x: t.x + (Math.random() - 0.5) * t.size!, y: t.y + (Math.random() - 0.5) * t.size!, t: -k * 0.15, life: 0.7, r: 1.2 });
         this.shake = Math.max(this.shake, t.size! * 2);
