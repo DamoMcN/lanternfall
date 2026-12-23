@@ -432,6 +432,7 @@ export class Renderer {
     this.drawEmbers(dt, minX, maxX, minY, maxY);
     ctx.globalCompositeOperation = 'source-over';
     this.drawEyes(dt, minX, maxX, minY, maxY);
+    this.drawSmotherers();
     for (const f of g.fx) this.drawFx(f, true);
     for (const zn of g.zones) this.drawZone(zn);
     // health bars & UI-in-world
@@ -1075,6 +1076,50 @@ export class Renderer {
     for (const ox of [-g2, g2]) { const gr = c.createRadialGradient(x + ox, y, 0, x + ox, y, r * 3.4); gr.addColorStop(0, white ? 'rgba(235,240,255,0.3)' : 'rgba(255,30,20,0.32)'); gr.addColorStop(1, white ? 'rgba(235,240,255,0)' : 'rgba(255,0,0,0)'); c.globalAlpha = a; c.fillStyle = gr; c.beginPath(); c.arc(x + ox, y, r * 3.4, 0, Math.PI * 2); c.fill(); }
     c.globalAlpha = a; c.fillStyle = white ? '#ffffff' : '#ff3a2a'; c.beginPath(); c.ellipse(x - g2, y, r * 1.2, r * 0.8, 0.25, 0, Math.PI * 2); c.ellipse(x + g2, y, r * 1.2, r * 0.8, -0.25, 0, Math.PI * 2); c.fill();
     c.globalAlpha = 1;
+  }
+  /** Smotherer darkness: a black ink body with long jointed arms and grasping hands reaching for the lamp it is after (drawn only where the player can see). */
+  drawSmotherers() {
+    const g = this.g, c = this.ctx, cam = this.cam, tt = this.t;
+    for (const sm of g.dark.smoth) {
+      const ti = Math.floor(sm.y) * N + Math.floor(sm.x); if (!g.vis[ti] && g.eff[ti] < 0.15) continue;
+      const tx = sm.tx ?? sm.x + 1, ty = sm.ty ?? sm.y, vx = tx - sm.x, vy = ty - sm.y, vl = Math.hypot(vx, vy) || 1, base = Math.atan2(vy, vx);
+      const reachL = Math.min(vl, 7);
+      const P = (x: number, y: number) => cam.toScreen(x, y);
+      const ink = '#060509', edge = 'rgba(90,70,120,0.55)';
+      c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+      // arms: most reach towards the lamp, a few drag behind
+      const spread = [-0.7, -0.35, 0, 0.35, 0.7, 2.4, -2.4];
+      spread.forEach((sp, i) => {
+        const front = i < 5, a = base + sp + Math.sin(tt * 0.9 + i * 1.7) * 0.12;
+        const len = (front ? reachL * (0.7 + 0.25 * Math.sin(tt * 1.3 + i)) : 2.2) + sm.r * 0.4;
+        const bx = sm.x + Math.cos(a) * sm.r * 0.35, by = sm.y + Math.sin(a) * sm.r * 0.35;
+        const ex = sm.x + Math.cos(a) * len, ey = sm.y + Math.sin(a) * len, px = -Math.sin(a), py = Math.cos(a);
+        // wrong-jointed: seven angular joints that fold back on themselves, never a smooth curve
+        const J = 7, pts: number[][] = [], wpts: number[][] = [];
+        for (let k = 0; k <= J; k++) { const u = k / J, w = (k % 2 ? 1 : -1) * (0.35 + 0.25 * Math.sin(tt * 1.7 + i * 2.3 + k)) * Math.sin(u * Math.PI) * 1.3; const wx = bx + (ex - bx) * u + px * w, wy = by + (ey - by) * u + py * w; wpts.push([wx, wy]); pts.push(P(wx, wy)); }
+        for (const [col, wd] of [[edge, 1.6], [ink, 0]] as [string, number][]) for (let k = 0; k < J; k++) { const u = k / J; c.strokeStyle = col; c.lineWidth = (5.5 * (1 - u * 0.8) + 1 + wd) * cam.zoom; c.beginPath(); c.moveTo(pts[k][0], pts[k][1]); c.lineTo(pts[k + 1][0], pts[k + 1][1]); c.stroke(); }
+        // ink that drips and stretches from the joints
+        for (let k = 1; k < J; k += 2) { const dl = (5 + 5 * (0.5 + 0.5 * Math.sin(tt * 0.8 + i * 3 + k))) * cam.zoom; c.strokeStyle = ink; c.lineWidth = 1.6 * cam.zoom; c.beginPath(); c.moveTo(pts[k][0], pts[k][1] + 2 * cam.zoom); c.lineTo(pts[k][0], pts[k][1] + dl); c.stroke(); c.fillStyle = ink; c.beginPath(); c.arc(pts[k][0], pts[k][1] + dl + 1.2 * cam.zoom, 1.7 * cam.zoom, 0, 7); c.fill(); }
+        // a pale pinprick eye partway along the arm, blinking
+        if (i % 2 === 0 && Math.sin(tt * 1.1 + i * 4) > -0.6) { const ep = pts[4]; c.fillStyle = 'rgba(235,235,225,0.9)'; c.beginPath(); c.arc(ep[0], ep[1], 1.4 * cam.zoom + 0.5, 0, 7); c.fill(); }
+        if (front) { // the end: six long, many-jointed fingers that never quite hold still
+          const e0 = pts[J];
+          for (let f = -2.5; f <= 2.5; f += 1) {
+            const fa = a + f * 0.3 + Math.sin(tt * 2.6 + i + f * 2) * 0.35; let fx = wpts[J][0], fy = wpts[J][1], ang = fa; c.strokeStyle = ink; c.lineWidth = 1.7 * cam.zoom; c.beginPath(); c.moveTo(e0[0], e0[1]);
+            for (let j = 0; j < 3; j++) { ang += (j % 2 ? -1 : 1) * (0.9 + 0.5 * Math.sin(tt * 3 + f + j)); fx += Math.cos(ang) * 0.42; fy += Math.sin(ang) * 0.42; const q = P(fx, fy); c.lineTo(q[0], q[1]); }
+            c.stroke();
+          }
+        }
+      });
+      // the body: a ragged black mass
+      const [cx, cy] = P(sm.x, sm.y); c.fillStyle = ink; c.strokeStyle = edge; c.lineWidth = 1.5 * cam.zoom; c.beginPath();
+      const rr = sm.r * 0.5 * cam.zoom * 26;
+      for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2, rad = rr * (0.75 + 0.25 * Math.sin(a * 5 + tt * 2) + 0.1 * Math.sin(a * 9 - tt * 3)); const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad * 0.6; k ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.closePath(); c.fill(); c.stroke();
+      // pale pinprick eyes in the mass
+      c.fillStyle = 'rgba(240,240,230,0.92)'; for (const [ex2, ey2] of [[-0.35, -0.1], [0.1, -0.25], [0.3, 0.05], [-0.05, 0.12]]) { if (Math.sin(tt * 0.9 + ex2 * 9) < -0.7) continue; c.beginPath(); c.arc(cx + ex2 * rr, cy + ey2 * rr * 0.6, 1.5 * cam.zoom + 0.5, 0, 7); c.fill(); }
+      c.restore();
+    }
   }
   drawEyes(dt: number, minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, c = this.ctx, z = this.cam.zoom;

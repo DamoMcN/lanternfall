@@ -23,7 +23,7 @@ export const THREAT = {
   grinnerAt: 0.4, huskAt: 0.8,    // threat where Taken start joining raids
 };
 export type Mood = 'calm' | 'uneasy' | 'hunted';
-export interface Smother { id: number; x: number; y: number; r: number; hp: number; owner: number; age: number }
+export interface Smother { id: number; x: number; y: number; r: number; hp: number; owner: number; age: number; tx?: number; ty?: number }
 interface PendingRaid { t: number; sx: number; sy: number; tx: number; ty: number; n: number; owner: number }
 
 export interface Stalker { id: number; x: number; y: number; tx: number; ty: number; life: number; tgt: number; busy: number; pit: Hole }
@@ -176,6 +176,7 @@ export class Dark {
       sm.age += dt; sm.r = Math.min(THREAT.smoR1, THREAT.smoR0 + sm.age * 0.05);
       let best: Ent | null = null, bd = 1e9;
       for (const l of lamps) { const d = Math.hypot(l.x - sm.x, l.y - sm.y); if (d < bd && (l.owner === sm.owner || !best)) { bd = d; best = l; } }
+      if (best) { sm.tx = best.x; sm.ty = best.y; }
       if (best && bd > 0.5) { const st = Math.min(bd, THREAT.smoCreep * dt); sm.x += (best.x - sm.x) / bd * st; sm.y += (best.y - sm.y) / bd * st; }
       for (const l of lamps) if (Math.hypot(l.x - sm.x, l.y - sm.y) < sm.r * 0.7) { touched.add(l.id); const sn = Math.min(1, ((l as any).snuff || 0) + dt / THREAT.snuffSec); if (sn >= 1 && ((l as any).snuff || 0) < 1) g.onEvent('snuffed', { x: l.x, y: l.y, owner: l.owner }); (l as any).snuff = sn; hurt = true; }
       // defenders: player fighters standing in the dark patch burn it back
