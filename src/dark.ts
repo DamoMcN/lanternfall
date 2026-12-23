@@ -9,7 +9,7 @@ export interface Hole { mouth?: boolean; x: number; y: number; kind: 'swarm' | '
 
 const SWARM_CAP = 360;
 const BLOOD_PACK_EVERY = 40; // seconds between Blood Moon surges
-/** Threat clock numbers (one place to tune). One town on the whole map is raided every gap, from a dark tile near it. */
+/** Threat clock numbers (one place to tune). Each player is raided on their own clock, from a dark tile near their town. */
 export const THREAT = {
   fullAt: 35 * 60,                // match time when the clock alone reaches 1.0
   gapA: 8 * 60, gapB: 3.5 * 60,   // seconds between raids at threat 0 and 1
@@ -28,7 +28,7 @@ export class Dark {
   stalkers: Stalker[] = []; stalkT = 0; sid = 1;
   holes: Hole[] = [];
   roamers: number[][] = []; // packs of ids
-  raidT = 8 * 60 + Math.random() * 120; // first raid around minute 8-10
+  raidT: Record<number, number> = {}; // per player: seconds until that player's next raid (first around minute 8-10)
   heat = 0; pending: PendingRaid[] = []; lastHit: Record<number, number> = {};
   surgeT = 0; wasMoon = false; pitT = 0; roamT = 0;
   constructor(public g: Game) { this.place(); }
@@ -120,15 +120,12 @@ export class Dark {
     for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role !== 'hq') { const h = hqs[e.owner]; if (h && h.every(q => Math.hypot(q.x - e.x, q.y - e.y) > 18)) edge++; }
     this.heat = Math.min(0.4, this.heat + dt * (b * THREAT.heatPerBldg + Math.min(fight, 30) * THREAT.heatPerFight + edge * THREAT.heatPerEdge));
   }
-  /** Pick one town (any player's) and a dark, unseen tile near it; the pack arrives after the warning. */
-  planRaid(th: number) {
-    const g = this.g, towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq');
-    if (!towns.length) return;
-    if (SWARM_CAP - this.swarmCount() < 10) { this.raidT = 30; return; } // swarm at its cap: no warning for a raid that can't spawn, try again soon
-    // weight owners by how long since they were last raided, so nobody goes untouched for long
-    const owners = [...new Set(towns.map(t => t.owner))], w = owners.map(o => 1 + 2 * Math.min(3, (g.time - (this.lastHit[o] ?? 0)) / 300));
-    let q = Math.random() * w.reduce((a, b) => a + b, 0), oi = 0; while (oi < owners.length - 1 && (q -= w[oi]) > 0) oi++;
-    const mine = towns.filter(t => t.owner === owners[oi]), town = mine[Math.floor(Math.random() * mine.length)];
+  /** Raid one player's town from a dark, unseen tile near it; the pack arrives after the warning. Every player has their own clock. */
+  planRaid(th: number, owner: number) {
+    const g = this.g, mine = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === owner && e.b!.role === 'hq');
+    if (!mine.length) return;
+    if (SWARM_CAP - this.swarmCount() < 10) { this.raidT[owner] = 30; return; } // swarm at its cap: no warning for a raid that can't spawn, try again soon
+    const town = mine[Math.floor(Math.random() * mine.length)];
     // often hit an outlying building of that player first, not the hall
     const outs = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === town.owner && e.b!.role !== 'hq' && Math.hypot(e.x - town.x, e.y - town.y) > 8);
     const tgt = outs.length && Math.random() < 0.6 ? outs[Math.floor(Math.random() * outs.length)] : town;
@@ -163,7 +160,7 @@ export class Dark {
     const g = this.g;
     if (this.pending.some(r => r.owner === owner) || g.time - (this.lastHit[owner] ?? -1e9) < 75) return 'hunted';
     const th = this.threat();
-    return th > 0.55 || this.raidT < 60 ? 'uneasy' : 'calm';
+    return th > 0.55 || (this.raidT[owner] ?? 1e9) < 60 ? 'uneasy' : 'calm';
   }
   sendPack(h: Hole, n: number, raid: boolean) {
     const tgt = raid ? this.raidTarget(h) : null; const ids: number[] = [];
@@ -185,7 +182,7 @@ export class Dark {
     const open = this.holes.filter(h => h.kind !== 'pit' && !h.sealed);
     // Blood Moon: every hole floods out
     if (moon && !this.wasMoon) { this.surgeT = 4; for (const h of this.holes) if (h.kind !== 'pit' && h.sealed && Math.random() < 0.5) h.sealed = false; g.onEvent('swarmrise', {}); }
-    if (!moon && this.wasMoon) { this.recall(); this.raidT = Math.max(this.raidT, 120); } // a breather after the Blood Moon before the next raid
+    if (!moon && this.wasMoon) { this.recall(); for (const o of this.g.pids) this.raidT[o] = Math.max(this.raidT[o] ?? 0, 120); } // a breather after the Blood Moon before the next raid
     this.wasMoon = moon;
     if (moon) {
       this.surgeT -= dt;
@@ -196,11 +193,13 @@ export class Dark {
         holes.forEach((h, i) => { const n = i === holes.length - 1 ? left : Math.min(left, Math.ceil(total / holes.length)); left -= n; if (n > 0) this.sendPack(h, n, true); });
       }
     } else {
-      // the threat clock decides when a town on the map is raided, and from where
-      this.raidT -= dt;
-      if (this.raidT <= 0) {
-        const th = this.threat(); this.raidT = (THREAT.gapA + (THREAT.gapB - THREAT.gapA) * Math.min(1, th)) * (0.85 + Math.random() * 0.3);
-        this.planRaid(th);
+      // the threat clock decides when each player is raided (own timers, so 4 players each get a 1v1 pace)
+      const th = this.threat();
+      for (const o of g.pids) {
+        if (!g.players[o].alive) continue;
+        if (this.raidT[o] === undefined) this.raidT[o] = 8 * 60 + Math.random() * 120;
+        this.raidT[o] -= dt;
+        if (this.raidT[o] <= 0) { this.raidT[o] = (THREAT.gapA + (THREAT.gapB - THREAT.gapA) * Math.min(1, th)) * (0.85 + Math.random() * 0.3); this.planRaid(th, o); }
       }
     }
     this.heatTick(dt);
