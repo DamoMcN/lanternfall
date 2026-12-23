@@ -305,19 +305,24 @@ export class Renderer {
           const cw = cwr <= 0.4 ? 0 : cwr >= 0.6 ? 1 : (cwr - 0.4) * 5;
           let r0 = data[k], g0 = data[k + 1], b0 = data[k + 2];
           if (cw > 0) {
-            // the face: rock colour by material, the sunny side a little lighter, darker towards the foot
+            // the face, shaded like a drawn rock wall: light from the upper left (sunny faces bright, shaded faces dark), a lit top edge
+            // fading to a deep foot, soft blotches and columns of rock along the band, and a ledge (a lit step with a dark crack under it)
             const tint = cs === 1 ? CLIFF_STONE : cs === 2 ? CLIFF_EARTH : CLIFF_CHALK;
-            let lt = (0.74 + 0.24 * dir) * (1 - 0.4 * rel);
-            // a faint crack line across the lower face (the crisp ink is drawn on top each frame, see drawCliffInk)
             const along = (px * -tgy + py * tgx) / gmm;
-            if (Math.abs(rel - (0.62 + 0.1 * chash(Math.floor(along / 7)))) < 0.06 && chash(Math.floor(along / 5) + 9) > 0.45) lt *= 0.75;
+            let lt = 0.66 + 0.4 * dir;                                                   // which way the face turns to the light
+            lt *= rel < 0.18 ? 1.45 - rel * 1.4 : 1.2 - 0.85 * Math.pow((rel - 0.18) / 0.82, 1.1); // lit top, deepening to the foot
+            const ua = along / 4.2, ia = Math.floor(ua), fa = ua - ia, sa = fa * fa * (3 - 2 * fa);
+            lt *= 0.78 + 0.42 * (chash(ia) * (1 - sa) + chash(ia + 1) * sa);            // blotches of lighter and darker rock
+            lt *= 0.92 + 0.1 * Math.sin(along * 1.3 + chash(ia + 40) * 3);               // soft vertical columns
+            const ledge = 0.4 + 0.12 * (chash(Math.floor(along / 9) + 21) - 0.5);
+            if (rel > ledge - 0.07 && rel < ledge) lt *= 1.18; else if (rel >= ledge && rel < ledge + 0.06 && chash(Math.floor(along / 5) + 9) > 0.3) lt *= 0.62;
             const fr = tint[0] * lt, fg = tint[1] * lt, fb = tint[2] * lt;
             r0 = r0 * (1 - cw) + fr * cw; g0 = g0 * (1 - cw) + fg * cw; b0 = b0 * (1 - cw) + fb * cw;
           }
           // a pale rim on the high ground just above the lip, a cast shadow on the low ground below the foot
           if (cwr < 0.5) {
             if (rel < 0.5) { const q = Math.max(0, 1 - Math.abs(cwr - 0.32) / 0.14) * 0.22; r0 += (238 - r0) * q; g0 += (226 - g0) * q; b0 += (186 - b0) * q; }
-            else { const nw = (cNear[i00] * (1 - tx) + cNear[i10] * tx) * (1 - ty) + (cNear[i01] * (1 - tx) + cNear[i11] * tx) * ty, q = Math.max(0, Math.min(1, (nw - 0.3) * 2.2)) * 0.5; r0 *= 1 - q; g0 *= 1 - q; b0 *= 1 - q; }
+            else { const nw = (cNear[i00] * (1 - tx) + cNear[i10] * tx) * (1 - ty) + (cNear[i01] * (1 - tx) + cNear[i11] * tx) * ty, sh = Math.max(0, Math.min(1, (nw - 0.15) * 1.6)), q = sh * sh * 0.5 + Math.max(0, cwr - 0.3) * 1.2; r0 *= 1 - Math.min(0.75, q); g0 *= 1 - Math.min(0.75, q); b0 *= 1 - Math.min(0.72, q); } // cast shadow on the low ground, darkest tight against the foot
           }
           data[k] = Math.max(0, Math.min(255, r0)); data[k + 1] = Math.max(0, Math.min(255, g0)); data[k + 2] = Math.max(0, Math.min(255, b0));
         }
