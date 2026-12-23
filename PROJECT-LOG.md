@@ -467,3 +467,13 @@ Template:
 - **Asked:** make losing every HQ the defeat rule (FFA and Teams); show a nearly beaten player's HQs on the minimap; fix lighthouse oil and shrine bonus for players 3 and 4; Damon then asked for a little time to build a new HQ.
 - **Decided:** like StarCraft/Warcraft the old rule counted any building or worker, so one stray worker kept a player alive. Now only a finished HQ counts. After the last one falls there is a 120 s grace period with a countdown; a new HQ must be FINISHED in time (a scaffold alone does not save you). 2 minutes is about one HQ build time (90 s) plus placing it. Minimap marks enemies in grace, on their last HQ after losing one, or the last enemy side. AI rebuilds immediately, keeps a spare HQ late, and recalls its whole army when an HQ is attacked. Lighthouse/shrine had a `capOwner < 2` check, now `isP()`.
 - **Shipped:** PR from branch claude/project-thread-twmdlv. Headless tests: FFA and Teams (4 players) elimination, AI rebuilds inside the grace, human with no resources is out after 120 s, P3 gets oil and bonus.
+
+## 2026-12-23: Outliner (right side)
+- **Asked:** a Stellaris-style outliner on the right: towns (right-click to jump), squads, low-sanity people, whatever else is useful.
+- **Decided:** Damon picked mockup B, a thin icon rail with badges that opens one list in a flyout (keeps the map clear). Needs attention is one list (low sanity, wounded waiting for a medic, cut off in the dark). A town is an HQ and its area with a name for now; the borders thread will replace that. Building windows now open left of the outliner so they do not cover it.
+- **Shipped:** src/outliner.ts, `#outl` CSS, hooks in main.ts. PR on branch claude/project-thread-xpr5ja, not merged.
+
+## 2026-12-23: Outliner town drop-downs
+- **Asked:** towns should be a drop-down in the outliner that lists the buildings inside. Damon also confirmed we keep the chosen B icon rail (round 2 mockups D/E/F were dropped after a misread of "I don't like the tabs").
+- **Decided:** an arrow on each town row opens a grouped building list (type, count, status). Open state is not saved.
+- **Shipped:** added to PR 53 (not merged).
