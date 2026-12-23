@@ -492,3 +492,8 @@ Template:
 - **Asked:** Damon: redesign the dark enemies as one intelligence (not demons); build Watcher, Mauler, Crawler first, white eyes on all; the Watcher always gets away; deaths dissolve into ink. He loved the take-two designs (Opus redesign thread) and wants them all eventually.
 - **Decided and why:** Mauler A (rootjaw) replaces the chest guard `hollow`; Crawler A (crack, waits as a ground crack) + Crawler B (haul walk) replace the swarm `angler`, so PR 54 (Lurklings) is superseded. The take-two drawings cost 25-30 ms a frame, so they are baked to an atlas (`tools/bake-dark`) and played back by unit state. Watcher is a new unit in its own file so it cannot clash with PR 56 (`dark.ts`). Sudden Mauler speed bursts are not built yet.
 - **Shipped:** `src/watcher.ts`, `src/art/dark.ts`, generated `src/art/darkatlas.ts`, `drawShape` case `watcher`, `kill` ink fx, `creak` sound, 2 new events. Typecheck and build clean; 19-minute AI-vs-AI sim and Watcher test: no page errors. Screenshots in `/mnt/project-files/dark-ingame/`. PR open, not merged (Tester merges into v0.5.2).
+
+## 2026-12-23: Metal away from start bases
+- **Asked:** metal must not spawn at anyone's starting base; AI should eventually search for it and settle it.
+- **Decided:** removed the per-base vein; only the mirrored far veins remain, at least 10% of map size from every base. AI probes with one fighter, saves up and founds an HQ beside a vein it has seen (reuses 'hq' role, HQs may go anywhere outside enemy territory). Damon also noted map generation will need a lot of work later (backlog).
+- **Shipped:** PR from branch claude/project-thread-9l3jpr. Sims: AI settled in 1 of 2 16-minute test games; slow by design. AI still does not mine the metal (needs a mine building order).

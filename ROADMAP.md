@@ -46,6 +46,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
+- Map generation overhaul (Damon, 2026-12-23: needs a lot of work). AI should also mine metal after settling it.
 - Faction grudges: some factions hate others and target them more (hook exists: `GRUDGES` in ai.ts); needs faction personalities first
 - AI diplomacy / temporary pacts in free-for-all
 - Farmers as townsfolk / food redesign (waiting on Damon's food decision)
