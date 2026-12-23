@@ -182,7 +182,7 @@ export class Dark {
     const open = this.holes.filter(h => h.kind !== 'pit' && !h.sealed);
     // Blood Moon: every hole floods out
     if (moon && !this.wasMoon) { this.surgeT = 4; for (const h of this.holes) if (h.kind !== 'pit' && h.sealed && Math.random() < 0.5) h.sealed = false; g.onEvent('swarmrise', {}); }
-    if (!moon && this.wasMoon) { this.recall(); for (const o of this.g.pids) this.raidT[o] = Math.max(this.raidT[o] ?? 0, 120); } // a breather after the Blood Moon before the next raid
+    if (!moon && this.wasMoon) { this.recall(); for (const o of this.g.pids) this.raidT[o] = Math.max(this.raidT[o] ?? 0, 120 + Math.random() * 90); } // jittered, so the players' raids don't all land on the same second // a breather after the Blood Moon before the next raid
     this.wasMoon = moon;
     if (moon) {
       this.surgeT -= dt;
