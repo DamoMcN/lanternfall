@@ -346,6 +346,7 @@ export class Renderer {
     }
     if (g.dark) for (const h of g.dark.holes) { if (h.x < minX - 3 || h.x > maxX + 3 || h.y < minY - 3 || h.y > maxY + 3 || !g.explored[g.tileOf(h.x, h.y)]) continue; draws.push({ d: this.cam.dep(h.x, h.y) + (h.mouth ? 0.95 : -1.5), f: gpu && h.mouth ? () => this.dynDraw('h' + h.x + ',' + h.y, h.x, h.y, 120, 115, 40, () => this.drawHole(h)) : () => this.drawHole(h) }); }
     const inView = (e: Ent) => e.x > minX - 3 && e.x < maxX + 3 && e.y > minY - 3 && e.y < maxY + 3;
+    for (const e of g.ghosts) if (inView(e)) draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
     for (const e of g.list) {
       if (e.dead || !inView(e)) continue;
       const ti = g.tileOf(e.x, e.y);
@@ -361,6 +362,7 @@ export class Renderer {
         draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
+        if (e.owner !== g.human && isP(e.owner) && !g.vis[ti] && !e.seen) continue; // never seen: you don't know it's there
         draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
@@ -684,7 +686,13 @@ export class Renderer {
 
   // buildings --------------------------------------------------------
   /** An enemy building you can't see right now is drawn as last seen: no flicker or animation. */
-  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; this.frozenB = frozen; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; this.frozenB = false; } }
+  drawBuilding(e: Ent) {
+    const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)];
+    if (frozen) this.t = 0; this.frozenB = frozen;
+    const sn = frozen ? e.seen : undefined, live = sn ? { built: e.built, progress: e.progress, level: e.level, upgs: e.upgs, hp: e.hp, maxHp: e.maxHp, hitFlash: e.hitFlash } : undefined;
+    if (sn) { e.built = sn.built; e.progress = sn.progress; e.level = sn.level; e.upgs = sn.upgs; e.hp = sn.hp; e.maxHp = sn.maxHp; e.hitFlash = 0; } // draw it as you last saw it
+    try { this.drawBuilding0(e); } finally { if (live) Object.assign(e, live); this.ctx = prev; this.t = t0; this.frozenB = false; }
+  }
   /** true while drawing an unseen enemy building: live-only extras (work effects, superweapon charge) are skipped */
   frozenB = false;
   drawBuilding0(e: Ent) {

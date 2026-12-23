@@ -23,6 +23,8 @@ export interface Ent {
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
+  /** enemy building as you last saw it (set in computeVis while its tile is in view): unseen land draws this, not the live state */
+  seen?: { built: boolean; progress: number; level: number; upgs: string[]; hp: number; maxHp: number };
   // resource / objective
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
 }
@@ -74,6 +76,8 @@ export class Game {
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
   shake = 0; pathBudget = 0; visVersion = 0;
+  /** enemy buildings destroyed out of your sight: still drawn as last seen until you look at the spot again */
+  ghosts: Ent[] = [];
   layout = 'strait';
   constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string; ais?: number; teams?: boolean }) {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
@@ -846,6 +850,13 @@ export class Game {
       if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
       t.glow = g;
     }
+    // remember how every enemy building looked the last time you saw it; ghosts of ones destroyed unseen go once you look at the spot
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner) || !vis[this.tileOf(t.x, t.y)]) continue;
+      const sn = t.seen; if (sn && sn.built === !!t.built && sn.level === (t.level || 1) && sn.hp === t.hp && sn.upgs.length === (t.upgs?.length || 0) && Math.abs(sn.progress - (t.progress || 0)) < 1e-9) continue;
+      t.seen = { built: !!t.built, progress: t.progress || 0, level: t.level || 1, upgs: (t.upgs || []).slice(), hp: t.hp, maxHp: t.maxHp };
+    }
+    if (this.ghosts.length) this.ghosts = this.ghosts.filter(gh => !vis[this.tileOf(gh.x, gh.y)]);
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
   visibleTo(owner: number, e: Ent) { if (owner !== this.human) return true; if (e.owner === owner) return true; const i = this.tileOf(e.x, e.y); return this.vis[i] === 1; }
@@ -1610,6 +1621,7 @@ export class Game {
   }
   kill(t: Ent, killerOwner: number, silent = false, srcId = 0) {
     if (t.dead) return;
+    if (t.kind === 'bldg' && t.seen && t.owner !== this.human && isP(t.owner) && !this.vis[this.tileOf(t.x, t.y)]) this.ghosts.push({ ...t, hitFlash: 0, working: false });
     t.dead = true; t.hp = 0; this.ents.delete(t.id);
     if (t.kind === 'unit') {
       if (isP(t.owner) && !t.summoned) this.players[t.owner].supply -= t.u!.supply;

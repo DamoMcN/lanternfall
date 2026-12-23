@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Freeze enemy bases as last seen
+- **Asked:** Damon watched an enemy base being attacked through a scout, then lost sight: the base kept showing live changes (screenshot of the unseen base).
+- **Decided:** unseen enemy buildings draw from a per-building snapshot taken while in view (level, upgrades, damage, construction). Never-seen enemy buildings are not drawn; ones destroyed out of sight stay as ghosts until the tile is viewed again. Snapshot lives on `Ent.seen`, ghosts in `Game.ghosts`. Renderer swaps the snapshot in during `drawBuilding` and restores live values.
+- **Shipped:** PR on branch claude/project-thread-inozry. Headless check: snapshot holds after live level/hp change out of sight, ghost made on unseen kill, ghost cleared on re-sight.
