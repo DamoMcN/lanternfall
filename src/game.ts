@@ -2116,6 +2116,7 @@ export class Game {
   pulls: { id: number; src: number; sx: number; sy: number; tx: number; ty: number; t: number }[] = [];
   startPull(t: Ent, srcId: number, dist: number) {
     const s = this.get(srcId); if (!s || s.dead || (t as any).untouchable || t.u?.domain === 'air' || t.u?.domain === 'sea') return;
+    if (t.u?.hero || (t.u?.size ?? 0) >= 0.7) return; // heroes and huge things (Colossi, the Tall One, Brass Colossus) can't be dragged
     const dx = s.x - t.x, dy = s.y - t.y, d = Math.hypot(dx, dy); if (d < 1.6) return;
     let go = Math.min(dist, d - 1.2), tx = t.x, ty = t.y;
     for (let k = 1; k <= 8; k++) { const f = go * k / 8, nx = t.x + dx / d * f, ny = t.y + dy / d * f; if (!this.passGround(this.tileOf(nx, ny))) break; tx = nx; ty = ny; }
