@@ -150,4 +150,5 @@ U.wickling=()=>wrap(`${halo(132,70,24)}${sh()}`
  +`<path d="M62 100 Q56 124 66 140 H92 Q98 124 90 100Z" fill="${C.cloth}" ${S(2.8)}/>`+hp('M80 100 Q98 124 92 140 H80Z',.5)+`<path d="M66 108 q12 5 24 0" stroke="${K}" stroke-width="1.4" fill="none"/>`
  +limb([BS,[96,116],[108,128]],C.leather)+man({hat:'hood',coat:C.leather,hoodCol:C.dark,bulk:.9,coatLen:-8,patches:false,scarf:C.dark})
  +limb([FS,[128,108],[136,98]],C.leather));
+export const W3 = U;
 export const CAPTAIN = U.captain;

@@ -408,6 +408,7 @@ export class Renderer {
     for (const d of draws) d.f();
     // projectiles
     for (const p of g.projs) this.drawProj(p);
+    for (const pl of g.pulls) { const t = g.get(pl.id), sh = g.get(pl.src); if (!t || !sh) continue; const [ax, ay] = this.cam.toScreen(sh.x, sh.y, 0.8), [bx, by] = this.cam.toScreen(t.x, t.y, 0.6); this.ctx.strokeStyle = '#15100c'; this.ctx.lineWidth = 3 * this.cam.zoom; this.ctx.setLineDash([4 * this.cam.zoom, 3 * this.cam.zoom]); this.ctx.beginPath(); this.ctx.moveTo(ax, ay); this.ctx.lineTo(bx, by); this.ctx.stroke(); this.ctx.setLineDash([]); }
     // fx (ground-level)
     for (const f of g.fx) this.drawFx(f, false);
     // darkness overlay
@@ -1227,7 +1228,8 @@ export class Renderer {
   drawProj(p: any) {
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(p.x, p.y, p.z);
     const k = p.kind;
-    if (k === 'arrow' || k === 'bolt') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.6); const a = Math.atan2(py - qy, px - qx); c.strokeStyle = k === 'bolt' ? '#ffe9a0' : '#d8c8a0'; c.lineWidth = 1.5 * z; c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 10 * z, py - Math.sin(a) * 10 * z); c.stroke(); }
+    if (k === 'harpoon') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.8); c.strokeStyle = '#15100c'; c.lineWidth = 2 * z; c.setLineDash([4 * z, 3 * z]); c.beginPath(); c.moveTo(qx, qy); c.lineTo(px, py); c.stroke(); c.setLineDash([]); c.fillStyle = '#8a939a'; c.beginPath(); c.arc(px, py, 3.2 * z, 0, Math.PI * 2); c.fill(); }
+    else if (k === 'arrow' || k === 'bolt') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.6); const a = Math.atan2(py - qy, px - qx); c.strokeStyle = k === 'bolt' ? '#ffe9a0' : '#d8c8a0'; c.lineWidth = 1.5 * z; c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 10 * z, py - Math.sin(a) * 10 * z); c.stroke(); }
     else if (k === 'spit') { c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(px, py, 3 * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'flask') { c.fillStyle = '#6b5a3e'; c.beginPath(); c.arc(px, py, 3.5 * z, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#15100c'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(px + 1.5 * z, py - 4 * z, (2.2 + Math.sin(this.t * 30)) * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'shell' || k === 'bomb') { c.fillStyle = '#ffb040'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(120,120,120,0.4)'; c.beginPath(); c.arc(px - 4 * z, py + 3 * z, 3 * z, 0, Math.PI * 2); c.fill(); }
