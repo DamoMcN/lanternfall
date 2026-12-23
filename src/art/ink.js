@@ -776,10 +776,10 @@ const DST={
  // Foundry: soot-black forge with a huge smokestack and a molten mouth
  foundry:()=>`${halo(100,150,50)}<ellipse cx="100" cy="184" rx="90" ry="9" fill="url(#hatch)" opacity=".85"/><g filter="url(#ink)">
   <path d="M118 140 L124 14 L152 14 L158 140Z" fill="${D.brick}" ${S(3.2)}/>${[30,50,70,90,110,130].map(y=>`<path d="M${122+(y-14)*.04} ${y} H${154+(y-14)*.04}" stroke="${K}" stroke-width="1.2"/>`).join('')}<path d="M120 20 H156" stroke="${K}" stroke-width="6"/><path d="M122 44 H154" stroke="${K}" stroke-width="3"/>${hatchP('M138 14 L152 14 L158 140 L138 140Z',.5)}
-  <path d="M130 6 Q124 -14 138 -26 Q152 -40 140 -58 M144 4 Q154 -16 142 -34" stroke="#3a3430" stroke-width="12" fill="none" opacity=".55" stroke-linecap="round"/><circle cx="138" cy="14" r="8" fill="#ff7a22" opacity=".55"/>
+  <ellipse cx="138" cy="17" rx="13" ry="3" fill="#ff7a22" opacity=".7"/>
   <path d="M30 184 L32 134 H172 L176 184Z" fill="${D.soot}" ${S(3)}/>${hatchP('M102 134 H172 L176 184 H102Z',.4)}<path d="M22 138 L100 106 L180 138 L168 138 L100 118 L34 138Z" fill="#3a3430" ${S(3)}/>
   <path d="M52 184 V150 Q76 124 100 150 V184Z" fill="#ff7a22" ${S(3.2)}/><path d="M60 184 V156 Q76 138 92 156 V184Z" fill="#ffd060"/><path d="M52 150 Q76 124 100 150" fill="none" stroke="${C.iron2}" stroke-width="4"/>
-  <path d="M36 150 h6 M110 160 h14" stroke="${C.amb}" stroke-width="3"/>${[[40,120],[96,128],[108,116],[60,112]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#ffb347"/>`).join('')}
+  <path d="M36 150 h6 M110 160 h14" stroke="${C.amb}" stroke-width="3"/>
   />
   <path d="M8 184 Q14 160 30 156 Q44 170 48 184Z" fill="#3a3430" ${S(2.2)}/><path d="M158 184 l8 -10 l10 4 l6 6z" fill="#3a3430" ${S(2)}/></g>`,
  // Sunforge: a huge brass mirror dish aimed at the sky
@@ -788,13 +788,13 @@ const DST={
   <path d="M92 150 L96 100 M108 150 L104 100" stroke="${K}" stroke-width="7"/><path d="M92 150 L96 100 M108 150 L104 100" stroke="${D.brass}" stroke-width="3"/>
   <ellipse cx="100" cy="64" rx="74" ry="46" transform="rotate(-18 100 64)" fill="${D.brass}" ${S(3.4)}/><ellipse cx="100" cy="64" rx="58" ry="34" transform="rotate(-18 100 64)" fill="#e8c860" ${S(2)}/><ellipse cx="100" cy="64" rx="38" ry="20" transform="rotate(-18 100 64)" fill="#fff1c4" ${S(1.6)}/><ellipse cx="100" cy="64" rx="16" ry="8" transform="rotate(-18 100 64)" fill="#ffffff"/>
   ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*.785-.31;return `<path d="M${100+Math.cos(a)*38} ${64+Math.sin(a)*22} L${100+Math.cos(a)*68} ${64+Math.sin(a)*40}" stroke="${K}" stroke-width="1.3" opacity=".6" transform="rotate(-18 100 64)"/>`}).join('')}
-  <path d="M100 64 L112 -40" stroke="#fff6c8" stroke-width="10" opacity=".55"/><path d="M100 64 L112 -40" stroke="#fff" stroke-width="3" opacity=".9"/><path d="M112 -40 l-6 -12 M112 -40 l10 -10 M112 -40 l-14 -2" stroke="#ffe08a" stroke-width="2.4"/>
+  
   <path d="M40 184 L44 158 H62 L64 184Z M138 184 L140 158 H158 L162 184Z" fill="${C.stone}" ${S(2.4)}/>${cage(53,148,.5)}${cage(149,148,.5)}</g>`,
 };
 
 const kite=(x,y,s=1,col=C.red,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 -26 L16 -6 L0 30 L-16 -6Z" fill="${col}" ${S(2.4)}/><path d="M0 -26 V30 M-16 -6 H16" stroke="${K}" stroke-width="1.4"/><path d="M0 -26 L16 -6 L0 -6Z" fill="${C.bone}" ${S(1)}/><path d="M0 30 q-6 10 2 16 q-6 8 0 14" stroke="${col}" stroke-width="2.6" fill="none"/></g>`;
 const cloth=(x,y,w,h,c,s=2)=>`<path d="M${x} ${y} H${x+w} V${y+h} q${-w/4} 6 ${-w/2} 0 q${-w/4} -6 ${-w/2} 0Z" fill="${c}" ${S(s)}/><path d="M${x+w*.25} ${y} V${y+h} M${x+w*.5} ${y} V${y+h} M${x+w*.75} ${y} V${y+h}" stroke="${K}" stroke-width=".8" opacity=".5"/>`;
-const vat=(x,c,r=12,h=30)=>`<path d="M${x-r} 184 V${184-h} H${x+r} V184Z" fill="${C.wood}" ${S(2.6)}/><path d="M${x-r-1} ${184-h+7} H${x+r+1} M${x-r-1} ${184-9} H${x+r+1}" stroke="${K}" stroke-width="2.6"/><ellipse cx="${x}" cy="${184-h}" rx="${r-1}" ry="4.4" fill="${c}" ${S(1.8)}/><path d="M${x-6} ${184-h-2} q-3 -10 2 -18 M${x+4} ${184-h-2} q4 -10 -1 -20" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>`;
+const vat=(x,c,r=12,h=30)=>`<path d="M${x-r} 184 V${184-h} H${x+r} V184Z" fill="${C.wood}" ${S(2.6)}/><path d="M${x-r-1} ${184-h+7} H${x+r+1} M${x-r-1} ${184-9} H${x+r+1}" stroke="${K}" stroke-width="2.6"/><ellipse cx="${x}" cy="${184-h}" rx="${r-1}" ry="4.4" fill="${c}" ${S(1.8)}/>`;
 const DYE={
  works:()=>`${halo(100,120,64)}${bsh(96)}<g filter="url(#ink)">
   <path d="M20 184 L24 90 H104 L108 184Z" fill="${C.stone}" ${S(3)}/>${[104,120,136,152,168].map(y=>`<path d="M22 ${y} H106" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M64 90 H104 L108 184 H64Z',.4)}
