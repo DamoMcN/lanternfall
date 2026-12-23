@@ -462,3 +462,8 @@ Template:
 - **Shipped:** `pitchthrower` and `lodge` in data.ts, flask/burn/building fire in game.ts, B card and targeting in main.ts, AI builds the Lodge and mixes in Pitchthrowers (not Easy), ink art for both, CODE-MAP.md, briefs/fire-bomb.md. Tested headless: burn order lights and burns trees, a lit barracks loses ~25% in 10 s, 10 minute Hard AI match builds a Lodge and trains archers and a Pitchthrower, no errors. PR open, not merged.
 - **Open:** AI never picks forests to burn; fire does not jump building to building; no way to put fires out; classic art style uses the generic archer drawing for the Pitchthrower; numbers are first guesses.
 
+
+## 2026-12-23: Losing all HQs ends the game
+- **Asked:** make losing every HQ the defeat rule (FFA and Teams); show a nearly beaten player's HQs on the minimap; fix lighthouse oil and shrine bonus for players 3 and 4; Damon then asked for a little time to build a new HQ.
+- **Decided:** like StarCraft/Warcraft the old rule counted any building or worker, so one stray worker kept a player alive. Now only a finished HQ counts. After the last one falls there is a 120 s grace period with a countdown; a new HQ must be FINISHED in time (a scaffold alone does not save you). 2 minutes is about one HQ build time (90 s) plus placing it. Minimap marks enemies in grace, on their last HQ after losing one, or the last enemy side. AI rebuilds immediately, keeps a spare HQ late, and recalls its whole army when an HQ is attacked. Lighthouse/shrine had a `capOwner < 2` check, now `isP()`.
+- **Shipped:** PR from branch claude/project-thread-twmdlv. Headless tests: FFA and Teams (4 players) elimination, AI rebuilds inside the grace, human with no resources is out after 120 s, P3 gets oil and bonus.
