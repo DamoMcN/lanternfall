@@ -169,3 +169,5 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 - AI (`ai.ts`): build order wants role `range` x1 at 150 s and x2 at 1100 s (tier 2); the `range` branch of training picks the bow, plus a Pitchthrower 25% (Normal) / 40% (Hard) of the time up to `2 + 2*tier` alive, never on Easy and not when enemy air is over 25%. The AI never orders `burn` itself (flasks only hit what its units auto-target).
 - Hotkey B: `main.ts` keydown opens Behaviour on B only when the command card has no B button; with Pitchthrowers selected the card's Burn button takes B.
 - Art: `art/ink.js` `W2.pitchthrower`, `DST.lodge` (scale 1.2 in the `SC` table); render glow for burning buildings in `render.ts` glow pass, flask drawing next to `shell/bomb`; sfx `shot_flask` in `audio.ts`.
+
+- Watch Captain hero (2026-12-23): `src/art/watch3.js` is the take-three Watch drawing set (generator copy from `concept-art/watch-take3/`); only `CAPTAIN` is exported and `ink.js` sets `INK_L.wick = () => CAPTAIN()`. Unit key stays `wick` (data.ts name 'Watch Captain'); stats/ability unchanged. Faces are a black void with two orange eyes.
