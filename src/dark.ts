@@ -9,6 +9,18 @@ export interface Hole { mouth?: boolean; x: number; y: number; kind: 'swarm' | '
 
 const SWARM_CAP = 360;
 const BLOOD_PACK_EVERY = 40; // seconds between Blood Moon surges
+/** Threat clock numbers (one place to tune). One town on the whole map is raided every gap, from a dark tile near it. */
+export const THREAT = {
+  fullAt: 35 * 60,                // match time when the clock alone reaches 1.0
+  gapA: 8 * 60, gapB: 3.5 * 60,   // seconds between raids at threat 0 and 1
+  sizeA: 25, sizeB: 80,           // raid size at threat 0 and 1
+  warn: 22,                       // seconds between the warning ping and the pack arriving
+  spawnMin: 15, spawnMax: 25,     // spawn distance from the target, in tiles
+  heatPerBldg: 0.000004, heatPerFight: 0.0002, heatPerEdge: 0.00004, // /s: how much your size, noise and outposts add
+  grinnerAt: 0.4, huskAt: 0.8,    // threat where Taken start joining raids
+};
+export type Mood = 'calm' | 'uneasy' | 'hunted';
+interface PendingRaid { t: number; sx: number; sy: number; tx: number; ty: number; n: number; owner: number }
 
 export interface Stalker { id: number; x: number; y: number; tx: number; ty: number; life: number; tgt: number; busy: number; pit: Hole }
 
@@ -17,6 +29,7 @@ export class Dark {
   holes: Hole[] = [];
   roamers: number[][] = []; // packs of ids
   raidT = 8 * 60 + Math.random() * 120; // first raid around minute 8-10
+  heat = 0; pending: PendingRaid[] = []; lastHit: Record<number, number> = {};
   surgeT = 0; wasMoon = false; pitT = 0; roamT = 0;
   constructor(public g: Game) { this.place(); }
 
@@ -95,6 +108,56 @@ export class Dark {
     }
     return best ? { x: best.x, y: best.y } : null;
   }
+  /** 0 at the start, 1 about minute 35, higher if you are big, noisy or spread out. */
+  threat() { return Math.min(1.6, this.g.time / THREAT.fullAt + this.heat); }
+  heatTick(dt: number) {
+    const g = this.g; let b = 0, fight = 0, edge = 0; const hqs: Record<number, Ent[]> = {};
+    for (const e of g.list) {
+      if (e.dead || !isP(e.owner)) continue;
+      if (e.kind === 'bldg' && e.built) { b++; if (e.b!.role === 'hq') (hqs[e.owner] ||= []).push(e); }
+      else if (e.kind === 'unit' && e.tgt) fight++;
+    }
+    for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role !== 'hq') { const h = hqs[e.owner]; if (h && h.every(q => Math.hypot(q.x - e.x, q.y - e.y) > 18)) edge++; }
+    this.heat = Math.min(0.4, this.heat + dt * (b * THREAT.heatPerBldg + fight * THREAT.heatPerFight + edge * THREAT.heatPerEdge));
+  }
+  /** Pick one town (any player's) and a dark, unseen tile near it; the pack arrives after the warning. */
+  planRaid(th: number) {
+    const g = this.g, towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq');
+    if (!towns.length) return;
+    const town = towns[Math.floor(Math.random() * towns.length)];
+    // often hit an outlying building of that player first, not the hall
+    const outs = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === town.owner && e.b!.role !== 'hq' && Math.hypot(e.x - town.x, e.y - town.y) > 8);
+    const tgt = outs.length && Math.random() < 0.6 ? outs[Math.floor(Math.random() * outs.length)] : town;
+    let sp: { x: number; y: number } | null = null;
+    for (let k = 0; k < 80 && !sp; k++) {
+      const a = Math.random() * Math.PI * 2, r = THREAT.spawnMin + Math.random() * (THREAT.spawnMax - THREAT.spawnMin);
+      const x = Math.floor(tgt.x + Math.cos(a) * r), y = Math.floor(tgt.y + Math.sin(a) * r);
+      if (x < 3 || y < 3 || x >= N - 3 || y >= N - 3) continue; const i = y * N + x;
+      if (g.terrain[i] === T_WATER || g.terrain[i] === T_ROCK || g.trees[i] > 0 || g.eff[i] > 0.12 || g.vis[i]) continue;
+      sp = { x: x + 0.5, y: y + 0.5 };
+    }
+    if (!sp) { const o = this.holes.filter(h => h.kind !== 'pit' && !h.sealed); if (!o.length) return; const h = o.reduce((a, b) => Math.hypot(a.x - tgt.x, a.y - tgt.y) < Math.hypot(b.x - tgt.x, b.y - tgt.y) ? a : b); sp = { x: h.x, y: h.y }; }
+    const n = Math.round(THREAT.sizeA + (THREAT.sizeB - THREAT.sizeA) * Math.min(1, th));
+    this.pending.push({ t: THREAT.warn, sx: sp.x, sy: sp.y, tx: tgt.x, ty: tgt.y, n, owner: tgt.owner });
+    this.lastHit[tgt.owner] = g.time;
+    g.onEvent('swarmraid', { x: tgt.x, y: tgt.y, owner: tgt.owner });
+  }
+  spawnRaid(r: PendingRaid) {
+    const th = this.threat(), cap = Math.max(0, SWARM_CAP - this.swarmCount());
+    for (let k = 0; k < Math.min(r.n, cap); k++) {
+      const q = Math.random(), key = th > THREAT.huskAt && q < 0.06 ? 'tkhusk' : th > THREAT.grinnerAt && q < 0.2 ? 'tkgrinner' : 'angler';
+      const e = this.spawn(key, r.sx, r.sy); (e as any).raider = true;
+      if (key === 'angler') (e as any).swarm = true; else (e as any).taken = true;
+      e.order = { type: 'amove', x: r.tx + (Math.random() - 0.5) * 3, y: r.ty + (Math.random() - 0.5) * 3 };
+    }
+  }
+  /** How hunted a player feels: shown beside the clock. */
+  mood(owner: number): Mood {
+    const g = this.g;
+    if (this.pending.some(r => r.owner === owner) || g.time - (this.lastHit[owner] ?? -1e9) < 75) return 'hunted';
+    const th = this.threat();
+    return th > 0.55 || this.raidT < 60 ? 'uneasy' : 'calm';
+  }
   sendPack(h: Hole, n: number, raid: boolean) {
     const tgt = raid ? this.raidTarget(h) : null; const ids: number[] = [];
     for (let k = 0; k < n; k++) {
@@ -126,15 +189,17 @@ export class Dark {
         holes.forEach((h, i) => { const n = i === holes.length - 1 ? left : Math.min(left, Math.ceil(total / holes.length)); left -= n; if (n > 0) this.sendPack(h, n, true); });
       }
     } else {
-      // now and then: a raid
+      // the threat clock decides when a town on the map is raided, and from where
       this.raidT -= dt;
-      if (this.raidT <= 0 && open.length) {
-        this.raidT = 8 * 60 + Math.random() * 4 * 60;
-        const h = open[Math.floor(Math.random() * open.length)];
-        this.sendPack(h, 25 + Math.floor(Math.random() * 15), true);
-        g.onEvent('swarmraid', { x: h.x, y: h.y });
+      if (this.raidT <= 0) {
+        const th = this.threat(); this.raidT = (THREAT.gapA + (THREAT.gapB - THREAT.gapA) * Math.min(1, th)) * (0.85 + Math.random() * 0.3);
+        this.planRaid(th);
       }
     }
+    this.heatTick(dt);
+    for (const r of this.pending) r.t -= dt;
+    for (const r of this.pending.filter(r => r.t <= 0)) this.spawnRaid(r);
+    this.pending = this.pending.filter(r => r.t > 0);
     // roaming packs: always a few wandering the dark
     this.roamT -= dt;
     if (this.roamT <= 0) {

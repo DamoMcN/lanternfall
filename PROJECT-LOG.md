@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23 03:50: Dark threat step 1 (thread: Make the darkness a real threat)
+- **Asked:** Damon: the dark is little to no threat, the game feels like a normal RTS. Agreed: the dark reacts to light, noise and edge outposts with a slow timer under it; one town on the whole map raided every 3-5 min late; raids spawn from any dark tile; a rough calm / uneasy / hunted meter.
+- **Decided and why:** raids come from unseen dark tiles 15-25 tiles from the target, not only holes, so lighting the map shrinks the spawn area. Big units stay hole-only (assumed). Roster renames (Watcher, Mauler, Smotherer...) and the Creep/patrol ideas are later steps; art belongs to the Dark factions thread.
+- **Shipped:** `THREAT` clock and dark-tile raids in `dark.ts`, mood text beside the clock. Headless 30 min test: 4 raids, no errors. No new art.
