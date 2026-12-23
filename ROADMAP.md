@@ -13,6 +13,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pitchthrower (fire flasks, B burn a spot) + Hunters' Lodge (archers move there) + buildings that burn [[fire-bomb]]
 - Lose-all-HQs defeat rule (2 min grace to rebuild, countdown, minimap marks nearly beaten players' HQs), lighthouse/shrine bonuses for players 3 and 4, AI replaces lost HQs
 - Outliner (right side, option B icon rail): towns with rename, squads, needs attention, production, heroes, alerts, known enemy towns; right-click jumps
+- Fixed building card (tabs, right of centre) replacing the floating windows; branch claude/project-thread-hm234u
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code

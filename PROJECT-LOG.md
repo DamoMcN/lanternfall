@@ -477,3 +477,8 @@ Template:
 - **Asked:** towns should be a drop-down in the outliner that lists the buildings inside. Damon also confirmed we keep the chosen B icon rail (round 2 mockups D/E/F were dropped after a misread of "I don't like the tabs").
 - **Decided:** an arrow on each town row opens a grouped building list (type, count, status). Open state is not saved.
 - **Shipped:** added to PR 53 (not merged).
+
+## 2026-12-23: Fixed building card replaces floating windows
+- **Asked:** Damon: dislikes the floating draggable building windows (PR 27). Mockups of 3 options; he picked B (a card) but with tabs instead of "More", not attached to the building, fixed off-centre to the right.
+- **Decided and why:** one card only, never draggable, no minimise/tray: selecting another own building swaps it, Esc or selecting anything that is not an own building closes it. Reused the existing `BWin` render code (tabs, queue, buttons) so only the window plumbing changed.
+- **Shipped:** `src/main.ts` (openBWin/checkSelWindow/updateTray, drag and clamp removed), `index.html` CSS (fixed spot, tray removed), CODE-MAP. Headless test: card opens at x=784 on a 1400 wide screen, Train button queues a unit, tabs switch, Esc closes, selecting a unit closes it, no errors. Swapping between two different buildings not hand-tested (only the HQ exists at start).

@@ -462,12 +462,10 @@ function placeTipBy(win: HTMLElement, btn: HTMLElement) {
 
 // ================================================================ building windows
 // Each building you click opens its own floating window (Damon picked layout B, 2026-12-20):
-// drag it by its title bar, keep several open, minimise to the tray under the resources.
+// one fixed card, right of centre: selecting another building swaps it, Esc or a non-building selection closes it.
 type BTab = 'train' | 'upg' | 'info';
 interface BWin { id: number; el: HTMLElement; min: boolean; tab: BTab; sig: string; hsig: string; qsig: string; btns: Btn[] }
 const bwins = new Map<number, BWin>();
-const bwPos: Record<string, [number, number]> = {}; // last spot per building type, so a window reopens where you left it
-let bwDrag: { w: BWin; x: number; y: number; l: number; t: number } | null = null;
 let lastSelKey = '';
 const uiZoom = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
 /** The window on top that isn't minimised: hotkeys go to it. */
@@ -479,32 +477,28 @@ function topBWin(): BWin | null {
 /** Clicking one of your buildings opens (or brings back) its window. */
 function checkSelWindow() {
   const key = [...R.selection].join(); if (key === lastSelKey) return; lastSelKey = key;
-  const s = selected(); if (s.length && s.every(e => e.kind === 'bldg' && e.owner === game.human)) openBWin(s[0].id);
+  const s = selected(); if (s.length && s.every(e => e.kind === 'bldg' && e.owner === game.human)) openBWin(s[0].id); else if (bwins.size) { closeAllBWins(); lastSelKey = key; }
 }
 function focusBWin(w: BWin) { const box = $('wins'); if (box.lastElementChild !== w.el) box.appendChild(w.el); updateTray(); }
 function openBWin(id: number) {
   const e = game.get(id); if (!e || e.dead) return;
+  for (const o of [...bwins.values()]) if (o.id !== id) closeBWin(o); // one card at a time
   let w = bwins.get(id);
   if (!w) {
     const el = document.createElement('div'); el.className = 'bwin';
-    el.innerHTML = `<div class="bw-bar"><span class="bw-grip">⠿</span><span class="bw-t"></span><button class="bw-btn bw-min" title="Minimise to the tray">–</button><button class="bw-btn bw-x" title="Close (Esc)">✕</button></div><div class="bw-head"></div><div class="bw-tabs"></div><div class="bw-body"></div><div class="bw-q"></div>`;
+    el.innerHTML = `<div class="bw-bar"><span class="bw-t"></span><button class="bw-btn bw-x" title="Close (Esc)">✕</button></div><div class="bw-head"></div><div class="bw-tabs"></div><div class="bw-body"></div><div class="bw-q"></div>`;
     $('wins').appendChild(el);
-    const z = uiZoom(), n = bwins.size;
-    const pos = bwPos[e.key] || [Math.max(0, window.innerWidth / z - 470 - 400) - n * 30, 96 + n * 30];
-    el.style.left = Math.max(0, pos[0]) + 'px'; el.style.top = Math.max(0, pos[1]) + 'px';
     const nw: BWin = { id, el, min: false, tab: 'train', sig: '', hsig: '', qsig: '', btns: [] }; w = nw;
     bwins.set(id, nw);
     const bar = el.querySelector('.bw-bar') as HTMLElement;
-    bar.addEventListener('mousedown', ev => { if ((ev.target as HTMLElement).closest('button') || ev.button !== 0) return; ev.preventDefault(); bwDrag = { w: nw, x: ev.clientX, y: ev.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) }; });
     bar.addEventListener('dblclick', ev => { if ((ev.target as HTMLElement).closest('button')) return; const b = game.get(id); if (b) R.cam.centerOn(b.x, b.y); });
-    (el.querySelector('.bw-min') as HTMLElement).onclick = ev => { ev.stopPropagation(); nw.min = true; renderBWin(nw, true); updateTray(); sound.play('ui'); };
     (el.querySelector('.bw-x') as HTMLElement).onclick = ev => { ev.stopPropagation(); closeBWin(nw); sound.play('ui'); };
     el.addEventListener('mousedown', () => focusBWin(nw));
     el.addEventListener('wheel', ev => ev.stopPropagation());
     el.addEventListener('contextmenu', ev => ev.preventDefault());
     const bb = bldgButtons(e); if (!bb.train.length && bb.upg.length) nw.tab = 'upg'; else if (!bb.train.length) nw.tab = 'info';
   }
-  w.min = false; focusBWin(w); renderBWin(w, true); clampBWin(w); updateTray();
+  w.min = false; focusBWin(w); renderBWin(w, true); updateTray();
 }
 function closeBWin(w: BWin) {
   w.el.remove(); bwins.delete(w.id); updateTray();
@@ -551,24 +545,8 @@ function renderBWin(w: BWin, force = false) {
     (w.el.querySelector('.bw-q') as HTMLElement).innerHTML = e.prod!.length ? '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>' : '';
   }
 }
-function updateBWins() { for (const w of [...bwins.values()]) { renderBWin(w); clampBWin(w); } }
-/** Keep a window's title bar on screen (after a resize, or a spot saved on a bigger window). */
-function clampBWin(w: BWin) {
-  if (bwDrag) return; const z = uiZoom(); const l = parseFloat(w.el.style.left), t = parseFloat(w.el.style.top);
-  const nl = Math.max(0, Math.min(window.innerWidth / z - Math.min(440, w.el.offsetWidth || 440), l)), nt = Math.max(0, Math.min(window.innerHeight / z - 60, t));
-  if (nl !== l) w.el.style.left = nl + 'px'; if (nt !== t) w.el.style.top = nt + 'px';
-}
-function updateTray() {
-  const tray = $('wtray'); tray.innerHTML = ''; const top = topBWin();
-  for (const w of bwins.values()) {
-    const e = game.get(w.id); if (!e) continue;
-    const x = document.createElement('button'); x.className = 'wt' + (w.min ? ' min' : '') + (w === top ? ' on' : '');
-    x.textContent = e.b!.name + ' ' + ['', 'I', 'II', 'III'][e.level || 1]; x.title = w.min ? 'Open' : w === top ? 'Minimise' : 'Bring to front';
-    x.onclick = ev => { ev.stopPropagation(); if (w.min) { w.min = false; focusBWin(w); renderBWin(w, true); } else if (w === topBWin()) { w.min = true; renderBWin(w, true); } else focusBWin(w); updateTray(); sound.play('ui'); };
-    tray.appendChild(x);
-  }
-  tray.style.display = bwins.size ? 'flex' : 'none'; document.body.classList.toggle('wtray', bwins.size > 0);
-}
+function updateBWins() { for (const w of [...bwins.values()]) renderBWin(w); }
+function updateTray() { /* no tray any more: one fixed card */ }
 function closeAllBWins() { for (const w of [...bwins.values()]) { w.el.remove(); bwins.delete(w.id); } lastSelKey = ''; updateTray(); }
 /** Building picture: concept art/** Building picture: concept art when it has loaded, a glyph otherwise. */
 function bldgImg(k: string, f: string, size: number, lvl = 1) { const src = bldgPic(k, f, size, lvl); return src ? `<img src="${src}" style="width:${size}px;height:${size}px">` : bldgGlyph(k); }
@@ -590,12 +568,6 @@ function setupQueueDrag() {
       if (over && over !== qDrag.el && over.dataset.b === qDrag.el.dataset.b) over.classList.add('drop');
     }
   });
-  window.addEventListener('mousemove', ev => {
-    if (!bwDrag) return; const z = uiZoom(), d = bwDrag;
-    const l = Math.max(-200, Math.min(window.innerWidth / z - 80, d.l + (ev.clientX - d.x) / z)), t = Math.max(0, Math.min(window.innerHeight / z - 40, d.t + (ev.clientY - d.y) / z));
-    d.w.el.style.left = l + 'px'; d.w.el.style.top = t + 'px';
-  });
-  window.addEventListener('mouseup', () => { if (!bwDrag) return; const e = game.get(bwDrag.w.id); if (e) bwPos[e.key] = [parseFloat(bwDrag.w.el.style.left), parseFloat(bwDrag.w.el.style.top)]; bwDrag = null; });
   window.addEventListener('mouseup', ev => {
     if (!qDrag) return; const d = qDrag; qDrag = null;
     if (!d.moved) { game.cancelTrain(d.b, d.i); sound.play('ui'); }

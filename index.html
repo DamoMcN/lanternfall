@@ -214,17 +214,13 @@ body[data-faction=G] #help,body[data-faction=G] #behav{background:linear-gradien
 #card{grid-template-rows:auto}
 #selinfo{border-radius:10px}
 #squads{top:64px;max-height:calc(100vh - 380px)}
-body.wtray #squads{top:104px}
-#wtray{position:fixed;left:16px;top:58px;display:none;gap:6px;z-index:7;zoom:var(--ui,1);max-width:calc(50vw - 140px)}
-#wtray .wt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:14px Georgia,serif;padding:5px 12px;background:linear-gradient(var(--pl1),var(--pl2));border:1px solid var(--edge2);color:var(--soft);border-radius:6px;cursor:pointer}
-#wtray .wt:hover{border-color:var(--acc);color:var(--ink)}#wtray .wt.on{color:var(--gold);border-color:var(--acc)}#wtray .wt.min{opacity:.7;font-style:italic}
 #wins{position:fixed;inset:0;pointer-events:none;z-index:8;zoom:var(--ui,1)}
-.bwin{position:absolute;width:440px;pointer-events:auto;display:flex;flex-direction:column;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge2);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.85),inset 0 1px 0 var(--hi);color:var(--ink);font-size:13px}
+.bwin{position:absolute;left:max(8px,min(56%,calc(100% - 840px)));top:130px;width:440px;pointer-events:auto;display:flex;flex-direction:column;background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge2);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.85),inset 0 1px 0 var(--hi);color:var(--ink);font-size:13px}
 .bwin.min{display:none}
 #wins>.bwin:last-child{border-color:var(--edge)}
 .bwin.sel{box-shadow:0 12px 40px rgba(0,0,0,.85),0 0 0 1px var(--acc),inset 0 1px 0 var(--hi)}
-.bw-bar{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--edge2);cursor:move;user-select:none}
-.bw-grip{color:var(--soft);font-size:14px}.bw-t{flex:1;font-size:15px;color:var(--soft)}
+.bw-bar{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--edge2);cursor:default;user-select:none}
+.bw-t{flex:1;font-size:15px;color:var(--soft)}
 #wins>.bwin:last-child .bw-t{color:var(--gold)}
 .bw-btn{width:28px;height:26px;padding:0;background:transparent;border:1px solid var(--edge2);border-radius:4px;color:var(--soft);font-size:14px;cursor:pointer}
 .bw-btn:hover{border-color:var(--acc);color:var(--ink)}
@@ -314,7 +310,7 @@ body.sandbox #outl{top:62px}
   <div id="tbtns">
     <button class="tb" id="btn-pause" title="Pause menu (Esc). Pause key or F10 just freezes the game">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
-  <div id="wtray"></div><div id="wins"></div>
+  <div id="wins"></div>
   <div id="squads"></div><div id="idlebtn"></div><div id="outl"></div>
   <div id="msgs"></div><div id="banner"></div><div id="modehint"></div><div id="pausebanner">⏸ PAUSED<small>Pause key, F10 or Ctrl+P to resume · you can still look around</small></div>
   <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
