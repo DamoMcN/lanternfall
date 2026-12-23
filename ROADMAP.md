@@ -9,6 +9,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Cancelled building restores ground and trees (PR open, 2026-12-23)
 - Remove drawn smoke and glow lines from building art; rendery animated smoke aligned to its chimney
 - Trees/rocks in front of a building draw over its sprite (PR 49)
+- Freeze enemy bases as last seen: unseen enemy buildings keep level, upgrades, damage and construction as last seen; unseen kills leave a ghost (branch claude/project-thread-inozry)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code

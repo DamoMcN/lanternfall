@@ -23,6 +23,8 @@ export interface Ent {
   // building
   b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prevTrees?: number[]; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
+  /** enemy building as you last saw it (set in computeVis while its tile is in view): unseen land draws this, not the live state */
+  seen?: { built: boolean; progress: number; level: number; upgs: string[]; hp: number; maxHp: number };
   // resource / objective
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
 }
@@ -74,6 +76,8 @@ export class Game {
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
   shake = 0; pathBudget = 0; visVersion = 0;
+  /** enemy buildings destroyed out of your sight: still drawn as last seen until you look at the spot again */
+  ghosts: Ent[] = [];
   layout = 'strait';
   constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string; ais?: number; teams?: boolean }) {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
@@ -807,7 +811,7 @@ export class Game {
   computeVis() {
     this.visVersion++;
     const vis = this.vis; vis.fill(0);
-    const h = this.human; const fac = this.players[h].faction;
+    const h = this.human;
     const reveal = (x: number, y: number, r: number) => {
       const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(N - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(N - 1, Math.ceil(y + r));
       const r2 = r * r;
@@ -815,7 +819,8 @@ export class Game {
     };
     const fogMult = this.event?.kind === 'fog' ? 0.6 : 1;
     for (const e of this.list) {
-      if (e.dead || e.owner !== h) continue;
+      if (e.dead || (e.owner !== h && !this.isAlly(h, e.owner))) continue; // allies share their sight with you (Teams)
+      const fac = this.players[e.owner].faction;
       if (e.kind === 'unit') {
         let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
         if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !this.lightOf(e)) s = Math.max(3, s * 0.6);
@@ -827,9 +832,9 @@ export class Game {
     // enemies standing in the dark are only seen from close by
     const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
+      if (t.dead || t.kind !== 'unit' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
-      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
+      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && (o.owner === h || this.isAlly(h, o.owner)) && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
       t.hid = hid;
       // enemy lanterns glow through the dark: felt within senseBase of anything of yours, or senseExt of a hall with the Extended Tower
       t.glow = false;
@@ -841,15 +846,24 @@ export class Game {
     }
     // lit enemy buildings follow the same rule: their halo shows in unseen land only within senseBase of your stuff, or senseExt of an Extended Tower
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner)) continue;
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) continue;
       t.glow = false;
       if (!t.built || !t.b!.light || vis[this.tileOf(t.x, t.y)]) continue;
       let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
       if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
       t.glow = g;
     }
+    // remember how every enemy building looked the last time you saw it; ghosts of ones destroyed unseen go once you look at the spot
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || !this.fogged(t) || !vis[this.tileOf(t.x, t.y)]) continue;
+      const sn = t.seen; if (sn && sn.built === !!t.built && sn.level === (t.level || 1) && sn.hp === t.hp && sn.upgs.length === (t.upgs?.length || 0) && Math.abs(sn.progress - (t.progress || 0)) < 1e-9) continue;
+      t.seen = { built: !!t.built, progress: t.progress || 0, level: t.level || 1, upgs: (t.upgs || []).slice(), hp: t.hp, maxHp: t.maxHp };
+    }
+    if (this.ghosts.length) this.ghosts = this.ghosts.filter(gh => !vis[this.tileOf(gh.x, gh.y)]);
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
+  /** an enemy (not allied) player's building: out of your sight it shows only as you last saw it */
+  fogged(e: Ent) { return isP(e.owner) && e.owner !== this.human && !this.isAlly(this.human, e.owner); }
   visibleTo(owner: number, e: Ent) { if (owner !== this.human) return true; if (e.owner === owner) return true; const i = this.tileOf(e.x, e.y); return this.vis[i] === 1; }
 
   // slow tick: darkness damage, regen, objectives -----------------------
@@ -1612,6 +1626,8 @@ export class Game {
   }
   kill(t: Ent, killerOwner: number, silent = false, srcId = 0) {
     if (t.dead) return;
+    const unseenB = t.kind === 'bldg' && this.fogged(t) && !this.vis[this.tileOf(t.x, t.y)]; // an enemy building falling out of your sight: no collapse, boom, shake or sound to give it away
+    if (unseenB && t.seen) this.ghosts.push({ ...t, hitFlash: 0, working: false });
     t.dead = true; t.hp = 0; this.ents.delete(t.id);
     if (t.kind === 'unit') {
       if (isP(t.owner) && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
@@ -1643,7 +1659,7 @@ export class Game {
         if (silent) { if (t.prevTrees) this.trees[y * N + x] = t.prevTrees[pk++]; continue; } // cancelled site: ground goes back to normal, no ruins
         this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x);
       }
-      if (!silent) {
+      if (!silent && !unseenB) {
         this.fx.push({ kind: 'collapse', x: t.x, y: t.y, t: 0, life: 2, r: t.size!, c: this.players[t.owner].faction });
         for (let k = 0; k < 6; k++) this.fx.push({ kind: 'boom', x: t.x + (Math.random() - 0.5) * t.size!, y: t.y + (Math.random() - 0.5) * t.size!, t: -k * 0.15, life: 0.7, r: 1.2 });
         this.shake = Math.max(this.shake, t.size! * 2);

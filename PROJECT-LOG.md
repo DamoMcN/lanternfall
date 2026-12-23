@@ -445,3 +445,13 @@ Template:
 - **Asked:** Damon (screenshot): a building drew over the rock at its bottom right corner.
 - **Decided and why:** building sprites are far wider than their footprints, so a rock/tree beside a front edge sorted behind them. Trees and rocks beyond a building's near edges (within 4 tiles, rotation aware) now draw after it. Smoke/line removal is in PR 48, not here.
 - **Shipped:** PR 49, `Renderer.draw` post-pass, CODE-MAP updated.
+
+## 2026-12-23: Freeze enemy bases as last seen
+- **Asked:** Damon watched an enemy base being attacked through a scout, then lost sight: the base kept showing live changes (screenshot of the unseen base).
+- **Decided:** unseen enemy buildings draw from a per-building snapshot taken while in view (level, upgrades, damage, construction). Never-seen enemy buildings are not drawn; ones destroyed out of sight stay as ghosts until the tile is viewed again. Snapshot lives on `Ent.seen`, ghosts in `Game.ghosts`. Renderer swaps the snapshot in during `drawBuilding` and restores live values.
+- **Shipped:** PR on branch claude/project-thread-inozry. Headless check: snapshot holds after live level/hp change out of sight, ghost made on unseen kill, ghost cleared on re-sight.
+
+## 2026-12-23: Shared vision with allies
+- **Asked:** the attacked town in Damon's screenshot was his teammate's; allies should be visible.
+- **Decided:** in Teams mode allies' units and buildings give you sight (computeVis), so you see their light, units and attackers. Ally buildings were already never frozen.
+- **Shipped:** stacked on PR 50. Headless Teams game: a far ally building is in vision, an enemy base is not.

@@ -607,7 +607,9 @@ function updateSelPanel() {
   el.style.display = !sel.length || sel.every(e => e.kind === 'bldg' && e.owner === game.human) ? 'none' : '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
-    const e = sel[0]; const own = e.owner === game.human; const f = isP(e.owner) ? game.players[e.owner].faction : 'N';
+    const e0 = sel[0]; const own = e0.owner === game.human; const f = isP(e0.owner) ? game.players[e0.owner].faction : 'N';
+    // an enemy building out of sight shows as you last saw it, not its live state
+    const e = e0.kind === 'bldg' && e0.seen && game.fogged(e0) && !game.vis[game.tileOf(e0.x, e0.y)] ? { ...e0, ...e0.seen, prod: [] } as Ent : e0;
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
       const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
@@ -646,6 +648,7 @@ function pickAt(sx: number, sy: number): Ent | null {
       if (d < r && d < bd) { bd = d; best = e; }
     } else if (e.kind === 'bldg' || e.kind === 'res' || e.kind === 'obj') {
       if (!game.explored[ti]) continue;
+      if (e.kind === 'bldg' && game.fogged(e) && !game.vis[ti] && !e.seen) continue; // never seen: nothing there to click
       const [wx, wy] = R.cam.toWorld(sx, sy);
       const s = e.kind === 'bldg' ? e.size! : e.objKind === 'lighthouse' ? 2 : 1.2;
       const x0 = e.kind === 'bldg' ? e.tx! : e.x - s / 2, y0 = e.kind === 'bldg' ? e.ty! : e.y - s / 2;
