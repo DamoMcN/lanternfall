@@ -82,3 +82,5 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 - Dark roster first batch (Watcher, Mauler A, Crawler A/B) built, PR open for test. Next: Mauler burst speed, Smotherer, Imitator, Colossus A/B/C and Mauler/Crawler variants (branch, not wired into spawns)
 - Rest of dark roster (Smotherer, Imitator, Colossus A/B/C, Mauler B/C, Crawler C) art and units prepared on branch claude/dark-roster-rest, not spawned; needs spawn rules after the first batch is tested
+
+- Smotherer darkness (creeping patches that quench lamps): built on the dark roster branch, awaiting Tester and Damon. Next: Patrol Light Edge with rest rotation.

@@ -807,7 +807,7 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 - ((e as any).snuff || 0)) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
@@ -818,6 +818,7 @@ export class Game {
         if (f === 'L') { stamp(L, e.x, e.y, 12 * evL * nightL); if (e.capOwner === hum) stamp(M, e.x, e.y, 12 * evL * nightL); } else stamp(D, e.x, e.y, 12 * evD);
       }
     }
+    for (const sm of this.dark.smoth) stamp(D, sm.x, sm.y, sm.r, 1);
     for (const z of this.zones) {
       if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') { const zr = z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4; stamp(L, z.x, z.y, zr, 1); if (z.owner === hum) stamp(M, z.x, z.y, zr, 1); }
       if (z.kind === 'swallow' || z.kind === 'vortex') stamp(D, z.x, z.y, z.r + 2, 1);
