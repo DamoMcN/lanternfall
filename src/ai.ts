@@ -62,8 +62,8 @@ export class AI {
     if (tier >= 2) want.push(['comfort3', 1, 0]);
     if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
-    if (!broke && !this.saving) for (const [role, n, tmin] of want) {
-      if (time < tmin / this.d.maxBuild) continue;
+    if (!broke) for (const [role, n, tmin] of want) {
+      if (this.saving || time < tmin / this.d.maxBuild) continue;
       const k = this.role[role]; if (!k) continue;
       if (bldgs.filter(b => b.b!.role === role).length < n) { if (this.build(k, hq, workers)) break; }
     }
