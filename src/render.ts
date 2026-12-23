@@ -215,14 +215,7 @@ export class Renderer {
       }
     }
     c.stroke();
-    for (const [kind, w, col] of [[1, 1.4, 'rgba(14,10,8,0.7)'], [0, 2.6, 'rgba(12,9,7,0.95)']] as [number, number, string][]) {
-      c.strokeStyle = col; c.lineWidth = Math.max(1, w * z); c.beginPath();
-      for (let y = minY; y <= maxY; y++) for (let k = at[y * N + minX]; k < at[y * N + maxX + 1]; k++) {
-        const o = k * CINK; if (ink[o + 4] !== kind) continue;
-        const [x1, y1] = sc(ink[o], ink[o + 1]), [x2, y2] = sc(ink[o + 2], ink[o + 3]); c.moveTo(x1, y1); c.lineTo(x2, y2);
-      }
-      c.stroke();
-    }
+    // no outline along the lip or the foot (Damon, 23 Dec: "get rid of the outline"); the dark face, its scratches and the shadow carry the wall
   }
   // ---------------------------------------------------------------- terrain texture
   tileColor(i: number): [number, number, number] {
