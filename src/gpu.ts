@@ -4,6 +4,7 @@ import { Application, Container, Sprite, Texture, Mesh, MeshGeometry, Shader, Un
 import { AdvancedBloomFilter } from 'pixi-filters';
 import { N } from './map';
 import { Surface, LIFT } from './surface';
+import { makeRockWall, ROCK_W, ROCK_STRIP, ROCK_MAT, ROCK_SHADES } from './art/rockwall';
 import { SETTINGS } from './menu';
 
 /** Vertex positions in tile space, each pushed up the SCREEN by its height h (levels). The meshes are turned with the view, so "up the
@@ -176,7 +177,7 @@ export class Gpu {
     // tile corner, each pushed up the screen by its height (lifting a point h levels = sliding it -0.75*LIFT/24*h tiles along both axes)
     const geom = this.terrainGeom(surf); this.geom = geom; this.surf = surf;
     this.ground = new Mesh({ geometry: geom, texture: this.groundTex });
-    this.wgeom = this.wallGeom(surf); this.walls = new Mesh({ geometry: this.wgeom, texture: this.groundTex });
+    this.wgeom = this.wallGeom(surf); const rock = Texture.from(makeRockWall()); rock.source.scaleMode = 'linear'; rock.source.style.addressModeU = 'repeat'; rock.source.style.addressModeV = 'clamp-to-edge'; rock.source.style.update?.(); this.walls = new Mesh({ geometry: this.wgeom, texture: rock });
     const shader = Shader.from({ gl: { vertex: VERT, fragment: FRAG }, resources: { uDark: this.darkTex.source, uGlow: this.glowTex.source, u: this.uni } });
     this.dark = new Mesh({ geometry: geom, shader });
     // water
@@ -218,10 +219,17 @@ export class Gpu {
     const walls = surf.walls; let n = 0, q = 0; for (const w of walls) { n += w.x.length * 2; q += w.x.length - 1; }
     this.wx = new Float32Array(n); this.wy = new Float32Array(n); this.wh = new Float32Array(n); const uv = new Float32Array(n * 2), idx = new Uint32Array(Math.max(1, q) * 6);
     let k = 0, m = 0;
+    let run = 0, mat = 0;
     for (const w of walls) for (let i = 0; i < w.x.length; i++, k += 2) {
       const x = w.x[i], y = w.y[i], nx = w.nx[i], ny = w.ny[i];
+      if (i === 0) { run = 0; let mm = 0; for (let j = 0; j < w.x.length && !mm; j += 3) mm = surf.cliff[Math.min(N - 1, Math.max(0, Math.floor(w.y[j]))) * N + Math.min(N - 1, Math.max(0, Math.floor(w.x[j])))]; mat = Math.max(0, (mm || 1) - 1); }
       this.wx[k] = this.wx[k + 1] = x; this.wy[k] = this.wy[k + 1] = y; this.wh[k] = w.top[i]; this.wh[k + 1] = w.bot[i];
-      uv[k * 2] = (x - nx * 0.15) / N; uv[k * 2 + 1] = (y - ny * 0.15) / N; uv[k * 2 + 2] = (x - nx * 0.45) / N; uv[k * 2 + 3] = (y - ny * 0.45) / N;
+      // rock texture (art/rockwall.ts): u runs along the wall (one texture width per ~9 tiles), v picks the strip for this wall's material
+      // and how it faces the light (from the upper left, like the ground), top of the strip at the top of the wall
+      if (i > 0) run += Math.hypot(x - w.x[i - 1], y - w.y[i - 1]);
+      const face = -(0.9 * nx + 0.45 * ny), shade = Math.max(0, Math.min(ROCK_SHADES - 1, Math.round((face + 1) / 2 * (ROCK_SHADES - 1))));
+      const strip = mat * ROCK_SHADES + shade, rows = ROCK_STRIP * ROCK_MAT * ROCK_SHADES, inset = 1.5 / rows;
+      uv[k * 2] = uv[k * 2 + 2] = run * 56 / ROCK_W; uv[k * 2 + 1] = strip / (ROCK_MAT * ROCK_SHADES) + inset; uv[k * 2 + 3] = (strip + 1) / (ROCK_MAT * ROCK_SHADES) - inset;
       if (i === w.x.length - 1) continue;
       const t0 = k, b0 = k + 1, t1 = k + 2, b1 = k + 3;
       if (WALL_FLIP) { idx[m++] = t0; idx[m++] = b0; idx[m++] = t1; idx[m++] = t1; idx[m++] = b0; idx[m++] = b1; } else { idx[m++] = t0; idx[m++] = t1; idx[m++] = b0; idx[m++] = t1; idx[m++] = b1; idx[m++] = b0; }

@@ -200,19 +200,7 @@ export class Renderer {
     // a slight hand wobble, the same every frame (seeded by position) and the same at shared ends, so the lines join up
     const j = (x: number, y: number) => (chash(x * 12.9 + y * 78.2) - 0.5) * 0.14;
     const sc = (x: number, y: number) => cam.toScreen(x + j(x, y), y + j(y, x));
-    // scratches down the vertical cliff walls (cliffwall.ts) where a wall faces the camera: uneven lengths and a slight lean, so it reads as split rock
-    const walls = cam.surf?.walls; if (walls) {
-      c.strokeStyle = 'rgba(14,10,8,0.5)'; c.lineWidth = Math.max(1, 1.1 * z); c.beginPath();
-      const k = LIFT / 40;
-      for (const w of walls) for (let i = 1; i < w.x.length - 1; i += 2) {
-        const x = w.x[i], y = w.y[i]; if (x < minX || x > maxX + 1 || y < minY || y > maxY + 1) continue;
-        const drop = w.top[i] - w.bot[i]; if (drop < 0.4 || cam.dep(x - w.nx[i], y - w.ny[i]) <= cam.dep(x, y)) continue; // faces away: hidden
-        const h = cam.surf.height(x, y), seed = x * 31.7 + y * 17.3; if (chash(seed) < 0.35) continue;
-        const [sx, sy] = cam.toScreen(x, y, (w.top[i] - h) * k), r = chash(seed + 9.7), len = 0.25 + 0.65 * r * r, lean = (chash(seed + 3.3) - 0.5) * 3 * z;
-        c.moveTo(sx, sy + 2 * z); c.lineTo(sx + lean, sy + drop * LIFT * z * len);
-      }
-      c.stroke();
-    }
+    // (the walls' cracks and ledges are in their own rock texture, art/rockwall.ts)
     // no outline along the lip or the foot (Damon, 23 Dec: "get rid of the outline"); the dark face, its scratches and the shadow carry the wall
   }
   // ---------------------------------------------------------------- terrain texture
