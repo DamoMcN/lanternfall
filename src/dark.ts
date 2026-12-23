@@ -13,10 +13,10 @@ const BLOOD_PACK_EVERY = 40; // seconds between Blood Moon surges
 export const THREAT = {
   fullAt: 35 * 60,                // match time when the clock alone reaches 1.0
   gapA: 8 * 60, gapB: 3.5 * 60,   // seconds between raids at threat 0 and 1
-  sizeA: 25, sizeB: 80,           // raid size at threat 0 and 1
+  sizeA: 15, sizeB: 80,           // raid size at threat 0 and 1
   warn: 22,                       // seconds between the warning ping and the pack arriving
   spawnMin: 15, spawnMax: 25,     // spawn distance from the target, in tiles
-  heatPerBldg: 0.000004, heatPerFight: 0.0002, heatPerEdge: 0.00004, // /s: how much your size, noise and outposts add
+  heatPerBldg: 0.000001, heatPerFight: 0.000006, heatPerEdge: 0.00002, // /s: how much your size, noise and outposts add
   grinnerAt: 0.4, huskAt: 0.8,    // threat where Taken start joining raids
 };
 export type Mood = 'calm' | 'uneasy' | 'hunted';
@@ -118,14 +118,17 @@ export class Dark {
       else if (e.kind === 'unit' && e.tgt) fight++;
     }
     for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role !== 'hq') { const h = hqs[e.owner]; if (h && h.every(q => Math.hypot(q.x - e.x, q.y - e.y) > 18)) edge++; }
-    this.heat = Math.min(0.4, this.heat + dt * (b * THREAT.heatPerBldg + fight * THREAT.heatPerFight + edge * THREAT.heatPerEdge));
+    this.heat = Math.min(0.4, this.heat + dt * (b * THREAT.heatPerBldg + Math.min(fight, 30) * THREAT.heatPerFight + edge * THREAT.heatPerEdge));
   }
   /** Pick one town (any player's) and a dark, unseen tile near it; the pack arrives after the warning. */
   planRaid(th: number) {
     const g = this.g, towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq');
     if (!towns.length) return;
     if (SWARM_CAP - this.swarmCount() < 10) { this.raidT = 30; return; } // swarm at its cap: no warning for a raid that can't spawn, try again soon
-    const town = towns[Math.floor(Math.random() * towns.length)];
+    // weight owners by how long since they were last raided, so nobody goes untouched for long
+    const owners = [...new Set(towns.map(t => t.owner))], w = owners.map(o => 1 + 2 * Math.min(3, (g.time - (this.lastHit[o] ?? 0)) / 300));
+    let q = Math.random() * w.reduce((a, b) => a + b, 0), oi = 0; while (oi < owners.length - 1 && (q -= w[oi]) > 0) oi++;
+    const mine = towns.filter(t => t.owner === owners[oi]), town = mine[Math.floor(Math.random() * mine.length)];
     // often hit an outlying building of that player first, not the hall
     const outs = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === town.owner && e.b!.role !== 'hq' && Math.hypot(e.x - town.x, e.y - town.y) > 8);
     const tgt = outs.length && Math.random() < 0.6 ? outs[Math.floor(Math.random() * outs.length)] : town;
