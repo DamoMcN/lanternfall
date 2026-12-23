@@ -1,6 +1,6 @@
 // Computer opponent. One brain, three difficulty settings, works for either faction.
 import { Game, Ent, isP } from './game';
-import { BLDGS, UNITS, BUILD_LIST, TIER_COST } from './data';
+import { BLDGS, UNITS, BUILD_LIST, TIER_COST, BLDG_UPGS } from './data';
 import { N, T_WATER, T_ROCK } from './map';
 
 interface Diff { tick: number; workers: number; firstAttack: number; waveGrow: number; maxBuild: number; micro: boolean; expand: number }
@@ -15,7 +15,7 @@ const GRUDGES: Record<string, number> = {};
 
 const role0 = (b: Ent) => b.b!.role;
 export class AI {
-  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastSettle = 0; probeT = -999; probeN = 0; saving = false; probeId = 0; lastObj = 0; attacking = false; focus = -1; focusT = -999; w = { close: 1 * (0.7 + Math.random() * 0.6), weak: 0.8 * (0.7 + Math.random() * 0.6), threat: 0.6 * (0.7 + Math.random() * 0.6), busy: 0.7 * (0.7 + Math.random() * 0.6), revenge: 1.5 * (0.7 + Math.random() * 0.6) }; rallyPt: { x: number; y: number };
+  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastSettle = 0; probeN = 0; saving = false; savingLine = false; probeIds: number[] = []; knownOre = new Set<number>(); probePts: number[][] = []; probeTgt: Record<number, number[]> = {}; lastObj = 0; attacking = false; focus = -1; focusT = -999; w = { close: 1 * (0.7 + Math.random() * 0.6), weak: 0.8 * (0.7 + Math.random() * 0.6), threat: 0.6 * (0.7 + Math.random() * 0.6), busy: 0.7 * (0.7 + Math.random() * 0.6), revenge: 1.5 * (0.7 + Math.random() * 0.6) }; rallyPt: { x: number; y: number };
   role: Record<string, string> = {};
   constructor(public g: Game, me: number) {
     this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
@@ -29,6 +29,8 @@ export class AI {
     g.players[me].rules.bearers.fmode = g.difficulty === 'easy' ? 'hold' : 'engage';
   }
   get p() { return this.g.players[this.me]; }
+  /** Saving for the metal HQ or a barracks line: no new spending except what a threat or a collapsed economy forces. */
+  get hold() { return this.saving || this.savingLine; }
   foe(owner: number) { return isP(owner) && this.g.isEnemy(this.me, owner); }
   mine(kind: 'unit' | 'bldg') { return this.g.list.filter(e => !e.dead && e.owner === this.me && e.kind === kind); }
   off = false;
@@ -37,7 +39,7 @@ export class AI {
     this.t += dt; if (this.t < this.d.tick) return; this.t = 0;
     const g = this.g; if (!this.p.alive || g.winner >= 0) return;
     const units = this.mine('unit'), bldgs = this.mine('bldg');
-    const workers = units.filter(u => u.u!.worker), army = units.filter(u => !u.u!.worker && !u.u!.hero || u.u!.hero);
+    const workers = units.filter(u => u.u!.worker), army = units.filter(u => (!u.u!.worker && !u.u!.hero || u.u!.hero) && !this.probeIds.includes(u.id)); // metal scouts stay out of squads and waves
     const hq = bldgs.find(b => b.b!.role === 'hq' && b.built) || bldgs[0];
     if (!hq) return;
     const count = (key: string) => bldgs.filter(b => b.key === key).length;
@@ -46,7 +48,7 @@ export class AI {
     const building = bldgs.some(b => !b.built && b.b!.role === 'supply');
     // ---- economy
     this.manageWorkers(workers, hq);
-    if (workers.length < this.d.workers && hq.prod!.length < 2) g.train(hq.id, this.p.faction === 'L' ? 'wickling' : 'grub');
+    if (workers.length < (this.hold ? 14 : this.d.workers) && hq.prod!.length < 2) g.train(hq.id, this.p.faction === 'L' ? 'wickling' : 'grub');
     // supply
     const pendingSupply = bldgs.filter(b => !b.built && b.b!.supply).length * 10;
     if (this.p.cap + pendingSupply - this.p.supply < 8 + this.p.cap * 0.1 && this.p.cap + pendingSupply < 200 && (!building || this.p.cap > 60)) this.build(this.role.supply, hq, workers);
@@ -63,27 +65,27 @@ export class AI {
     if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
     if (!broke) for (const [role, n, tmin] of want) {
-      if (this.saving || time < tmin / this.d.maxBuild) continue;
+      if (this.hold || time < tmin / this.d.maxBuild) continue;
       const k = this.role[role]; if (!k) continue;
       if (bldgs.filter(b => b.b!.role === role).length < n) { if (this.build(k, hq, workers)) break; }
     }
     // tier up
-    if (tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier2)) g.train(hq.id, 'tier2');
-    if (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier3)) g.train(hq.id, 'tier3');
+    if (!this.hold && tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier2)) g.train(hq.id, 'tier2');
+    if (!this.hold && tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier3)) g.train(hq.id, 'tier3');
     // light expansion toward resources/objectives
-    if (time - this.lastLight > this.d.expand && time > 120) { this.lastLight = time; this.expandLight(hq, workers); }
+    if (!this.hold && time - this.lastLight > this.d.expand && time > 120) { this.lastLight = time; this.expandLight(hq, workers); }
     // metal never spawns at a start base: search for it, then settle it with a new HQ
-    if (time - this.lastSettle > 15 && time > 180 / this.d.maxBuild) { this.lastSettle = time; this.settleMetal(hq, bldgs, workers, army); }
+    if (time - this.lastSettle > 15 && time > 120 / this.d.maxBuild) { this.lastSettle = time; this.metalEconomy(bldgs, army); this.settleMetal(hq, bldgs, workers, units.filter(u => !u.u!.worker && !u.u!.hero)); }
     // ---- hero
     const hero = g.get(this.p.heroId);
-    if (!hero && this.p.heroDeadT <= 0 && time > 240 && !hq.prod!.some(q => UNITS[q.key]?.hero)) g.train(hq.id, this.p.faction === 'L' ? 'wick' : 'murk');
+    if (!this.hold && !hero && this.p.heroDeadT <= 0 && time > 240 && !hq.prod!.some(q => UNITS[q.key]?.hero)) g.train(hq.id, this.p.faction === 'L' ? 'wick' : 'murk');
     if (hero && this.p.heroCd <= 0) {
       let n = 0, sx = 0, sy = 0; g.near(hero.x, hero.y, 8, e => { if (e.kind === 'unit' && g.isEnemy(this.me, e.owner) && isP(e.owner)) { n++; sx += e.x; sy += e.y; } });
       if (n >= 3) g.useAbility(hero.id, sx / n, sy / n);
     }
     // ---- army production (save up for tier advances when due)
     const saving = (tier === 1 && time > 480 / this.d.maxBuild && hasBuilt('prod')) || (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege')) || (tier === 3 && !has('super') && time > 1500 / this.d.maxBuild);
-    if ((!saving && !broke) || Math.random() < 0.25 || this.findThreat(bldgs)) this.produce(bldgs, units);
+    if ((!saving && !broke && !this.hold) || (!this.hold && Math.random() < 0.25) || (this.findThreat(bldgs) && (!this.hold || Math.random() < 0.3))) this.produce(bldgs, units);
     this.improve(bldgs);
     // ---- superweapon
     for (const b of bldgs) if (b.b!.super && b.built && b.charge! >= 180) { const t = this.bestStrike(); if (t) g.fireSuper(b.id, t.x, t.y); }
@@ -196,6 +198,34 @@ export class AI {
     if (!ids.length) return false;
     return g.cmdBuild(ids, key, spot.x, spot.y);
   }
+  /** After settling: build a Mine beside a vein next to one of our HQs, then spend the metal: Veteran/Master Lines at a barracks, then upgrade fighters. (Watch only: the Gloam have no metal.) */
+  metalEconomy(bldgs: Ent[], army: Ent[]) {
+    const g = this.g; const mineKey = BUILD_LIST[this.p.faction].find(k => BLDGS[k].gather === 'm'); if (!mineKey) return;
+    this.savingLine = false;
+    for (const hq of bldgs.filter(b => b.b!.role === 'hq' && b.built)) {
+      const v = g.list.find(e => !e.dead && e.kind === 'res' && e.key === 'ore' && (e.amount || 0) > 0 && Math.hypot(e.x - hq.x, e.y - hq.y) < 22 && !bldgs.some(b => b.key === mineKey && Math.hypot(b.x - e.x, b.y - e.y) < 8));
+      if (!v) continue;
+      if (!g.afford(this.p, BLDGS[mineKey].cost)) { this.savingLine = true; continue; } // pay for the Mine before anything else
+      let best: { x: number; y: number } | null = null, bd = 1e9;
+      for (let k = 0; k < 200; k++) {
+        const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 4; const tx = Math.floor(v.x + Math.cos(a) * r) - 1, ty = Math.floor(v.y + Math.sin(a) * r) - 1;
+        if (!g.inMap(tx, ty) || !g.canPlace(this.me, mineKey, tx, ty).ok) continue;
+        const d = Math.hypot(tx + 1.5 - v.x, ty + 1.5 - v.y); if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+      }
+      const w = best && this.mine('unit').filter(u => u.u!.worker && (u.order!.type === 'gather' || u.order!.type === 'idle')).sort((a, c) => Math.hypot(a.x - best!.x, a.y - best!.y) - Math.hypot(c.x - best!.x, c.y - best!.y))[0];
+      if (w && best) { g.cmdBuild([w.id], mineKey, best.x, best.y); break; }
+    }
+    // spend metal: unlock the lines, then upgrade fighters
+    for (const line of ['line2', 'line3']) {
+      const br = bldgs.find(b => b.built && b.b!.role === 'prod' && (BLDG_UPGS[b.key] || []).some(u => u.key === line));
+      if (!br || g.hasUpg(br, line) || br.prod!.some(q => q.key === 'upg:' + line)) continue;
+      if (g.train(br.id, 'upg:' + line)) { this.savingLine = false; break; }
+      const c = (BLDG_UPGS[br.key] || []).find(u => u.key === line)!.cost; if (this.p.res.m >= (c.m || 0)) this.savingLine = true; // metal is there: hold other spending until timber and oil catch up
+      break;
+    }
+    const ups = army.filter(u => !u.u!.worker && g.canUpgradeUnit(u).ok);
+    if (ups.length && this.p.res.m >= (ups[0].u!.upCost?.m || 1e9)) g.upgradeUnits(ups.slice(0, 3).map(u => u.id));
+  }
   /** Metal sits away from every start base. Scouts probe the map until one of our units is close enough to see a vein; then a worker founds an HQ beside it (HQs may go anywhere not in enemy territory). */
   settleMetal(hq: Ent, bldgs: Ent[], workers: Ent[], army: Ent[]) {
     const g = this.g; const key = this.role.hq; if (!key) return;
@@ -204,18 +234,25 @@ export class AI {
     const nearHq = (x: number, y: number, r: number) => hqs.some(b => Math.hypot(b.x - x, b.y - y) < r);
     const veins = g.list.filter(e => !e.dead && e.kind === 'res' && e.key === 'ore' && (e.amount || 0) > 0 && !nearHq(e.x, e.y, 22));
     if (hqs.some(b => g.list.some(e => !e.dead && e.kind === 'res' && e.key === 'ore' && Math.hypot(e.x - b.x, e.y - b.y) < 22))) return; // already have metal in reach
-    const seen = veins.filter(v => mine.some(u => Math.hypot(u.x - v.x, u.y - v.y) < 14))
+    for (const v of veins) if (!this.knownOre.has(v.id) && mine.some(u => Math.hypot(u.x - v.x, u.y - v.y) < 18)) this.knownOre.add(v.id); // once seen, a vein stays known
+    const seen = veins.filter(v => this.knownOre.has(v.id))
       .filter(v => !g.list.some(e => !e.dead && e.kind === 'bldg' && e.b!.role === 'hq' && this.foe(e.owner) && Math.hypot(e.x - v.x, e.y - v.y) < 30))
       .sort((a, c) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(c.x - hq.x, c.y - hq.y));
     this.saving = false;
-    if (!seen.length) { // not found yet: send one fighter to a random far point, then another
-      const sc = army.find(u => u.id === this.probeId && !u.dead) || army.find(u => !u.u!.worker && !u.u!.hero && u.order!.type === 'idle');
-      if (sc && (sc.order!.type === 'idle' || g.time - this.probeT > 70)) {
-        for (let k = 0; k < 30; k++) {
-          const a = (this.probeN * 2.399963 + k * 0.2) % (Math.PI * 2), r = 50 + (this.probeN * 37 % 70); const x = hq.x + Math.cos(a) * r, y = hq.y + Math.sin(a) * r;
-          if (!g.inMap(Math.floor(x), Math.floor(y)) || g.terrain[g.tileOf(x, y)] === T_WATER || g.terrain[g.tileOf(x, y)] === T_ROCK) continue;
-          this.probeN++; this.probeId = sc.id; this.probeT = g.time; g.cmdMove([sc.id], x, y, false); break;
+    if (!seen.length) { // not found yet: Normal/Hard send two scouts, Easy one, each to a fresh far point when idle (or every 70 s)
+      const time = g.time; const nScouts = g.difficulty === 'easy' ? 1 : 2;
+      this.probeIds = this.probeIds.filter(id => { const u = g.get(id); return u && !u.dead; });
+      while (this.probeIds.length < nScouts) { const sc = army.find(u => !u.u!.worker && !u.u!.hero && u.u!.attack && u.order!.type === 'idle' && !this.probeIds.includes(u.id)); if (!sc) break; this.probeIds.push(sc.id); delete this.probeTgt[sc.id]; }
+      for (const id of this.probeIds) {
+        const sc = g.get(id)!; const tg = this.probeTgt[id];
+        if (tg && Math.hypot(sc.x - tg[0], sc.y - tg[1]) > 6 && g.time - tg[2] < 90) { if (sc.order!.type !== 'move') g.cmdMove([id], tg[0], tg[1], false); continue; } // still on its way (or pulled into a squad: take it back)
+        if (!this.probePts.length) { // sweep rings round the base, nearest first, ~20 tiles apart
+          const a0 = Math.random() * 6.28;
+          for (const r of [35, 62, 90, 118, 146]) { const n = Math.round(6.28 * r / 20); for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.28; const x = hq.x + Math.cos(a) * r, y = hq.y + Math.sin(a) * r; if (g.inMap(Math.floor(x), Math.floor(y)) && x > 2 && y > 2 && x < N - 3 && y < N - 3 && g.terrain[g.tileOf(x, y)] !== T_WATER && g.terrain[g.tileOf(x, y)] !== T_ROCK) this.probePts.push([x, y]); } }
         }
+        // after ~5 minutes of fruitless sweeping, scouts head for the known veins instead (nearest first)
+        const lead = time > 300 / this.d.maxBuild ? veins.filter(v => !g.list.some(e => !e.dead && e.kind === 'bldg' && e.b!.role === 'hq' && this.foe(e.owner) && Math.hypot(e.x - v.x, e.y - v.y) < 30)).sort((a, c) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(c.x - hq.x, c.y - hq.y)) : [];
+        const pt = lead.length ? [lead[this.probeN++ % Math.min(2, lead.length)].x, lead[(this.probeN - 1) % Math.min(2, lead.length)].y] : this.probePts[this.probeN++ % this.probePts.length]; this.probeTgt[id] = [pt[0], pt[1], g.time]; g.cmdMove([id], pt[0], pt[1], false);
       }
       return;
     }
@@ -296,7 +333,7 @@ export class AI {
   // buildings: levels, own upgrades and army research when there is money to spare
   improve(bldgs: Ent[]) {
     const g = this.g; const p = this.p; const rich = p.res.t > 350 && p.res.o > 450;
-    if (!rich || g.time < 480 / this.d.maxBuild || g.time - this.lastImprove < 40 / this.d.maxBuild || this.findThreat(bldgs)) return;
+    if (this.hold || !rich || g.time < 480 / this.d.maxBuild || g.time - this.lastImprove < 40 / this.d.maxBuild || this.findThreat(bldgs)) return;
     const army = this.mine('unit').filter(u => !u.u!.worker && u.u!.attack).length; if (army < 8 + this.p.tier * 4) return;
     const order: [(b: Ent) => boolean, string][] = [
       [b => b.b!.role === 'prod', 'res:atk'], [b => b.b!.role === 'prod', 'res:arm'], [b => b.b!.role === 'tower', 'upg:lens'],
