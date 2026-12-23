@@ -83,3 +83,4 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - v0.5.3 (2026-12-23, PR 60 incl. PR 59): Smotherer darkness: creeping patches from late raids that dim lamps; units standing in them and flares burn them back; AI sends up to 8 idle fighters; HQs only dim to half
 - v0.5.3: rest of dark roster art and units in the code (Mauler B/C, Crawler C, Smotherer flyer, Colossus A/B/C, Imitator), NOT spawned yet; spawn rules after Damon tests them
 
+- Watchers from the start as raid warning (raids only warn if you have spotted a Watcher): built, awaiting Tester and Damon.

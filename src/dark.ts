@@ -24,7 +24,7 @@ export const THREAT = {
 };
 export type Mood = 'calm' | 'uneasy' | 'hunted';
 export interface Smother { id: number; x: number; y: number; r: number; hp: number; owner: number; age: number; tx?: number; ty?: number }
-interface PendingRaid { t: number; sx: number; sy: number; tx: number; ty: number; n: number; owner: number }
+interface PendingRaid { t: number; sx: number; sy: number; tx: number; ty: number; n: number; owner: number; warned: boolean }
 
 export interface Stalker { id: number; x: number; y: number; tx: number; ty: number; life: number; tgt: number; busy: number; pit: Hole }
 
@@ -147,9 +147,10 @@ export class Dark {
     }
     if (!sp) { const o = this.holes.filter(h => h.kind !== 'pit' && !h.sealed); if (!o.length) return; const h = o.reduce((a, b) => Math.hypot(a.x - tgt.x, a.y - tgt.y) < Math.hypot(b.x - tgt.x, b.y - tgt.y) ? a : b); sp = { x: h.x, y: h.y }; }
     const n = Math.round(THREAT.sizeA + (THREAT.sizeB - THREAT.sizeA) * Math.min(1, th));
-    this.pending.push({ t: THREAT.warn, sx: sp.x, sy: sp.y, tx: tgt.x, ty: tgt.y, n, owner: tgt.owner });
-    this.lastHit[tgt.owner] = g.time;
-    g.onEvent('swarmraid', { x: tgt.x, y: tgt.y, owner: tgt.owner });
+    // the warning only comes if the player has spotted a Watcher at their edge: it turns towards the dark when something is coming
+    const warned = g.watchers.warns(tgt.owner);
+    this.pending.push({ t: THREAT.warn, sx: sp.x, sy: sp.y, tx: tgt.x, ty: tgt.y, n, owner: tgt.owner, warned });
+    if (warned) { this.lastHit[tgt.owner] = g.time; g.onEvent('swarmraid', { x: tgt.x, y: tgt.y, owner: tgt.owner }); g.onEvent('watcherwarn', { owner: tgt.owner }); }
   }
   spawnRaid(r: PendingRaid) {
     const th = this.threat(), cap = Math.max(0, SWARM_CAP - this.swarmCount());
@@ -164,7 +165,7 @@ export class Dark {
       const k = Math.min(THREAT.smothererMax, 1 + Math.floor((th - THREAT.smothererAt) * 4));
       const room = Math.max(0, 2 - this.smoth.filter(m => m.owner === r.owner).length); // at most 2 patches per player at once
       for (let i = 0; i < Math.min(k, room); i++) this.smoth.push({ id: this.sid++, x: r.sx + (Math.random() - 0.5) * 4, y: r.sy + (Math.random() - 0.5) * 4, r: THREAT.smoR0, hp: THREAT.smoHp, owner: r.owner, age: 0 });
-      this.g.onEvent('smotherer', { x: r.tx, y: r.ty, owner: r.owner });
+      if (r.warned) this.g.onEvent('smotherer', { x: r.tx, y: r.ty, owner: r.owner });
     }
   }
   /** Smotherer darkness: creeps toward the nearest lit building, grows as it goes, drains what it touches. Your units standing in it (and Solar Flare) wear it down. Game.computeLight stamps each patch as darkness. */
@@ -191,7 +192,7 @@ export class Dark {
   /** How hunted a player feels: shown beside the clock. */
   mood(owner: number): Mood {
     const g = this.g;
-    if (this.pending.some(r => r.owner === owner) || g.time - (this.lastHit[owner] ?? -1e9) < 75) return 'hunted';
+    if (this.pending.some(r => r.owner === owner && r.warned) || g.time - (this.lastHit[owner] ?? -1e9) < 75) return 'hunted';
     const th = this.threat();
     return th > 0.55 || (this.raidT[owner] ?? 1e9) < 60 ? 'uneasy' : 'calm';
   }

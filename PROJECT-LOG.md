@@ -516,3 +516,8 @@ Template:
 - **Asked:** Damon said "Go" on PR 60 (Smotherer darkness) after its Tester pass.
 - **Decided and why:** PR 60 was stacked on the PR 59 branch, so merging it also brings in the rest of the dark roster art (drawn, not spawned), which is the "prepare the mocked up enemies for the game" ask. The arms art for the patch was tried and removed (Damon: not a fan), so patches stay a plain darkness field. Tester fixes on the way: warnings use the human player, AI sends a small detachment instead of stopping its other work.
 - **Shipped:** main = v0.5.3. Type check and build clean. Exports lanternfall-v0.5.3.html and Lanternfall-v0.5.3-win64.zip; play link updated.
+
+## 2026-12-23 14:00: Watchers from the start, as raid warning (thread: Make the darkness a real threat)
+- **Asked:** Damon: Watchers should spawn from the start and also act as a warning once attacks start coming, only if the player spots one.
+- **Decided and why:** Watchers appear from 25 s (one per player, two after 15 min), but only relay a pack after minute 5 so they are a sight early on. A raid's warning (ping, message, 'hunted' mood) now only comes if the player has spotted a Watcher standing at their edge; otherwise the pack arrives unannounced. Workers no longer scare Watchers away.
+- **Shipped:** changes in `watcher.ts`, `dark.ts` (`PendingRaid.warned`), a `watcherwarn` message in `main.ts`. Headless 20 min run: first Watcher at 0.9 min, reports from 5 min, unwarned raids seen, no errors.
