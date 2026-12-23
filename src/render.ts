@@ -4,6 +4,7 @@ import { Game, Ent, Order, Folk, isP } from './game';
 import { N, T_GRASS, T_DIRT, T_WATER, T_ROCK, T_SAND, T_MARSH, T_SHALLOW, T_BRIDGE } from './map';
 import { PAL, BLDGS, UNITS } from './data';
 import { drawGloam, drawGloamBldg, drawGloamSmall } from './gloam';
+import { watchUnitFrame, hasWatchUnit, WATCH_UNIT_PX, WATCH_BEACON_FRAMES } from './art/watchart';
 import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprites';
 import { Gpu } from './gpu';
 import { SETTINGS } from './menu';
@@ -841,7 +842,7 @@ export class Renderer {
   /** Concept-art buildings for the Last Watch and the Taken. Returns false if the art isn't ready (old drawing is used). */
   drawBldgArt(e: Ent, f: string, prog: number, flash: boolean) {
     if (isP(e.owner) && e.owner !== 0 && f === 'L') f = 'S';
-    if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' ? (e.upgs || []).join(',') : ''); if (!spr) return false;
+    if (!hasArt(f, e.key)) return false; const spr = sprite(f, e.key, e.level || 1, this.bldgPx(e), e.key === 'beacon' ? (e.upgs || []).join(',') + '|f' + Math.floor(this.t * 6) % WATCH_BEACON_FRAMES : ''); if (!spr) return false;
     const c = this.ctx, z = this.cam.zoom, s = e.size!; const [cx, cy] = this.cam.toScreen(e.x, e.y);
     const one = s === 1, sc = (one ? (e.key === 'watchtower' && ink() ? 0.5 : e.key === 'lamppost' ? LAMP_SC[Math.min(3, e.level || 1) - 1] : 0.36) : s * 0.33) * z;
     if (this.gpu) { const k = 280 * sc / spr.width; const t = prog >= 1 ? this.gpu.tex(spr) : this.gpu.clipTex(spr, Math.min(1, Math.max(0.05, prog) * 250 / 280 + 30 / 280));
@@ -983,8 +984,9 @@ export class Renderer {
     if (isP(e.owner)) { c.strokeStyle = this.g.isAlly(this.g.human, e.owner) ? 'rgba(80,160,255,0.75)' : e.owner !== 0 ? 'rgba(220,50,40,0.7)' : hex(pal.team, 0.55); c.lineWidth = 1.5 * z; c.beginPath(); c.ellipse(gx, gy, u.size * 26 * z, u.size * 13 * z, 0, 0, Math.PI * 2); c.stroke(); }
     const sdx = Math.cos(e.facing || 0) - Math.sin(e.facing || 0); const flip = sdx < 0 ? -1 : 1;
     const sf = isP(e.owner) && e.owner !== 0 && f === 'L' ? 'S' : f; const art = this.gpu && (f === 'L' || f === 'G') && e.key && hasArt(sf, e.key) ? sprite(sf, e.key, 1, 200) : null;
-    if (art) {
-      const sc = (ART_SCALE[u.shape] || 0.22) * z, k = 280 * sc / art.width, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
+    const wf = this.gpu && f === 'L' && e.key && hasWatchUnit(e.key) ? watchUnitFrame(e, this.t) : null; // take-two Watch art: animated baked frames
+    if (art || wf) {
+      const sc = (ART_SCALE[u.shape] || 0.22) * z, k = wf ? WATCH_UNIT_PX * wf.s * z : 280 * sc / art!.width, atk = (e.atkAnim || 0) > 0 ? 1 : 0;
       // turn smoothly instead of snapping left-right, and only once the heading has clearly changed
       if (e.flipS === undefined) e.flipS = flip;
       const want = Math.abs(sdx) > 0.3 ? flip : Math.sign(e.flipS) || 1; e.flipS += Math.max(-1, Math.min(1, (want - e.flipS))) * Math.min(1, this.dt * 9);
@@ -992,7 +994,8 @@ export class Renderer {
       // people walk with a small sway; mounts, machines, boats and fliers glide without wobbling
       const steady = u.domain !== 'ground' || ['knight', 'colossus', 'siege', 'boat', 'bigship'].includes(u.shape), ph = (this.t + e.id) * 9;
       const bobY = e.moving && !steady ? Math.abs(Math.sin(ph)) * 1.2 * z : 0, rot = e.moving && !steady ? Math.sin(ph) * 0.045 : 0;
-      this.gpu!.obj(this.gpu!.tex(art), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot + (e.down ? 1.45 * dir : 0), 0, e.down ? 0.7 : 1, e.hitFlash! > 0); return;
+      if (wf) { this.gpu!.obj(this.gpu!.tex(wf.cv), px, py, wf.ax / wf.cv.width, wf.ay / wf.cv.height, fs * k, k, e.down ? dir * 1.45 : 0, 0, e.down ? 0.7 : 1, e.hitFlash! > 0); return; }
+      this.gpu!.obj(this.gpu!.tex(art!), px + atk * 4 * dir * z, py - bobY, 0.5, 250 / 280, fs * k, k, dir * rot + (e.down ? 1.45 * dir : 0), 0, e.down ? 0.7 : 1, e.hitFlash! > 0); return;
     }
     c.save(); c.translate(px, py); c.scale(flip * z, z); if (e.down) { c.rotate(1.45); c.globalAlpha = 0.7; }
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
@@ -1148,7 +1151,7 @@ export class Renderer {
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
       } else if (e.kind === 'bldg' && e.built && g.explored[ti] && (e.owner === g.human || g.vis[ti] || e.glow || !isP(e.owner))) {
         const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
-        if (f === 'L') { const lift = e.key === 'lamppost' ? [30, 50, 80][Math.min(3, e.level || 1) - 1] : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
+        if (f === 'L') { const lift = e.key === 'lamppost' ? [30, 50, 80][Math.min(3, e.level || 1) - 1] : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 335 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
       } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, e.key === 'ore' ? 16 : 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
@@ -1438,6 +1441,7 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
   if (e.key === 'angler') { c.save(); c.scale(0.62, 0.62); drawGloam(c, 'archer', t, atk, walk, e); c.restore(); return; }
   const artAs = (e.u as any)?.artAs;
   if (artAs) { const spr = sprite('G', artAs, 1, 200); if (spr) { c.save(); if (walk) c.rotate(walk * 0.05); if (atk) c.translate(4, 0); blit(c, spr, ART_SCALE[shape] || 0.22); c.restore(); return; } }
+  if (L && e.key && hasWatchUnit(e.key)) { const wf = watchUnitFrame(e, performance.now() / 1000); if (wf) { const k = WATCH_UNIT_PX * wf.s; c.drawImage(wf.cv, -wf.ax * k, -wf.ay * k, wf.cv.width * k, wf.cv.height * k); return; } }
   if ((L || G) && e.key && hasArt(f, e.key)) {
     const sf = isP(e.owner) && e.owner !== 0 && L ? 'S' : f;
     const sc = ART_SCALE[shape] || 0.22; const spr = sprite(sf, e.key, 1, 200);

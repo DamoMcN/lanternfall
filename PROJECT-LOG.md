@@ -516,3 +516,8 @@ Template:
 - **Asked:** Damon said "Go" on PR 60 (Smotherer darkness) after its Tester pass.
 - **Decided and why:** PR 60 was stacked on the PR 59 branch, so merging it also brings in the rest of the dark roster art (drawn, not spawned), which is the "prepare the mocked up enemies for the game" ask. The arms art for the patch was tried and removed (Damon: not a fan), so patches stay a plain darkness field. Tester fixes on the way: warnings use the human player, AI sends a small detachment instead of stopping its other work.
 - **Shipped:** main = v0.5.3. Type check and build clean. Exports lanternfall-v0.5.3.html and Lanternfall-v0.5.3-win64.zip; play link updated.
+
+## 2026-12-23 12:40: Trial build with the take-two Watch art (local branch, no PR)
+- **Asked:** Damon: a separate version, not on GitHub, with the new Watch designs in it. Coordinator: art swap only, built from main v0.5.3, own play link titled "Lanternfall v0.5.3 + new Watch art (trial)".
+- **Decided and why:** bake the take-two drawings to atlases (same approach as the dark roster) rather than port the drawing engine into the game; 19 unit keys mapped to Damon's picks, new art for 20 buildings (HQ I-III with the turning beam, cottage, watchtower, lamp post levels). HQ III drawn without the baked modules because the game has its own module art. No gameplay changes.
+- **Shipped:** branch claude/project-thread-8uw104 (local only), `src/art/watchart.ts`, `tools/bake-watch/`, `tools/shot-watch.mjs`. Not pushed, no PR. Unit art has no walk cycle (idle sway faster when moving), no death animation, and no Collector/Artificer/Captain options in game.

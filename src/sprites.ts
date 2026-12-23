@@ -7,6 +7,7 @@ import { TAKEN, TAKEN_PAL, TAKEN_DEFS } from './art/taken.js';
 // @ts-ignore
 import { INK_L, INK_G, INK_DEFS } from './art/ink.js';
 import { SETTINGS } from './menu';
+import { watchSprite, hasWatchUnit, hasWatchBldg } from './art/watchart';
 
 const VB = { x: -40, y: -70, w: 280, h: 280 }; // margin around the 200x200 concept box (lanterns and heads poke out)
 const UNIT_KEYS: Record<string, string> = { shroudbearer: 'bearer', murk: 'hero' };
@@ -47,10 +48,12 @@ function artFor(f: string, key: string): any {
   const k = (f === 'G' ? (UNIT_KEYS[key] || BLDG_KEYS[key]) : null) || key;
   return set[k] ? { fn: set[k], k, pal: f === 'L' ? WATCH_PAL : TAKEN_PAL, defs: f === 'L' ? WATCH_DEFS : TAKEN_DEFS, K: f === 'L' ? 'A' : 'B' } : null;
 }
-export function hasArt(f: string, key: string) { return (f === 'L' || f === 'G' || f === 'S') && !!artFor(f, key); }
+export function hasArt(f: string, key: string) { if ((f === 'L' || f === 'S') && (hasWatchUnit(key) || hasWatchBldg(key))) return true;
+  return (f === 'L' || f === 'G' || f === 'S') && !!artFor(f, key); }
 
 /** Returns the rasterised sprite, or null while it is still loading (callers fall back to their old drawing). */
 export function sprite(f: string, key: string, lvl = 1, px = 200, mods = ''): HTMLCanvasElement | null {
+  if ((f === 'L' || f === 'S') && (hasWatchUnit(key) || hasWatchBldg(key))) return watchSprite(key, lvl, px, mods); // take-two Watch art (trial)
   const a = artFor(f, key); if (!a) return null;
   const L = LEVELLED.has(a.k) || (a.ink && a.k === 'beacon') ? Math.max(1, Math.min(3, lvl)) : 1;
   if (!a.ink) mods = '';
