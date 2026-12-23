@@ -21,7 +21,7 @@ export interface Ent {
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
-  b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
+  b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prevTrees?: number[]; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
   // resource / objective
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
@@ -151,7 +151,9 @@ export class Game {
     const e = this.addEnt({ kind: 'bldg', owner, key, b, tx, ty, size: b.size, x: tx + b.size / 2, y: ty + b.size / 2, hp: complete ? b.hp : b.hp * 0.1, maxHp: b.hp,
       built: complete, progress: complete ? 1 : 0, prod: [], cd: 0, charge: 0, builders: 0, level: 1, upgs: [] });
     const cut = b.size >= 5 ? 2 : b.size >= 3 ? 1 : 0; // corner tiles within `cut` (Manhattan) of a footprint corner are empty in the art
+    if (!complete) e.prevTrees = []; // remembered so cancelling the site gives the trees back
     for (let y = ty; y < ty + b.size; y++) for (let x = tx; x < tx + b.size; x++) {
+      if (e.prevTrees) e.prevTrees.push(this.trees[y * N + x]);
       this.occ[y * N + x] = e.id; this.trees[y * N + x] = 0;
       const dx = Math.min(x - tx, tx + b.size - 1 - x), dy = Math.min(y - ty, ty + b.size - 1 - y);
       this.soft[y * N + x] = dx + dy < cut ? 1 : 0;
@@ -1635,7 +1637,12 @@ export class Game {
       }
       this.onEvent('sfx', { name: t.u!.domain === 'air' ? 'fall' : t.u!.armor === 'heavy' || t.u!.domain === 'sea' ? 'boom' : 'die', x: t.x, y: t.y });
     } else if (t.kind === 'bldg') {
-      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) { this.occ[y * N + x] = 0; this.soft[y * N + x] = 0; this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x); }
+      let pk = 0;
+      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) {
+        this.occ[y * N + x] = 0; this.soft[y * N + x] = 0;
+        if (silent) { if (t.prevTrees) this.trees[y * N + x] = t.prevTrees[pk++]; continue; } // cancelled site: ground goes back to normal, no ruins
+        this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x);
+      }
       if (!silent) {
         this.fx.push({ kind: 'collapse', x: t.x, y: t.y, t: 0, life: 2, r: t.size!, c: this.players[t.owner].faction });
         for (let k = 0; k < 6; k++) this.fx.push({ kind: 'boom', x: t.x + (Math.random() - 0.5) * t.size!, y: t.y + (Math.random() - 0.5) * t.size!, t: -k * 0.15, life: 0.7, r: 1.2 });
