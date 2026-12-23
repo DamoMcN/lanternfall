@@ -431,6 +431,62 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+## 2026-12-23: Cancelled building restores the ground
+- **Asked:** Damon: if I cancel a building, put the ground back to normal; any reason not to?
+- **Decided and why:** no reason not to. The cause was `kill` marking every removed building's tiles as ruins (`burnt=2`) and repainting them, cancels included, and trees cleared for the site never came back. A cancelled site now leaves no ruin scar and the trees return (remembered in `Ent.prevTrees`). Destroyed buildings still leave ruins. Only caveat: a cancelled site had its trees cut for free, so cancelling restores them rather than leaving the wood, which is fine as no wood was gained.
+- **Shipped:** `src/game.ts` (`placeBuilding`, `kill`), CODE-MAP.md. Headless check: tree tile 180 -> 0 on placing -> 180 after cancel, no burnt mark. Type check clean apart from pixi types missing in this container.
+
+## 2026-12-23: Remove drawn smoke and glow lines
+- **Asked:** Damon (screenshot of the rendery): remove drawn smoke trail lines and similar fake lines from all buildings and units (e.g. the amber lines off the level I lamp post lantern); line the animated smoke up properly.
+- **Decided and why:** all baked smoke wisps removed (`smoke()` now empty, rendery wisp, ember dots, lamp post rays) since they looked like scribbles and clashed with the animated version. Animated rendery smoke now starts at the sprite's chimney top (it used to start from a guessed footprint corner).
+- **Shipped:** PR on claude/project-thread-hm43q4 (`art/ink.js`, `render.ts` `drawWorkFx`, CODE-MAP.md). Headless screenshot confirms the drawn wisp is gone and the animated smoke rises from the chimney. Units had no drawn smoke lines.
+
+## 2026-12-23: Buildings drawing over rocks
+- **Asked:** Damon (screenshot): a building drew over the rock at its bottom right corner.
+- **Decided and why:** building sprites are far wider than their footprints, so a rock/tree beside a front edge sorted behind them. Trees and rocks beyond a building's near edges (within 4 tiles, rotation aware) now draw after it. Smoke/line removal is in PR 48, not here.
+- **Shipped:** PR 49, `Renderer.draw` post-pass, CODE-MAP updated.
+
+## 2026-12-23: Freeze enemy bases as last seen
+- **Asked:** Damon watched an enemy base being attacked through a scout, then lost sight: the base kept showing live changes (screenshot of the unseen base).
+- **Decided:** unseen enemy buildings draw from a per-building snapshot taken while in view (level, upgrades, damage, construction). Never-seen enemy buildings are not drawn; ones destroyed out of sight stay as ghosts until the tile is viewed again. Snapshot lives on `Ent.seen`, ghosts in `Game.ghosts`. Renderer swaps the snapshot in during `drawBuilding` and restores live values.
+- **Shipped:** PR on branch claude/project-thread-inozry. Headless check: snapshot holds after live level/hp change out of sight, ghost made on unseen kill, ghost cleared on re-sight.
+
+## 2026-12-23: Shared vision with allies
+- **Asked:** the attacked town in Damon's screenshot was his teammate's; allies should be visible.
+- **Decided:** in Teams mode allies' units and buildings give you sight (computeVis), so you see their light, units and attackers. Ally buildings were already never frozen.
+- **Shipped:** stacked on PR 50. Headless Teams game: a far ally building is in vision, an enemy base is not.
+
+## 2026-12-23: Pitchthrower and Hunters' Lodge (fire thread)
+- **Asked:** Damon: "is there a way to burn down forests?" then wants a ranged building for ranged units and a unit that throws fire bombs, to attack units and burn trees and towns. Answers: move all three archer forms to the new building, Watch only for now.
+- **Decided and why:** reused the existing wildfire (tree spread, `igniteNear`) instead of a new system; the old G firebreak stays. Fire now also damages buildings (2.5% max HP/s for 14 s; HQ levels and stone resist; rain helps) because Damon asked for towns to burn. Pitchthrower uses siege damage (strong vs buildings and heavy armour, weak vs light) with splash. B orders a burn at a spot because auto-targeting alone never aims at forests.
+- **Shipped:** `pitchthrower` and `lodge` in data.ts, flask/burn/building fire in game.ts, B card and targeting in main.ts, AI builds the Lodge and mixes in Pitchthrowers (not Easy), ink art for both, CODE-MAP.md, briefs/fire-bomb.md. Tested headless: burn order lights and burns trees, a lit barracks loses ~25% in 10 s, 10 minute Hard AI match builds a Lodge and trains archers and a Pitchthrower, no errors. PR open, not merged.
+- **Open:** AI never picks forests to burn; fire does not jump building to building; no way to put fires out; classic art style uses the generic archer drawing for the Pitchthrower; numbers are first guesses.
+
+
+## 2026-12-23: Losing all HQs ends the game
+- **Asked:** make losing every HQ the defeat rule (FFA and Teams); show a nearly beaten player's HQs on the minimap; fix lighthouse oil and shrine bonus for players 3 and 4; Damon then asked for a little time to build a new HQ.
+- **Decided:** like StarCraft/Warcraft the old rule counted any building or worker, so one stray worker kept a player alive. Now only a finished HQ counts. After the last one falls there is a 120 s grace period with a countdown; a new HQ must be FINISHED in time (a scaffold alone does not save you). 2 minutes is about one HQ build time (90 s) plus placing it. Minimap marks enemies in grace, on their last HQ after losing one, or the last enemy side. AI rebuilds immediately, keeps a spare HQ late, and recalls its whole army when an HQ is attacked. Lighthouse/shrine had a `capOwner < 2` check, now `isP()`.
+- **Shipped:** PR from branch claude/project-thread-twmdlv. Headless tests: FFA and Teams (4 players) elimination, AI rebuilds inside the grace, human with no resources is out after 120 s, P3 gets oil and bonus.
+
+## 2026-12-23: Outliner (right side)
+- **Asked:** a Stellaris-style outliner on the right: towns (right-click to jump), squads, low-sanity people, whatever else is useful.
+- **Decided:** Damon picked mockup B, a thin icon rail with badges that opens one list in a flyout (keeps the map clear). Needs attention is one list (low sanity, wounded waiting for a medic, cut off in the dark). A town is an HQ and its area with a name for now; the borders thread will replace that. Building windows now open left of the outliner so they do not cover it.
+- **Shipped:** src/outliner.ts, `#outl` CSS, hooks in main.ts. PR on branch claude/project-thread-xpr5ja, not merged.
+
+## 2026-12-23: Outliner town drop-downs
+- **Asked:** towns should be a drop-down in the outliner that lists the buildings inside. Damon also confirmed we keep the chosen B icon rail (round 2 mockups D/E/F were dropped after a misread of "I don't like the tabs").
+- **Decided:** an arrow on each town row opens a grouped building list (type, count, status). Open state is not saved.
+- **Shipped:** added to PR 53 (not merged).
+
+## 2026-12-23: Fixed building card replaces floating windows
+- **Asked:** Damon: dislikes the floating draggable building windows (PR 27). Mockups of 3 options; he picked B (a card) but with tabs instead of "More", not attached to the building, fixed off-centre to the right.
+- **Decided and why:** one card only, never draggable, no minimise/tray: selecting another own building swaps it, Esc or selecting anything that is not an own building closes it. Reused the existing `BWin` render code (tabs, queue, buttons) so only the window plumbing changed.
+- **Shipped:** `src/main.ts` (openBWin/checkSelWindow/updateTray, drag and clamp removed), `index.html` CSS (fixed spot, tray removed), CODE-MAP. Headless test: card opens at x=784 on a 1400 wide screen, Train button queues a unit, tabs switch, Esc closes, selecting a unit closes it, no errors. Swapping between two different buildings not hand-tested (only the HQ exists at start).
+
+## 2026-12-23 03:50: Dark threat step 1 (thread: Make the darkness a real threat)
+- **Asked:** Damon: the dark is little to no threat, the game feels like a normal RTS. Agreed: the dark reacts to light, noise and edge outposts with a slow timer under it; one town on the whole map raided every 3-5 min late; raids spawn from any dark tile; a rough calm / uneasy / hunted meter.
+- **Decided and why:** raids come from unseen dark tiles 15-25 tiles from the target, not only holes, so lighting the map shrinks the spawn area. Big units stay hole-only (assumed). Roster renames (Watcher, Mauler, Smotherer...) and the Creep/patrol ideas are later steps; art belongs to the Dark factions thread.
+- **Shipped:** `THREAT` clock and dark-tile raids in `dark.ts`, mood text beside the clock. Headless 30 min test: 4 raids, no errors. No new art.
 
 ## 2026-12-23: Dark roster first batch in game (Watcher, Mauler A, Crawler A/B)
 - **Asked:** Damon: redesign the dark enemies as one intelligence (not demons); build Watcher, Mauler, Crawler first, white eyes on all; the Watcher always gets away; deaths dissolve into ink. He loved the take-two designs (Opus redesign thread) and wants them all eventually.
@@ -441,3 +497,12 @@ Template:
 - **Asked:** Damon: "prepare the mocked up enemies for the game", not in the game yet because the first three need testing.
 - **Decided and why:** same baked-atlas approach as PR 58, from the take-two art plus `refinements.js` (Village, Arch and Smotherer second passes). Units defined and drawn but never spawned; stacked on PR 58 so its diff is only the new art and data. Imitator is render logic (a copy of a real unit, black, white eyes) rather than baked art. Colossus baked at half scene size so it is not clipped.
 - **Shipped:** `src/art/dark2.ts`, `darkatlas2.ts`, `tools/bake-dark/bake2.mjs`, six units in data.ts, ink melt for all. Typecheck and build clean. Not merged: waits for the first batch to be tested.
+## 2026-12-23: Metal away from start bases
+- **Asked:** metal must not spawn at anyone's starting base; AI should eventually search for it and settle it.
+- **Decided:** removed the per-base vein; only the mirrored far veins remain, at least 10% of map size from every base. AI probes with one fighter, saves up and founds an HQ beside a vein it has seen (reuses 'hq' role, HQs may go anywhere outside enemy territory). Damon also noted map generation will need a lot of work later (backlog).
+- **Shipped:** PR from branch claude/project-thread-9l3jpr. Sims: AI settled in 1 of 2 16-minute test games; slow by design. AI still does not mine the metal (needs a mine building order).
+
+## 2026-12-23 05:10: v0.5.2 merged (PRs 47-53, 55, 56, 57, 58)
+- **Asked:** Damon (before sleeping): once everything is done, merge and get ready to export. Coordinator: v0.5.2 = 47-53, 55, 56, 57, 58; PR 58 supersedes 54.
+- **Decided and why:** merged in order on one branch after each PR's Tester pass. Conflicts resolved: PR 50 vs 47/49 (kill() keeps 47's silent-cancel path plus 50's unseen check; render building draw keeps 50's fogged skip plus 49's depth bookkeeping), PR 51 CODE-MAP union, PR 55 vs 53 (55's fixed card, 53's outliner, old window-position line dropped), PR 56 vs 52 (HUD clock line keeps 52's HQ countdown and adds 56's mood), PR 58 vs 56 (swarmraid keeps 56's own/ally-only ping, adds 58's Watcher events). PR 54 left out (closed, replaced by 58). PR 57 went in although the AI settles metal only in about half of test games (3 of 4 on a large 4-player map, 1 of 4 on small maps): nothing breaks and Damon asked for metal away from bases.
+- **Shipped:** main = v0.5.2. Combined checks: building card swap/hotkeys, outliner, HQ-loss rule, creature art and ink melt, 24-min Teams match with raids on every player, 25-min 4-player metal run, no errors. Known: abandoned AI HQ sites block further settling; Watcher is usually scared off by workers at the light's edge; the 360 swarm cap thins late raids.

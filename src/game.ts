@@ -7,14 +7,14 @@ import { Dark } from './dark';
 import { Watchers } from './watcher';
 import { Surface } from './surface';
 
-export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
+export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore' | 'burn'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
   // unit
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; pathWait?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o' | 'm'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep' | 'ore'; id: number; tile: number };
-  fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
+  burnT?: number; fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
@@ -22,18 +22,22 @@ export interface Ent {
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
-  b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
+  b?: BldgDef; tx?: number; ty?: number; size?: number; built?: boolean; progress?: number; prevTrees?: number[]; prod?: { key: string; t: number; total: number; cost?: Cost }[]; rally?: { x: number; y: number };
   charge?: number; builders?: number; level?: number; upgs?: string[];
+  /** enemy building as you last saw it (set in computeVis while its tile is in view): unseen land draws this, not the live state */
+  seen?: { built: boolean; progress: number; level: number; upgs: string[]; hp: number; maxHp: number };
   // resource / objective
   amount?: number; objKind?: string; capture?: number; capOwner?: number; guards?: number[]; data?: any;
 }
 /** Owner id of the dark threats (swarm, Taken, wild guards). Real players are every other id >= 0: 0 (you), 1, 3, 4. */
 export const DARK = 2;
+/** seconds a player has to finish a new HQ after losing their last one */
+export const HQ_GRACE = 120;
 export const isP = (o: number) => o >= 0 && o !== DARK;
 export interface Player {
   team: number;
   id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
-  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean;
+  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean; hqN: number; hqPeak: number; hqGrace: number;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
@@ -47,12 +51,13 @@ export const OFFICER_LIGHT = 4; // officers always carry a torch of at least thi
 export const REGROW_TIME = 360; // seconds before a felled tree grows back
 export const FOLK_RESPAWN = 90, FOLK_FIRST = 6; // seconds before a townsperson replaces one who died / first arrives after a building opens
 export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'enter' | 'in'; phase: number }
+export const BURN_TIME = 14, BURN_RATE = 0.025; // building fire: seconds it burns, and fraction of max HP lost per second (before resistance)
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; watchers!: Watchers; saints = true;
   terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; cliffMask: Uint8Array; regrow = new Map<number, number>(); folk: Folk[] = []; folkId = 1;
-  fire = new Float32Array(N * N); burning = new Set<number>();
+  burnB = new Set<number>(); fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
   soft = new Uint8Array(N * N); // 1 = building tile that units can still walk over (the empty corners of a big footprint; occ still blocks building here)
@@ -75,6 +80,8 @@ export class Game {
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
   shake = 0; pathBudget = 0; visVersion = 0;
+  /** enemy buildings destroyed out of your sight: still drawn as last seen until you look at the spot again */
+  ghosts: Ent[] = [];
   layout = 'strait';
   constructor(opts: { seed: number; faction: Faction; difficulty: string; mutators: Mutators; layout?: string; ais?: number; teams?: boolean }) {
     this.rng = new RNG(opts.seed ^ 0x9e3779b9);
@@ -87,7 +94,7 @@ export class Game {
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
     const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, team: id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, raidT: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
-      gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
+      gatherMult: 1, alive: true, hqN: 0, hqPeak: 0, hqGrace: -1, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     // slots: 0 you, 1 first AI, 2 the dark (never a team), 3 and 4 further AIs. Unused slots stay dead and out of `pids`.
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(DARK, 'L', false), mkP(3, af, true), mkP(4, af, true)];
     this.pids = [0, 1, 3, 4].slice(0, nAI + 1);
@@ -152,7 +159,9 @@ export class Game {
     const e = this.addEnt({ kind: 'bldg', owner, key, b, tx, ty, size: b.size, x: tx + b.size / 2, y: ty + b.size / 2, hp: complete ? b.hp : b.hp * 0.1, maxHp: b.hp,
       built: complete, progress: complete ? 1 : 0, prod: [], cd: 0, charge: 0, builders: 0, level: 1, upgs: [] });
     const cut = b.size >= 5 ? 2 : b.size >= 3 ? 1 : 0; // corner tiles within `cut` (Manhattan) of a footprint corner are empty in the art
+    if (!complete) e.prevTrees = []; // remembered so cancelling the site gives the trees back
     for (let y = ty; y < ty + b.size; y++) for (let x = tx; x < tx + b.size; x++) {
+      if (e.prevTrees) e.prevTrees.push(this.trees[y * N + x]);
       this.occ[y * N + x] = e.id; this.trees[y * N + x] = 0;
       const dx = Math.min(x - tx, tx + b.size - 1 - x), dy = Math.min(y - ty, ty + b.size - 1 - y);
       this.soft[y * N + x] = dx + dy < cut ? 1 : 0;
@@ -702,6 +711,18 @@ export class Game {
     for (let ix = 0, iy = 0; ix < nx || iy < ny;) { if ((0.5 + ix) / nx < (0.5 + iy) / ny) { x += sx; ix++; } else { y += sy; iy++; } if (this.inMap(x, y)) out.push(y * N + x); }
     return out;
   }
+  /** B: order every selected Pitchthrower to burn a spot (a flask lands there; trees, timber buildings and packs catch). */
+  cmdBurn(ids: number[], x: number, y: number, queued = false) {
+    let n = 0;
+    for (const id of ids) { const e = this.get(id); if (!e || e.dead || e.kind !== 'unit' || e.owner !== this.human || e.u!.attack?.proj !== 'flask') continue; this.setOrder(e, { type: 'burn', x, y }, queued); n++; }
+    return n > 0;
+  }
+  throwFlask(e: Ent, x: number, y: number, atk: AttackDef) {
+    e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4;
+    const dist = Math.hypot(x - e.x, y - e.y);
+    this.projs.push({ x: e.x, y: e.y, z: (e.z || 0) + 0.6, sx: e.x, sy: e.y, tx: x, ty: y, tgt: -1, speed: 6, t: 0, dur: Math.max(0.1, dist / 6), atk, owner: e.owner, kind: 'flask', mult: 1 + (e.rank || 0) * 0.12, src: e.id });
+    this.onEvent('sfx', { name: 'shot_flask', x: e.x, y: e.y });
+  }
   cmdFirebreak(uid: number, x0: number, y0: number, x1: number, y1: number): boolean {
     const e = this.get(uid); const sp = this.fbSpec(e); if (!e || !sp) return false;
     if ((e.fbCd || 0) > 0) { if (e.owner === this.human) this.onEvent('error', 'Firebreak recharging (' + Math.ceil(e.fbCd!) + 's)'); return false; }
@@ -807,7 +828,7 @@ export class Game {
   computeVis() {
     this.visVersion++;
     const vis = this.vis; vis.fill(0);
-    const h = this.human; const fac = this.players[h].faction;
+    const h = this.human;
     const reveal = (x: number, y: number, r: number) => {
       const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(N - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(N - 1, Math.ceil(y + r));
       const r2 = r * r;
@@ -815,7 +836,8 @@ export class Game {
     };
     const fogMult = this.event?.kind === 'fog' ? 0.6 : 1;
     for (const e of this.list) {
-      if (e.dead || e.owner !== h) continue;
+      if (e.dead || (e.owner !== h && !this.isAlly(h, e.owner))) continue; // allies share their sight with you (Teams)
+      const fac = this.players[e.owner].faction;
       if (e.kind === 'unit') {
         let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
         if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !this.lightOf(e)) s = Math.max(3, s * 0.6);
@@ -827,9 +849,9 @@ export class Game {
     // enemies standing in the dark are only seen from close by
     const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
+      if (t.dead || t.kind !== 'unit' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
-      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
+      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && (o.owner === h || this.isAlly(h, o.owner)) && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
       t.hid = hid;
       // enemy lanterns glow through the dark: felt within senseBase of anything of yours, or senseExt of a hall with the Extended Tower
       t.glow = false;
@@ -841,15 +863,24 @@ export class Game {
     }
     // lit enemy buildings follow the same rule: their halo shows in unseen land only within senseBase of your stuff, or senseExt of an Extended Tower
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner)) continue;
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) continue;
       t.glow = false;
       if (!t.built || !t.b!.light || vis[this.tileOf(t.x, t.y)]) continue;
       let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
       if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
       t.glow = g;
     }
+    // remember how every enemy building looked the last time you saw it; ghosts of ones destroyed unseen go once you look at the spot
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || !this.fogged(t) || !vis[this.tileOf(t.x, t.y)]) continue;
+      const sn = t.seen; if (sn && sn.built === !!t.built && sn.level === (t.level || 1) && sn.hp === t.hp && sn.upgs.length === (t.upgs?.length || 0) && Math.abs(sn.progress - (t.progress || 0)) < 1e-9) continue;
+      t.seen = { built: !!t.built, progress: t.progress || 0, level: t.level || 1, upgs: (t.upgs || []).slice(), hp: t.hp, maxHp: t.maxHp };
+    }
+    if (this.ghosts.length) this.ghosts = this.ghosts.filter(gh => !vis[this.tileOf(gh.x, gh.y)]);
     for (const z of this.zones) if (z.owner === h) reveal(z.x, z.y, z.r + 2);
   }
+  /** an enemy (not allied) player's building: out of your sight it shows only as you last saw it */
+  fogged(e: Ent) { return isP(e.owner) && e.owner !== this.human && !this.isAlly(this.human, e.owner); }
   visibleTo(owner: number, e: Ent) { if (owner !== this.human) return true; if (e.owner === owner) return true; const i = this.tileOf(e.x, e.y); return this.vis[i] === 1; }
 
   // slow tick: darkness damage, regen, objectives -----------------------
@@ -888,16 +919,20 @@ export class Game {
       }
     }
     // lighthouse income
-    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && e.capOwner! >= 0 && e.capOwner! < 2) this.players[e.capOwner!].res.o += 1.5 * dt;
+    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && isP(e.capOwner!)) this.players[e.capOwner!].res.o += 1.5 * dt;
     // shrine bonus
     for (const p of this.players) p.dmgBonus = 0;
-    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && e.capOwner! >= 0 && e.capOwner! < 2) this.players[e.capOwner!].dmgBonus += 0.15;
-    // defeat check
+    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && isP(e.capOwner!)) this.players[e.capOwner!].dmgBonus += 0.15;
+    // defeat check: a player is out when they have no finished HQ. After the last one falls they get HQ_GRACE seconds to finish a new one
+    for (const id of this.pids) this.players[id].hqN = 0;
+    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.role === 'hq' && isP(e.owner)) this.players[e.owner].hqN++;
     for (const id of this.pids) {
       const p = this.players[id];
       if (!p.alive) continue;
-      const has = this.list.some(e => !e.dead && e.owner === p.id && ((e.kind === 'bldg' && e.b!.role !== 'light' && e.b!.role !== 'tower') || (e.kind === 'unit' && e.u!.worker)));
-      if (!has) { p.alive = false; this.onEvent('eliminated', { owner: p.id }); }
+      if (p.hqN > p.hqPeak) p.hqPeak = p.hqN;
+      if (p.hqN > 0) { if (p.hqGrace >= 0) { p.hqGrace = -1; this.onEvent('hqrestored', { owner: p.id }); } continue; }
+      if (p.hqGrace < 0) { p.hqGrace = HQ_GRACE; this.onEvent('hqlost', { owner: p.id, secs: HQ_GRACE }); }
+      else if ((p.hqGrace -= dt) <= 0) { p.alive = false; p.hqGrace = -1; this.onEvent('eliminated', { owner: p.id }); }
     }
     // the match ends when you are out, or when only one side is left standing (winner = you if your side won, else an owner id from the winning side)
     if (this.winner < 0) {
@@ -906,6 +941,12 @@ export class Game {
       if (!this.players[this.human].alive) { this.winner = alive.length ? alive[0] : 1; this.onEvent('gameover', { winner: this.winner }); }
       else if (sides.size <= 1) { this.winner = this.human; this.onEvent('gameover', { winner: this.winner }); }
     }
+  }
+  /** Enemy owners to mark on the minimap: nearly beaten = rebuilding after losing every HQ, or down to their last HQ after losing one. */
+  nearlyBeaten(viewer: number): number[] {
+    // (no "last side standing" rule: in 1v1 and Teams the enemy side is always the last one, which marked their base from the first minute)
+    const foes = this.pids.filter(i => this.players[i].alive && this.isEnemy(viewer, i));
+    return foes.filter(i => { const p = this.players[i]; return p.hqGrace >= 0 || (p.hqN === 1 && p.hqPeak > 1); });
   }
   // formations: count followers, give each a stable slot, cap leader speed to the slowest follower
   formationTick() {
@@ -1109,6 +1150,14 @@ export class Game {
         }
         o.x = t.x; o.y = t.y;
         this.engage(e, t, dt, true); break;
+      }
+      case 'burn': { // Pitchthrowers: walk into range of a spot and throw one flask at it (hotkey B)
+        const at = u.attack; if (!at || at.proj !== 'flask') { this.nextOrder(e); break; }
+        const d = Math.hypot(o.x! - e.x, o.y! - e.y);
+        if (d > at.range - 0.3) { this.moveTo(e, o.x!, o.y!, dt); break; }
+        if (d < (at.minRange || 0)) { this.nextOrder(e); break; }
+        if ((e.cd || 0) <= 0) { this.throwFlask(e, o.x!, o.y!, at); this.nextOrder(e); }
+        break;
       }
       case 'gather': this.doGather(e, dt); break;
       case 'return': this.doReturn(e, dt); break;
@@ -1512,7 +1561,7 @@ export class Game {
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
     if (!atk.proj || atk.range < 2.5 || e.u?.domain === 'air' || t.u?.domain === 'air') return true;
-    if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame') return true;
+    if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame' || atk.proj === 'flask') return true;
     const x0 = e.x, y0 = e.y, x1 = t.x, y1 = t.y; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
     const ex = this.tileOf(x0, y0), tx = this.tileOf(x1, y1);
     const hE = this.surf.height(x0, y0) + 0.6, hT = this.surf.height(x1, y1) + 0.6; // eye heights, in levels
@@ -1547,7 +1596,7 @@ export class Game {
     e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4; // attacking gives you away for a few seconds
     if (atk.proj) {
       const dist = Math.hypot(t.x - e.x, t.y - e.y);
-      const speed = atk.proj === 'shell' || atk.proj === 'skull' ? 7 : atk.proj === 'bomb' ? 4 : atk.proj === 'flame' ? 9 : 14;
+      const speed = atk.proj === 'shell' || atk.proj === 'skull' ? 7 : atk.proj === 'bomb' ? 4 : atk.proj === 'flask' ? 6 : atk.proj === 'flame' ? 9 : 14;
       this.projs.push({ x: e.x, y: e.y, z: (e.z || 0) + 0.6, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tgt: t.id, speed, t: 0, dur: Math.max(0.1, dist / speed), atk, owner: e.owner, kind: atk.proj, mult, src: e.id });
       this.onEvent('sfx', { name: 'shot_' + atk.proj, x: e.x, y: e.y });
     } else {
@@ -1574,7 +1623,10 @@ export class Game {
       if (d > r) return;
       this.damage(t, atk.dmg * mult * (d < r * 0.4 ? 1 : 0.6), atk.type, owner, src);
     });
-    if (atk.ignite && this.rng.next() < atk.ignite) this.igniteNear(x, y, 1.5);
+    if (atk.ignite && this.rng.next() < atk.ignite) {
+      this.igniteNear(x, y, atk.proj === 'flask' ? 1.7 : 1.5);
+      if (atk.proj === 'flask') this.near(x, y, r + 3, t => { if (t.kind === 'bldg' && t.built && !t.dead && this.distPoint(t, x, y) <= r) this.lightBldg(t); }); // pitch sticks to timber
+    }
     this.fx.push({ kind: 'boom', x, y, t: 0, life: 0.6, r });
   }
   distPoint(b: Ent, x: number, y: number) { const cx = Math.max(b.tx!, Math.min(b.tx! + b.size!, x)), cy = Math.max(b.ty!, Math.min(b.ty! + b.size!, y)); return Math.hypot(x - cx, y - cy); }
@@ -1612,6 +1664,8 @@ export class Game {
   }
   kill(t: Ent, killerOwner: number, silent = false, srcId = 0) {
     if (t.dead) return;
+    const unseenB = t.kind === 'bldg' && this.fogged(t) && !this.vis[this.tileOf(t.x, t.y)]; // an enemy building falling out of your sight: no collapse, boom, shake or sound to give it away
+    if (unseenB && t.seen) this.ghosts.push({ ...t, hitFlash: 0, working: false });
     t.dead = true; t.hp = 0; this.ents.delete(t.id);
     if (t.kind === 'unit') {
       if (isP(t.owner) && !t.summoned) this.players[t.owner].supply -= t.u!.supply;
@@ -1638,8 +1692,13 @@ export class Game {
       }
       this.onEvent('sfx', { name: t.u!.domain === 'air' ? 'fall' : t.u!.armor === 'heavy' || t.u!.domain === 'sea' ? 'boom' : 'die', x: t.x, y: t.y });
     } else if (t.kind === 'bldg') {
-      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) { this.occ[y * N + x] = 0; this.soft[y * N + x] = 0; this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x); }
-      if (!silent) {
+      let pk = 0;
+      for (let y = t.ty!; y < t.ty! + t.size!; y++) for (let x = t.tx!; x < t.tx! + t.size!; x++) {
+        this.occ[y * N + x] = 0; this.soft[y * N + x] = 0;
+        if (silent) { if (t.prevTrees) this.trees[y * N + x] = t.prevTrees[pk++]; continue; } // cancelled site: ground goes back to normal, no ruins
+        this.burnt[y * N + x] = 2; this.onEvent('treefell', y * N + x);
+      }
+      if (!silent && !unseenB) {
         this.fx.push({ kind: 'collapse', x: t.x, y: t.y, t: 0, life: 2, r: t.size!, c: this.players[t.owner].faction });
         for (let k = 0; k < 6; k++) this.fx.push({ kind: 'boom', x: t.x + (Math.random() - 0.5) * t.size!, y: t.y + (Math.random() - 0.5) * t.size!, t: -k * 0.15, life: 0.7, r: 1.2 });
         this.shake = Math.max(this.shake, t.size! * 2);
@@ -2056,11 +2115,11 @@ export class Game {
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i]; p.t += dt;
       const t = this.get(p.tgt);
-      const homing = !(p.kind === 'shell' || p.kind === 'skull' || p.kind === 'bomb');
+      const homing = !(p.kind === 'shell' || p.kind === 'skull' || p.kind === 'bomb' || p.kind === 'flask');
       if (t && homing) { p.tx = t.x; p.ty = t.y; }
       const k = Math.min(1, p.t / p.dur);
       p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k;
-      const arc = p.kind === 'shell' || p.kind === 'skull' ? 3 : p.kind === 'arrow' ? 0.8 : 0;
+      const arc = p.kind === 'shell' || p.kind === 'skull' ? 3 : p.kind === 'flask' ? 2 : p.kind === 'arrow' ? 0.8 : 0;
       const tz = t ? (t.z || 0) : 0;
       p.z = (1 - k) * (p.z) + k * tz; p.z = (p.kind === 'bomb' ? 1 - k : 0.6 * (1 - k) + tz * k) + Math.sin(k * Math.PI) * arc;
       if (k >= 1) {
@@ -2134,7 +2193,41 @@ export class Game {
       if (this.trees[i] > 0 && this.fire[i] <= 0 && this.firebreak[i] <= 0) { this.fire[i] = 1; this.burning.add(i); }
     }
   }
+  /** Sets a finished building alight: it takes burn damage until the fire dies out (rain helps) and re-lights while trees burn next to it. */
+  lightBldg(b: Ent, dur = BURN_TIME) {
+    if (b.kind !== 'bldg' || b.dead || !b.built) return;
+    if (this.event?.kind === 'storm') return;
+    if (!(b.burnT! > 0)) { this.burnB.add(b.id); if (b.owner === this.human) this.onEvent('error', b.b!.name + ' is on fire!'); }
+    b.burnT = Math.max(b.burnT || 0, dur);
+  }
+  /** Fire resistance: timber burns fastest, stone and upgraded HQs resist. */
+  burnResist(b: Ent) {
+    if (b.b!.role === 'hq') return (b.level || 1) >= 3 ? 0.25 : (b.level || 1) === 2 ? 0.5 : 0.8;
+    return b.key === 'foundry' || b.key === 'sunforge' || b.key === 'watchtower' ? 0.5 : 1;
+  }
+  updateBldgFire(dt: number) {
+    if (this.burning.size && Math.random() < dt * 2) { // flames on the tiles next to a building light it
+      for (const i of this.burning) {
+        const x = i % N, y = (i / N) | 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          if (!this.inMap(x + ox, y + oy)) continue; const o = this.occ[(y + oy) * N + x + ox]; if (!o) continue;
+          const b = this.ents.get(o); if (b && b.kind === 'bldg') this.lightBldg(b);
+        }
+      }
+    }
+    if (!this.burnB.size) return;
+    const raining = this.event?.kind === 'storm';
+    for (const id of this.burnB) {
+      const b = this.ents.get(id);
+      if (!b || b.dead) { this.burnB.delete(id); continue; }
+      b.burnT! -= dt * (raining ? 4 : 1);
+      if (b.burnT! <= 0) { b.burnT = 0; this.burnB.delete(id); continue; }
+      this.damage(b, b.maxHp * BURN_RATE * this.burnResist(b) * dt, 'fire', -1, 0, true);
+      if (Math.random() < dt * 6) this.fx.push({ kind: 'spark', x: b.x + (Math.random() - 0.5) * b.size!, y: b.y + (Math.random() - 0.5) * b.size!, t: 0, life: 0.7, c: '#ff8a2a', z: 1 + Math.random() });
+    }
+  }
   updateFire(dt: number) {
+    this.updateBldgFire(dt);
     if (!this.burning.size) return;
     const raining = this.event?.kind === 'storm';
     const spread = (this.mut.wildfire ? 0.12 : 0.025) * (raining ? 0.3 : 1);

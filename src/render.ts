@@ -335,19 +335,20 @@ export class Renderer {
     // territory border hint and placement grid
     if (this.placing) this.drawPlacementGrid(minX, maxX, minY, maxY);
     // collect drawables
-    const draws: { d: number; f: () => void }[] = []; this.hiddenIds.clear();
+    const draws: { d: number; f: () => void; tx?: number; ty?: number }[] = []; this.hiddenIds.clear(); const bldgs: { e: Ent; bd: number }[] = [];
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const i = y * N + x;
       if (!g.explored[i]) continue;
-      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr) }); }
+      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr), tx: x, ty: y }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: this.dp(x, y) + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i), tx: x, ty: y });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
     }
     if (g.dark) for (const h of g.dark.holes) { if (h.x < minX - 3 || h.x > maxX + 3 || h.y < minY - 3 || h.y > maxY + 3 || !g.explored[g.tileOf(h.x, h.y)]) continue; draws.push({ d: this.cam.dep(h.x, h.y) + (h.mouth ? 0.95 : -1.5), f: gpu && h.mouth ? () => this.dynDraw('h' + h.x + ',' + h.y, h.x, h.y, 120, 115, 40, () => this.drawHole(h)) : () => this.drawHole(h) }); }
     const inView = (e: Ent) => e.x > minX - 3 && e.x < maxX + 3 && e.y > minY - 3 && e.y < maxY + 3;
+    for (const e of g.ghosts) if (inView(e)) draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
     for (const e of g.list) {
       if (e.dead || !inView(e)) continue;
       const ti = g.tileOf(e.x, e.y);
@@ -360,10 +361,12 @@ export class Renderer {
         const behind = !air && this.cam.hiddenByTerrain(e.x, e.y);
         if (behind) { this.hiddenIds.add(e.id); if (e.owner !== g.human) continue; }
         const body = gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e);
-        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
+        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), tx: air ? undefined : e.x - 0.5, ty: e.y - 0.5, f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
-        draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
+        if (g.fogged(e) && !g.vis[ti] && !e.seen) continue; // never seen: you don't know it's there
+        const bd = this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1; draws.push({ d: bd, f: () => this.drawBuilding(e) });
+        bldgs.push({ e, bd });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
@@ -390,6 +393,17 @@ export class Renderer {
         const c = this.ctx; c.save(); c.setLineDash([6 * z, 6 * z]); c.strokeStyle = b.u!.faction === 'G' ? 'rgba(190,140,255,0.55)' : 'rgba(255,200,110,0.55)'; c.lineWidth = 1.5 * z;
         c.beginPath(); c.ellipse(bx, by, lr, lr / 2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } }
     if (gpu) this.castShadows(gpu, minX, maxX, minY, maxY);
+    // rocks, trees and ground units standing in front of a building's footprint (beyond its near edges) must draw over its wide sprite, not under it
+    for (const { e, bd } of bldgs) {
+      const x0 = e.tx!, y0 = e.ty!, x1 = x0 + e.size!, y1 = y0 + e.size!; let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
+      for (const [cx, cy] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { const [u, v] = this.cam.rotate(cx, cy); umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
+      for (const o of draws) {
+        if (o.tx === undefined || o.d >= bd + 0.01 || o.tx < x0 - 4 || o.tx > x1 + 4 || o.ty! < y0 - 4 || o.ty! > y1 + 4) continue;
+        const [u, v] = this.cam.rotate(o.tx + 0.5, o.ty! + 0.5);
+        // keep their order among themselves (o.d is within ~12 of bd here), so a unit in front of a lifted tree still draws over it
+        if ((u > umax && v > vmin) || (v > vmax && u > umin)) o.d = bd + 0.01 + Math.max(0, o.d - bd + 12) * 1e-4;
+      }
+    }
     draws.sort((a, b) => a.d - b.d);
     for (const d of draws) d.f();
     // projectiles
@@ -686,7 +700,13 @@ export class Renderer {
 
   // buildings --------------------------------------------------------
   /** An enemy building you can't see right now is drawn as last seen: no flicker or animation. */
-  drawBuilding(e: Ent) { const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)]; if (frozen) this.t = 0; this.frozenB = frozen; try { this.drawBuilding0(e); } finally { this.ctx = prev; this.t = t0; this.frozenB = false; } }
+  drawBuilding(e: Ent) {
+    const prev = this.ctx, t0 = this.t; const frozen = e.owner !== this.g.human && isP(e.owner) && !this.g.vis[this.g.tileOf(e.x, e.y)];
+    if (frozen) this.t = 0; this.frozenB = frozen;
+    const sn = frozen && this.g.fogged(e) ? e.seen : undefined, live = sn ? { built: e.built, progress: e.progress, level: e.level, upgs: e.upgs, hp: e.hp, maxHp: e.maxHp, hitFlash: e.hitFlash } : undefined;
+    if (sn) { e.built = sn.built; e.progress = sn.progress; e.level = sn.level; e.upgs = sn.upgs; e.hp = sn.hp; e.maxHp = sn.maxHp; e.hitFlash = 0; } // draw it as you last saw it
+    try { this.drawBuilding0(e); } finally { if (live) Object.assign(e, live); this.ctx = prev; this.t = t0; this.frozenB = false; }
+  }
   /** true while drawing an unseen enemy building: live-only extras (work effects, superweapon charge) are skipped */
   frozenB = false;
   drawBuilding0(e: Ent) {
@@ -763,7 +783,11 @@ export class Renderer {
   /** Gathering buildings at work: black smoke from the rendery, dust from the mine, flying chips at the lumber camp. */
   drawWorkFx(e: Ent, p: (x: number, y: number, h?: number) => number[]) {
     const c = this.ctx, z = this.cam.zoom, t = this.t, s = e.size!; const [bx, by] = p(e.x + s * 0.28, e.y - s * 0.28, 0);
-    if (e.key === 'rendery') { for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(28,24,22,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(bx + Math.sin(ph * 6 + k) * 5 * z + ph * 10 * z, by - (50 + ph * 55) * z, (5 + ph * 12) * z, 0, Math.PI * 2); c.fill(); } }
+    if (e.key === 'rendery') {
+      // smoke rises from the chimney top in the sprite (concept point 160,70; sprite origin is concept 100,180 at scale s*0.33*z)
+      let sx = bx, sy = by - 50 * z; if (ink()) { const [ox, oy] = this.cam.toScreen(e.x, e.y), sc = s * 0.33 * z; sx = ox + 60 * sc; sy = oy + s * 3 * z - 110 * sc; }
+      for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(28,24,22,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(sx + Math.sin(ph * 6 + k) * 5 * z + ph * 10 * z, sy - ph * 55 * z, (5 + ph * 12) * z, 0, Math.PI * 2); c.fill(); }
+    }
     else if (e.key === 'mine') { const [mx, my] = p(e.x - s * 0.15, e.y + s * 0.4, 0); for (let k = 0; k < 3; k++) { const ph = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(150,140,125,${0.4 * (1 - ph)})`; c.beginPath(); c.arc(mx + (k - 1) * 8 * z, my - (6 + ph * 14) * z, (3 + ph * 5) * z, 0, Math.PI * 2); c.fill(); } }
     else if (e.key === 'lumbercamp') { const [lx, ly] = p(e.x + s * 0.3, e.y + s * 0.3, 0); for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#d9b878', 0.85 * (1 - ph)); c.fillRect(lx + (k - 1) * 7 * z + ph * 6 * z, ly - (4 + Math.sin(ph * Math.PI) * 12) * z, 2.2 * z, 1.4 * z); } }
   }
@@ -1149,8 +1173,10 @@ export class Renderer {
       c.strokeStyle = `rgba(190,240,255,${0.6 * a})`; c.lineWidth = 1; c.stroke();
       if ((i + Math.floor(this.t * 2)) % 3 === 0) this.glowAt(px, py - 4 * z, 18 + 4 * Math.sin(this.t * 4 + i), 'teal', 0.5 * a);
     }
+    // burning buildings glow and flicker
+    for (const b of g.list) { if (b.kind !== 'bldg' || !(b.burnT! > 0) || b.dead || !g.visibleToOwner(g.human, b)) continue; for (let n = 0; n < 3; n++) { const [px, py] = this.cam.toScreen(b.x + (n - 1) * b.size! * 0.25, b.y + (n % 2 ? 0.2 : -0.2) * b.size!, 1.2 + n * 0.4); this.glowAt(px, py - 6, (22 + 6 * Math.sin(this.t * 9 + n * 2)) * this.cam.zoom, 'fire', 0.85); } }
     // projectiles glow
-    for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
+    for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb' || k === 'flask') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
   }
   drawMotes(dt: number, minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, c = this.ctx, z = this.cam.zoom;
@@ -1203,6 +1229,7 @@ export class Renderer {
     const k = p.kind;
     if (k === 'arrow' || k === 'bolt') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.6); const a = Math.atan2(py - qy, px - qx); c.strokeStyle = k === 'bolt' ? '#ffe9a0' : '#d8c8a0'; c.lineWidth = 1.5 * z; c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 10 * z, py - Math.sin(a) * 10 * z); c.stroke(); }
     else if (k === 'spit') { c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(px, py, 3 * z, 0, Math.PI * 2); c.fill(); }
+    else if (k === 'flask') { c.fillStyle = '#6b5a3e'; c.beginPath(); c.arc(px, py, 3.5 * z, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#15100c'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(px + 1.5 * z, py - 4 * z, (2.2 + Math.sin(this.t * 30)) * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'shell' || k === 'bomb') { c.fillStyle = '#ffb040'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(120,120,120,0.4)'; c.beginPath(); c.arc(px - 4 * z, py + 3 * z, 3 * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'skull') { c.fillStyle = '#e8e0d0'; c.beginPath(); c.arc(px, py, 5 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f4f7ff'; c.fillRect(px - 2.5 * z, py - 1 * z, 2 * z, 2 * z); c.fillRect(px + 0.5 * z, py - 1 * z, 2 * z, 2 * z); }
     else if (k === 'flame') { for (let n = 0; n < 4; n++) { const t = n / 4; const [fx, fy] = this.cam.toScreen(p.x - (p.x - p.sx) * t * 0.5, p.y - (p.y - p.sy) * t * 0.5, p.z); c.fillStyle = `rgba(255,${180 - n * 30},40,${0.9 - t})`; c.beginPath(); c.arc(fx, fy, (6 - n) * z, 0, Math.PI * 2); c.fill(); } }
@@ -1315,8 +1342,8 @@ export class Renderer {
     if (this.targeting === 'firebreak') return this.drawFbPreview();
     if (this.targeting === 'explore') { const [mx, my] = this.mouseWorld; if (this.fbStart) this.drawBox([this.fbStart[0], this.fbStart[1], mx, my], 'rgba(255,220,140,0.9)'); return; }
     const [x, y] = this.mouseWorld; const [px, py] = this.cam.toScreen(x, y); const c = this.ctx, z = this.cam.zoom;
-    const r = this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
-    c.strokeStyle = this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);
+    const r = this.targeting === 'burn' ? 1.7 : this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
+    c.strokeStyle = this.targeting === 'burn' ? '#ff8a2a' : this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);
     c.beginPath(); c.ellipse(px, py, r * 32 * z * 1.41, r * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
   }
 
@@ -1367,13 +1394,16 @@ export class Renderer {
     { const co = Math.cos(this.cam.ang), si = Math.sin(this.cam.ang), q = s * H / W, k = N; m.setTransform(s * (co - si), q * (co + si), -s * (co + si), q * (co - si), s * k * si + W / 2, q * (k - k * co)); }
     m.drawImage(this.miniBase, 0, 0);
     m.imageSmoothingEnabled = true; m.drawImage(this.dark, 0, 0);
+    for (const e of g.ghosts) { m.fillStyle = '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); } // destroyed out of sight: still shown as last seen
     for (const e of g.list) {
       if (e.dead) continue; const ti = g.tileOf(e.x, e.y);
       if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : g.isAlly(g.human, e.owner) ? '#5bf' : isP(e.owner) ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
-      else if (e.kind === 'bldg') { if (!g.explored[ti]) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
+      else if (e.kind === 'bldg') { if (!g.explored[ti] || (g.fogged(e) && !g.vis[ti] && !e.seen)) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
       else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }
+    // nearly beaten enemies: their remaining HQs pulse on the minimap even in unexplored dark, so the match can be finished
+    { const nb = g.nearlyBeaten(g.human); if (nb.length) { const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250); for (const e of g.list) { if (e.dead || e.kind !== 'bldg' || e.b!.role !== 'hq' || !nb.includes(e.owner)) continue; const cx = e.tx! + e.size! / 2, cy = e.ty! + e.size! / 2; m.strokeStyle = '#ff3'; m.lineWidth = 2 / s; m.beginPath(); m.arc(cx, cy, 5 + pulse * 3, 0, Math.PI * 2); m.stroke(); m.fillStyle = '#f22'; m.fillRect(cx - 3, cy - 3, 6, 6); } } }
     if (g.dark) for (const h of g.dark.holes) { if (!g.explored[g.tileOf(h.x, h.y)]) continue; m.fillStyle = h.kind === 'pit' ? '#ddd' : h.sealed ? '#665' : g.event?.kind === 'eclipse' ? '#f33' : '#3fd'; const r = h.kind === 'cave' ? 2.4 : 1.6; m.fillRect(h.x - r, h.y - r, r * 2, r * 2); }
     for (const i of g.burning) { if (g.explored[i]) { m.fillStyle = '#f80'; m.fillRect(i % N, (i / N) | 0, 1, 1); } }
     // camera viewport

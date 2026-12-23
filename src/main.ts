@@ -7,6 +7,7 @@ import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
 import { CATS } from './behaviour';
+import { initOutliner, updateOutliner, outlNoteAttack } from './outliner';
 import { N, setMapSize, MAP_SIZES } from './map';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -103,6 +104,7 @@ function startGame() {
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
   game.onEvent = onGameEvent;
+  initOutliner({ game, select: l => selectEnts(l, false), jump: (x, y) => R.cam.centerOn(x, y), squads: squadRowsNow });
   setupSandbox();
   speed = menuState.mut.turbo ? 1.5 : 1; paused = false; $('pausebanner').style.display = 'none'; $('pausemenu').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
   resize(); refreshCard();
@@ -133,7 +135,7 @@ function onGameEvent(type: string, d: any) {
     case 'trained': sound.play('trained'); break;
     case 'attacked':
       if (game.time - lastAttackMsg > 15) { lastAttackMsg = game.time; announce(d.worker ? 'Our workers are under attack!' : d.bldg ? 'Our base is under attack!' : 'Our forces are engaged!', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f44' }); }
-      lastAlert = { x: d.x, y: d.y }; sound.battle = 1; break;
+      lastAlert = { x: d.x, y: d.y }; sound.battle = 1; outlNoteAttack(d.x, d.y); break;
     case 'bldglost': announce(BLDGS[d.key].name + ' destroyed', false, 'warn'); break;
     case 'tier': if (d.owner === me) { const n = TIER_NAMES[myF][d.tier]; banner('Tier ' + d.tier + ': ' + n, 'New units and buildings unlocked', PAL[myF].light); sound.play('horn'); sound.speak('We have advanced to the ' + n + ' age.'); refreshCard(); } else announce('The enemy has advanced to tier ' + d.tier, false, 'warn'); break;
     case 'eventwarn': { const t: any = { eclipse: 'The moon is turning red...', storm: 'Thunder rumbles on the horizon...', aurora: 'The sky begins to shimmer...', fog: 'A cold fog rolls in...', starfall: 'Stars begin to fall from the sky...' }; announce(t[d.kind], true, 'event'); break; }
@@ -159,7 +161,8 @@ function onGameEvent(type: string, d: any) {
     case 'improved': if (d.owner === me) { const k: string = d.key; const nm = k === 'lvl' ? BLDGS[d.bkey].name + ' reached a new level' : k.startsWith('upg:') ? ((BLDG_UPGS[d.bkey] || []).find(u => u.key === k.slice(4))?.name || 'Upgrade') + ' complete' : 'Research complete: ' + (RESEARCH.find(r => r.key === k.slice(4))!.names[myF][game.players[me].research[k.slice(4) as 'atk'] - 1]); announce(nm, false, 'good'); sound.play('built'); refreshCard(true); } break;
     case 'snatchwarn': if (d.owner === me) { R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f22' }); if (inView(d.x, d.y)) sound.play('error'); } break;
     case 'snatched': if (d.owner === me) { announce(UNITS[d.key].name + (d.died ? ' was taken by the dark.' : ' was dragged into the dark and clawed free.'), d.died, 'warn'); lastAlert = { x: d.x, y: d.y }; } break;
-    case 'swarmraid': announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
+    case 'swarmraid': if (d.owner !== undefined && d.owner !== me && !game.isAlly(me, d.owner)) break; // a raid on someone else's town: no ping (it would show where their buildings are)
+      announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
     case 'watcherspot': if (d.owner === me && inView(d.x, d.y)) { announce('Something very tall is standing at the edge of the light.', false, 'warn'); sound.play('creak'); } break;
     case 'watcherreport': if (d.owner === me) { announce('The Watcher saw you. The dark knows where your weak lamp is.', true, 'warn'); sound.play('creak'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; } break;
     case 'swarmrise': announce('The holes are opening!', true, 'warn'); break;
@@ -168,6 +171,8 @@ function onGameEvent(type: string, d: any) {
     case 'pitsealed': announce('The deep pit is sealed.', true, 'good'); break;
     case 'meteors': announce('Meteors streak across the sky!', false, 'event'); break;
     case 'wave': if (game.difficulty !== 'hard') { announce('An enemy war party is on the move!', true, 'warn'); sound.play('horn'); } break;
+    case 'hqlost': if (d.owner === me) { banner('YOUR LAST HQ HAS FALLEN', 'Finish a new one within ' + d.secs + 's or the match is lost', '#ff5050'); sound.play('alarm'); sound.speak('Our last headquarters has fallen. Build a new one!'); } else announce('The enemy has lost their last HQ. Hunt them down before they rebuild!', true, 'good'); break;
+    case 'hqrestored': if (d.owner === me) announce('New HQ finished. You are back in the fight.', true, 'good'); else announce('The enemy has finished a new HQ.', false, 'warn'); break;
     case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner !== d.winner && game.isEnemy(d.winner, e.owner)); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;
   }
 }
@@ -184,11 +189,11 @@ function updateHud() {
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
-  $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '');
-  const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
-  $('event').className = ev ? 'ev-' + ev.kind : '';
+  $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '') + (game.dark ? ' · ' + game.dark.mood(game.human) : '');
+  if (p.hqGrace >= 0) { $('event').textContent = 'NEW HQ NEEDED ' + Math.ceil(p.hqGrace) + 's'; $('event').className = 'ev-eclipse'; } else { const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
+  $('event').className = ev ? 'ev-' + ev.kind : ''; }
   const hero = game.get(p.heroId);
-  updateSquads();
+  updateSquads(); updateOutliner();
   const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;
   $('idlebtn').textContent = idle ? idle + ' idle' : ''; $('idlebtn').style.display = idle ? 'block' : 'none';
 }
@@ -348,6 +353,8 @@ function cardButtons(): Btn[] {
     }
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
+    const throwers = units.filter(u => u.u!.attack?.proj === 'flask');
+    if (throwers.length) out.push({ key: 'B', label: 'Burn', tip: `<b>Burn</b> (${throwers.length > 1 ? throwers.length + ' Pitchthrowers' : 'Pitchthrower'})<br>Click a spot: they walk into range and hurl a flask of burning pitch. Lights trees, timber buildings and anyone standing there. Fire spreads, and burns your own trees and towns too.`, act: () => { R.targeting = 'burn'; R.fbStart = null; amoveMode = patrolMode = false; } });
     const fbs = units.filter(u => game.fbSpec(u));
     if (fbs.length) {
       const best = fbs.reduce((a, b) => ((a.fbCd || 0) <= (b.fbCd || 0) ? a : b)); const sp = game.fbSpec(best)!; const cd = Math.max(0, best.fbCd || 0);
@@ -458,12 +465,10 @@ function placeTipBy(win: HTMLElement, btn: HTMLElement) {
 
 // ================================================================ building windows
 // Each building you click opens its own floating window (Damon picked layout B, 2026-12-20):
-// drag it by its title bar, keep several open, minimise to the tray under the resources.
+// one fixed card, right of centre: selecting another building swaps it, Esc or a non-building selection closes it.
 type BTab = 'train' | 'upg' | 'info';
 interface BWin { id: number; el: HTMLElement; min: boolean; tab: BTab; sig: string; hsig: string; qsig: string; btns: Btn[] }
 const bwins = new Map<number, BWin>();
-const bwPos: Record<string, [number, number]> = {}; // last spot per building type, so a window reopens where you left it
-let bwDrag: { w: BWin; x: number; y: number; l: number; t: number } | null = null;
 let lastSelKey = '';
 const uiZoom = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
 /** The window on top that isn't minimised: hotkeys go to it. */
@@ -475,32 +480,28 @@ function topBWin(): BWin | null {
 /** Clicking one of your buildings opens (or brings back) its window. */
 function checkSelWindow() {
   const key = [...R.selection].join(); if (key === lastSelKey) return; lastSelKey = key;
-  const s = selected(); if (s.length && s.every(e => e.kind === 'bldg' && e.owner === game.human)) openBWin(s[0].id);
+  const s = selected(); if (s.length && s.every(e => e.kind === 'bldg' && e.owner === game.human)) openBWin(s[0].id); else if (bwins.size) { closeAllBWins(); lastSelKey = key; }
 }
 function focusBWin(w: BWin) { const box = $('wins'); if (box.lastElementChild !== w.el) box.appendChild(w.el); updateTray(); }
 function openBWin(id: number) {
   const e = game.get(id); if (!e || e.dead) return;
+  for (const o of [...bwins.values()]) if (o.id !== id) closeBWin(o); // one card at a time
   let w = bwins.get(id);
   if (!w) {
     const el = document.createElement('div'); el.className = 'bwin';
-    el.innerHTML = `<div class="bw-bar"><span class="bw-grip">⠿</span><span class="bw-t"></span><button class="bw-btn bw-min" title="Minimise to the tray">–</button><button class="bw-btn bw-x" title="Close (Esc)">✕</button></div><div class="bw-head"></div><div class="bw-tabs"></div><div class="bw-body"></div><div class="bw-q"></div>`;
+    el.innerHTML = `<div class="bw-bar"><span class="bw-t"></span><button class="bw-btn bw-x" title="Close (Esc)">✕</button></div><div class="bw-head"></div><div class="bw-tabs"></div><div class="bw-body"></div><div class="bw-q"></div>`;
     $('wins').appendChild(el);
-    const z = uiZoom(), n = bwins.size;
-    const pos = bwPos[e.key] || [window.innerWidth / z - 470 - n * 30, 96 + n * 30];
-    el.style.left = Math.max(0, pos[0]) + 'px'; el.style.top = Math.max(0, pos[1]) + 'px';
     const nw: BWin = { id, el, min: false, tab: 'train', sig: '', hsig: '', qsig: '', btns: [] }; w = nw;
     bwins.set(id, nw);
     const bar = el.querySelector('.bw-bar') as HTMLElement;
-    bar.addEventListener('mousedown', ev => { if ((ev.target as HTMLElement).closest('button') || ev.button !== 0) return; ev.preventDefault(); bwDrag = { w: nw, x: ev.clientX, y: ev.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) }; });
     bar.addEventListener('dblclick', ev => { if ((ev.target as HTMLElement).closest('button')) return; const b = game.get(id); if (b) R.cam.centerOn(b.x, b.y); });
-    (el.querySelector('.bw-min') as HTMLElement).onclick = ev => { ev.stopPropagation(); nw.min = true; renderBWin(nw, true); updateTray(); sound.play('ui'); };
     (el.querySelector('.bw-x') as HTMLElement).onclick = ev => { ev.stopPropagation(); closeBWin(nw); sound.play('ui'); };
     el.addEventListener('mousedown', () => focusBWin(nw));
     el.addEventListener('wheel', ev => ev.stopPropagation());
     el.addEventListener('contextmenu', ev => ev.preventDefault());
     const bb = bldgButtons(e); if (!bb.train.length && bb.upg.length) nw.tab = 'upg'; else if (!bb.train.length) nw.tab = 'info';
   }
-  w.min = false; focusBWin(w); renderBWin(w, true); clampBWin(w); updateTray();
+  w.min = false; focusBWin(w); renderBWin(w, true); updateTray();
 }
 function closeBWin(w: BWin) {
   w.el.remove(); bwins.delete(w.id); updateTray();
@@ -547,24 +548,8 @@ function renderBWin(w: BWin, force = false) {
     (w.el.querySelector('.bw-q') as HTMLElement).innerHTML = e.prod!.length ? '<div class="queue">' + e.prod!.map((it, i) => `<div class="qi" data-i="${i}" data-b="${e.id}" title="Click to cancel · drag to reorder">${it.key.startsWith('tier') ? '⬆' : it.key === 'lvl' ? '★' : it.key.startsWith('upg:') ? '⚒' : it.key.startsWith('res:') ? '⚗' : `<img src="${unitPic(it.key, f, 32)}">`}${i === 0 ? `<div class="qp" style="width:${it.t / it.total * 100}%"></div>` : ''}</div>`).join('') + '</div>' : '';
   }
 }
-function updateBWins() { for (const w of [...bwins.values()]) { renderBWin(w); clampBWin(w); } }
-/** Keep a window's title bar on screen (after a resize, or a spot saved on a bigger window). */
-function clampBWin(w: BWin) {
-  if (bwDrag) return; const z = uiZoom(); const l = parseFloat(w.el.style.left), t = parseFloat(w.el.style.top);
-  const nl = Math.max(0, Math.min(window.innerWidth / z - Math.min(440, w.el.offsetWidth || 440), l)), nt = Math.max(0, Math.min(window.innerHeight / z - 60, t));
-  if (nl !== l) w.el.style.left = nl + 'px'; if (nt !== t) w.el.style.top = nt + 'px';
-}
-function updateTray() {
-  const tray = $('wtray'); tray.innerHTML = ''; const top = topBWin();
-  for (const w of bwins.values()) {
-    const e = game.get(w.id); if (!e) continue;
-    const x = document.createElement('button'); x.className = 'wt' + (w.min ? ' min' : '') + (w === top ? ' on' : '');
-    x.textContent = e.b!.name + ' ' + ['', 'I', 'II', 'III'][e.level || 1]; x.title = w.min ? 'Open' : w === top ? 'Minimise' : 'Bring to front';
-    x.onclick = ev => { ev.stopPropagation(); if (w.min) { w.min = false; focusBWin(w); renderBWin(w, true); } else if (w === topBWin()) { w.min = true; renderBWin(w, true); } else focusBWin(w); updateTray(); sound.play('ui'); };
-    tray.appendChild(x);
-  }
-  tray.style.display = bwins.size ? 'flex' : 'none'; document.body.classList.toggle('wtray', bwins.size > 0);
-}
+function updateBWins() { for (const w of [...bwins.values()]) renderBWin(w); }
+function updateTray() { /* no tray any more: one fixed card */ }
 function closeAllBWins() { for (const w of [...bwins.values()]) { w.el.remove(); bwins.delete(w.id); } lastSelKey = ''; updateTray(); }
 /** Building picture: concept art/** Building picture: concept art when it has loaded, a glyph otherwise. */
 function bldgImg(k: string, f: string, size: number, lvl = 1) { const src = bldgPic(k, f, size, lvl); return src ? `<img src="${src}" style="width:${size}px;height:${size}px">` : bldgGlyph(k); }
@@ -586,12 +571,6 @@ function setupQueueDrag() {
       if (over && over !== qDrag.el && over.dataset.b === qDrag.el.dataset.b) over.classList.add('drop');
     }
   });
-  window.addEventListener('mousemove', ev => {
-    if (!bwDrag) return; const z = uiZoom(), d = bwDrag;
-    const l = Math.max(-200, Math.min(window.innerWidth / z - 80, d.l + (ev.clientX - d.x) / z)), t = Math.max(0, Math.min(window.innerHeight / z - 40, d.t + (ev.clientY - d.y) / z));
-    d.w.el.style.left = l + 'px'; d.w.el.style.top = t + 'px';
-  });
-  window.addEventListener('mouseup', () => { if (!bwDrag) return; const e = game.get(bwDrag.w.id); if (e) bwPos[e.key] = [parseFloat(bwDrag.w.el.style.left), parseFloat(bwDrag.w.el.style.top)]; bwDrag = null; });
   window.addEventListener('mouseup', ev => {
     if (!qDrag) return; const d = qDrag; qDrag = null;
     if (!d.moved) { game.cancelTrain(d.b, d.i); sound.play('ui'); }
@@ -609,7 +588,9 @@ function updateSelPanel() {
   el.style.display = !sel.length || sel.every(e => e.kind === 'bldg' && e.owner === game.human) ? 'none' : '';
   if (!sel.length) { el.innerHTML = '<div class="hint">Left-click or drag to select. Right-click to command.<br>Build only inside your ' + (game.players[game.human].faction === 'L' ? 'light' : 'darkness') + '.</div>'; return; }
   if (sel.length === 1) {
-    const e = sel[0]; const own = e.owner === game.human; const f = isP(e.owner) ? game.players[e.owner].faction : 'N';
+    const e0 = sel[0]; const own = e0.owner === game.human; const f = isP(e0.owner) ? game.players[e0.owner].faction : 'N';
+    // an enemy building out of sight shows as you last saw it, not its live state
+    const e = e0.kind === 'bldg' && e0.seen && game.fogged(e0) && !game.vis[game.tileOf(e0.x, e0.y)] ? { ...e0, ...e0.seen, prod: [] } as Ent : e0;
     if (e.kind === 'unit') {
       const u = e.u!; const a = u.attack;
       const html = `<div class="single"><img src="${unitPic(e.key!, f, 72)}"><div><div class="nm">${e.name ? e.name + ' · ' : ''}${e.officer ? 'Officer ' : ''}${u.name}${e.rank ? ' <span class=rank>' + '★'.repeat(e.rank) + '</span>' : ''}</div>${own && e.name ? '<div class="st"><button id="renameBtn">Rename</button>' + (game.canPromote(e) ? ' <button id="promoteBtn">Promote to officer</button>' : (e.officer ? ' Leads a squad: right-click it with units selected' : ((e.rank || 0) >= 1 && game.canPromote({ ...e, rank: 3 } as any) ? ' Rank ' + e.rank + '/3 to promote' : ''))) + '</div>' : ''}
@@ -648,6 +629,7 @@ function pickAt(sx: number, sy: number): Ent | null {
       if (d < r && d < bd) { bd = d; best = e; }
     } else if (e.kind === 'bldg' || e.kind === 'res' || e.kind === 'obj') {
       if (!game.explored[ti]) continue;
+      if (e.kind === 'bldg' && game.fogged(e) && !game.vis[ti] && !e.seen) continue; // never seen: nothing there to click
       const [wx, wy] = R.cam.toWorld(sx, sy);
       const s = e.kind === 'bldg' ? e.size! : e.objKind === 'lighthouse' ? 2 : 1.2;
       const x0 = e.kind === 'bldg' ? e.tx! : e.x - s / 2, y0 = e.kind === 'bldg' ? e.ty! : e.y - s / 2;
@@ -745,6 +727,7 @@ function setupInput() {
       else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
+    if (R.targeting === 'burn') { game.cmdBurn(selected().filter(u => u.kind === 'unit').map(u => u.id), wx, wy, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); if (!e.shiftKey) R.targeting = null; refreshCard(true); return; }
     if (R.targeting) {
       const t = R.targeting; const sel = selected();
       if (t === 'flare' || t === 'swallow') { const h = sel.find(u => u.u?.hero); if (h) game.useAbility(h.id, wx, wy); }
@@ -836,7 +819,8 @@ function setupInput() {
       if (g.length) { selectEnts(g, e.shiftKey); const now = performance.now(); if (lastGroupKey.k === k && now - lastGroupKey.t < 400) R.cam.centerOn(g[0].x, g[0].y); lastGroupKey = { k, t: now }; }
       return;
     }
-    if (k === 'B' && !e.ctrlKey) { toggleBehaviour(); return; }
+    // B opens Behaviour, except when the command card has a B button (Burn, with Pitchthrowers selected)
+    if (k === 'B' && !e.ctrlKey && !(Array.from($('card').children) as any[]).some(el => el._key === 'B')) { toggleBehaviour(); return; }
     // command card hotkeys
     for (const el of Array.from($('card').children) as any[]) if (el._key === k && !e.ctrlKey) { el.click(); e.preventDefault(); return; }
     // building window hotkeys: only while no units are selected, so unit keys never train by surprise
@@ -939,7 +923,7 @@ function frame(now: number) {
     for (const e of game.list) if (e.kind === 'unit' && !e.dead && e.px !== undefined && Math.abs(e.x - e.px) + Math.abs(e.y - e.py!) < 1.5) { real.push([e, e.x, e.y]); e.x = e.px + (e.x - e.px) * lerp; e.y = e.py! + (e.y - e.py!) * lerp; }
     try { R.draw(dt); } finally { for (const [e, x, y] of real) { e.x = x; e.y = y; } }
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); updateBWins(); tips(); }
-    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting === 'explore' ? 'Explore: drag a box for the border, or click to explore anywhere · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
+    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'burn' ? 'Burn: click a spot to hurl pitch (Shift keeps the order mode on) · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting === 'explore' ? 'Explore: drag a box for the border, or click to explore anywhere · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
   }
   requestAnimationFrame(frame);
 }

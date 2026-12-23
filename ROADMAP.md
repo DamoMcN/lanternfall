@@ -38,6 +38,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Swarm: its own creature design (the Angler is a placeholder)
 
 ## Backlog
+- Map generation overhaul (Damon, 2026-12-23: needs a lot of work). AI should also mine metal after settling it.
 - Faction grudges: some factions hate others and target them more (hook exists: `GRUDGES` in ai.ts); needs faction personalities first
 - AI diplomacy / temporary pacts in free-for-all
 - Farmers as townsfolk / food redesign (waiting on Damon's food decision)
@@ -47,6 +48,15 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- v0.5.2 (2026-12-23): cancelled building sites leave the ground as it was; no drawn smoke/beam lines on building art; rocks and trees in front of a building draw over it
+- v0.5.2: enemy bases frozen as last seen (no live intel), allies share vision
+- v0.5.2: Pitchthrower and Hunters' Lodge (archers moved there), buildings burn, B = burn with Pitchthrowers selected
+- v0.5.2: defeat = losing all your HQs (2 min grace to rebuild, countdown, minimap marks); lighthouse/shrine bonuses for players 3 and 4; AI army recall needs a real threat
+- v0.5.2: right-side outliner (icon rail, towns with building drop-downs, squads, needs attention, production, heroes, alerts, enemy towns seen)
+- v0.5.2: one fixed building card right of centre with Train/Upgrades/Info tabs (floating windows removed)
+- v0.5.2: dark threat step 1: per-player raid clocks from unseen dark tiles, heat, calm/uneasy/hunted meter
+- v0.5.2: dark roster first batch: Watcher (can't be killed, reports weak lamps), Mauler A (relic guard), Crawler A/B (swarm), ink-melt deaths. Supersedes the Lurkling (PR 54, closed)
+- v0.5.2: metal no longer at start bases; AI scouts, saves, settles a vein with a new HQ and builds a Mine (settles in most large-map games, rarely on small maps)
 - v0.5.1: units can walk across the empty corners of big building footprints (no more detours round invisible squares)
 - v0.5.1: Unit unsticking: walkers slide past each other in narrow lanes, idle units step aside, shared path corners, regrowth can't trap workers; late-game units no longer ignore orders (route budget shared fairly)
 - v0.5.1: Pause menu (Esc: Resume, Settings, Quit with confirm) + Pause key freeze with PAUSED banner (v0.5.1)
