@@ -440,3 +440,8 @@ Template:
 - **Asked:** Damon (screenshot of the rendery): remove drawn smoke trail lines and similar fake lines from all buildings and units (e.g. the amber lines off the level I lamp post lantern); line the animated smoke up properly.
 - **Decided and why:** all baked smoke wisps removed (`smoke()` now empty, rendery wisp, ember dots, lamp post rays) since they looked like scribbles and clashed with the animated version. Animated rendery smoke now starts at the sprite's chimney top (it used to start from a guessed footprint corner).
 - **Shipped:** PR on claude/project-thread-hm43q4 (`art/ink.js`, `render.ts` `drawWorkFx`, CODE-MAP.md). Headless screenshot confirms the drawn wisp is gone and the animated smoke rises from the chimney. Units had no drawn smoke lines.
+
+## 2026-12-23: Buildings drawing over rocks
+- **Asked:** Damon (screenshot): a building drew over the rock at its bottom right corner.
+- **Decided and why:** building sprites are far wider than their footprints, so a rock/tree beside a front edge sorted behind them. Trees and rocks beyond a building's near edges (within 4 tiles, rotation aware) now draw after it. Smoke/line removal is in PR 48, not here.
+- **Shipped:** PR 49, `Renderer.draw` post-pass, CODE-MAP updated.

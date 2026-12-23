@@ -333,13 +333,13 @@ export class Renderer {
     // territory border hint and placement grid
     if (this.placing) this.drawPlacementGrid(minX, maxX, minY, maxY);
     // collect drawables
-    const draws: { d: number; f: () => void }[] = []; this.hiddenIds.clear();
+    const draws: { d: number; f: () => void; tx?: number; ty?: number }[] = []; this.hiddenIds.clear(); const bldgs: { e: Ent; bd: number }[] = [];
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const i = y * N + x;
       if (!g.explored[i]) continue;
-      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr) }); }
+      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr), tx: x, ty: y }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: this.dp(x, y) + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i), tx: x, ty: y });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
@@ -358,10 +358,11 @@ export class Renderer {
         const behind = !air && this.cam.hiddenByTerrain(e.x, e.y);
         if (behind) { this.hiddenIds.add(e.id); if (e.owner !== g.human) continue; }
         const body = gpu && !own ? () => this.dynDraw('u' + e.id, e.x, e.y, 110, 130 + (air ? 60 : 0), 45, () => this.drawUnit(e)) : () => this.drawUnit(e);
-        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
+        draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), tx: air ? undefined : e.x - 0.5, ty: e.y - 0.5, f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
-        draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
+        const bd = this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1; draws.push({ d: bd, f: () => this.drawBuilding(e) });
+        bldgs.push({ e, bd });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
@@ -388,6 +389,17 @@ export class Renderer {
         const c = this.ctx; c.save(); c.setLineDash([6 * z, 6 * z]); c.strokeStyle = b.u!.faction === 'G' ? 'rgba(190,140,255,0.55)' : 'rgba(255,200,110,0.55)'; c.lineWidth = 1.5 * z;
         c.beginPath(); c.ellipse(bx, by, lr, lr / 2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } }
     if (gpu) this.castShadows(gpu, minX, maxX, minY, maxY);
+    // rocks, trees and ground units standing in front of a building's footprint (beyond its near edges) must draw over its wide sprite, not under it
+    for (const { e, bd } of bldgs) {
+      const x0 = e.tx!, y0 = e.ty!, x1 = x0 + e.size!, y1 = y0 + e.size!; let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
+      for (const [cx, cy] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { const [u, v] = this.cam.rotate(cx, cy); umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
+      for (const o of draws) {
+        if (o.tx === undefined || o.d >= bd + 0.01 || o.tx < x0 - 4 || o.tx > x1 + 4 || o.ty! < y0 - 4 || o.ty! > y1 + 4) continue;
+        const [u, v] = this.cam.rotate(o.tx + 0.5, o.ty! + 0.5);
+        // keep their order among themselves (o.d is within ~12 of bd here), so a unit in front of a lifted tree still draws over it
+        if ((u > umax && v > vmin) || (v > vmax && u > umin)) o.d = bd + 0.01 + Math.max(0, o.d - bd + 12) * 1e-4;
+      }
+    }
     draws.sort((a, b) => a.d - b.d);
     for (const d of draws) d.f();
     // projectiles
