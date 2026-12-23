@@ -168,12 +168,12 @@ glassbow: ()=>`${halo(146,118,22)}${shadow(34)}<g filter="url(#ink)">
  <path d="M84 118 H146" ${S(4)}/><path d="M144 96 Q158 118 144 140" fill="none" ${S(3.5)}/><path d="M144 96 L128 118 L144 140" stroke="${C.cloth}" stroke-width="1.2" fill="none"/>
  <path d="M128 118 H156" stroke="${C.iron}" stroke-width="2"/><path d="M156 118 l-6 -3 v6z" fill="${C.amb}" ${S(1.2)}/>
  ${arm(86,96,92,118)}${arm(112,96,128,118)}</g>`,
-pitchthrower: ()=>`${halo(134,52,36)}${shadow(34)}<g filter="url(#ink)">
+pitchthrower: ()=>`${halo(133,108,34)}${shadow(34)}<g filter="url(#ink)">
  <rect x="62" y="104" width="20" height="46" rx="5" transform="rotate(-8 72 126)" fill="${C.wood2}" ${S(2.6)}/><path d="M62 118 H82 M62 136 H82" transform="rotate(-8 72 126)" stroke="${K}" stroke-width="1.8" fill="none"/><path d="M70 106 v-10 h10" fill="none" ${S(2.4)}/>${hatchP('M74 106 L82 106 L82 150 L74 150Z',.5)}
  ${fig(98,184,1,{coat:C.leather})}
  <path d="M80 108 Q90 114 100 100" fill="none" stroke="${C.red}" stroke-width="3.4"/>
  ${arm(88,100,86,126,C.leather,7)}<ellipse cx="86" cy="134" rx="6" ry="7" fill="${C.wood2}" ${S(2)}/><rect x="84" y="125" width="4" height="5" fill="${C.wood2}" ${S(1.4)}/>
- ${arm(110,98,132,76,C.leather,8)}<ellipse cx="136" cy="68" rx="9" ry="10" fill="${C.wood2}" ${S(2.4)}/><rect x="133" y="54" width="6" height="8" fill="${C.wood2}" ${S(1.8)}/>${flame(136,52,.9)}</g>`,
+ ${arm(110,98,128,122,C.leather,8)}<ellipse cx="133" cy="124" rx="9" ry="10" fill="${C.wood2}" ${S(2.4)}/><rect x="130" y="110" width="6" height="8" fill="${C.wood2}" ${S(1.8)}/>${flame(133,106,.9)}</g>`,
 brazier: ()=>`${halo(114,26,60)}${bsh(56)}<g filter="url(#ink)">
  <path d="M66 182 L70 148 M84 184 L84 150 M124 184 L126 150 M140 182 L138 148" ${S(4.5)} fill="none"/>
  <path d="M60 150 Q56 124 80 120 L132 118 Q150 120 150 146 Q120 158 60 150Z" fill="${C.wood}" ${S(3)}/>
