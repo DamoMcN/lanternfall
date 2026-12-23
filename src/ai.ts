@@ -1,7 +1,7 @@
 // Computer opponent. One brain, three difficulty settings, works for either faction.
 import { Game, Ent, isP } from './game';
 import { BLDGS, UNITS, BUILD_LIST, TIER_COST } from './data';
-import { N } from './map';
+import { N, T_WATER, T_ROCK } from './map';
 
 interface Diff { tick: number; workers: number; firstAttack: number; waveGrow: number; maxBuild: number; micro: boolean; expand: number }
 const DIFFS: Record<string, Diff> = {
@@ -15,7 +15,7 @@ const GRUDGES: Record<string, number> = {};
 
 const role0 = (b: Ent) => b.b!.role;
 export class AI {
-  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastObj = 0; attacking = false; focus = -1; focusT = -999; w = { close: 1 * (0.7 + Math.random() * 0.6), weak: 0.8 * (0.7 + Math.random() * 0.6), threat: 0.6 * (0.7 + Math.random() * 0.6), busy: 0.7 * (0.7 + Math.random() * 0.6), revenge: 1.5 * (0.7 + Math.random() * 0.6) }; rallyPt: { x: number; y: number };
+  d: Diff; t = 0; lastImprove = 0; me: number; lastWave = 0; waveN = 0; lastLight = 0; lastSettle = 0; probeT = -999; probeN = 0; saving = false; probeId = 0; lastObj = 0; attacking = false; focus = -1; focusT = -999; w = { close: 1 * (0.7 + Math.random() * 0.6), weak: 0.8 * (0.7 + Math.random() * 0.6), threat: 0.6 * (0.7 + Math.random() * 0.6), busy: 0.7 * (0.7 + Math.random() * 0.6), revenge: 1.5 * (0.7 + Math.random() * 0.6) }; rallyPt: { x: number; y: number };
   role: Record<string, string> = {};
   constructor(public g: Game, me: number) {
     this.me = me; this.d = DIFFS[g.difficulty] || DIFFS.normal;
@@ -62,7 +62,7 @@ export class AI {
     if (tier >= 2) want.push(['comfort3', 1, 0]);
     if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
-    if (!broke) for (const [role, n, tmin] of want) {
+    if (!broke && !this.saving) for (const [role, n, tmin] of want) {
       if (time < tmin / this.d.maxBuild) continue;
       const k = this.role[role]; if (!k) continue;
       if (bldgs.filter(b => b.b!.role === role).length < n) { if (this.build(k, hq, workers)) break; }
@@ -72,6 +72,8 @@ export class AI {
     if (tier === 2 && time > 1080 / this.d.maxBuild && hasBuilt('siege') && !hq.prod!.some(q => q.key.startsWith('tier')) && g.afford(this.p, TIER_COST.tier3)) g.train(hq.id, 'tier3');
     // light expansion toward resources/objectives
     if (time - this.lastLight > this.d.expand && time > 120) { this.lastLight = time; this.expandLight(hq, workers); }
+    // metal never spawns at a start base: search for it, then settle it with a new HQ
+    if (time - this.lastSettle > 15 && time > 180 / this.d.maxBuild) { this.lastSettle = time; this.settleMetal(hq, bldgs, workers, army); }
     // ---- hero
     const hero = g.get(this.p.heroId);
     if (!hero && this.p.heroDeadT <= 0 && time > 240 && !hq.prod!.some(q => UNITS[q.key]?.hero)) g.train(hq.id, this.p.faction === 'L' ? 'wick' : 'murk');
@@ -193,6 +195,42 @@ export class AI {
     const n = b.size >= 3 ? 2 : 1; const ids = free.slice(0, n).map(w => w.id);
     if (!ids.length) return false;
     return g.cmdBuild(ids, key, spot.x, spot.y);
+  }
+  /** Metal sits away from every start base. Scouts probe the map until one of our units is close enough to see a vein; then a worker founds an HQ beside it (HQs may go anywhere not in enemy territory). */
+  settleMetal(hq: Ent, bldgs: Ent[], workers: Ent[], army: Ent[]) {
+    const g = this.g; const key = this.role.hq; if (!key) return;
+    const hqs = bldgs.filter(b => b.b!.role === 'hq'); if (hqs.length >= 3 || hqs.some(b => !b.built)) return;
+    const mine = g.list.filter(e => !e.dead && e.owner === this.me);
+    const nearHq = (x: number, y: number, r: number) => hqs.some(b => Math.hypot(b.x - x, b.y - y) < r);
+    const veins = g.list.filter(e => !e.dead && e.kind === 'res' && e.key === 'ore' && (e.amount || 0) > 0 && !nearHq(e.x, e.y, 22));
+    if (hqs.some(b => g.list.some(e => !e.dead && e.kind === 'res' && e.key === 'ore' && Math.hypot(e.x - b.x, e.y - b.y) < 22))) return; // already have metal in reach
+    const seen = veins.filter(v => mine.some(u => Math.hypot(u.x - v.x, u.y - v.y) < 14))
+      .filter(v => !g.list.some(e => !e.dead && e.kind === 'bldg' && e.b!.role === 'hq' && this.foe(e.owner) && Math.hypot(e.x - v.x, e.y - v.y) < 30))
+      .sort((a, c) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(c.x - hq.x, c.y - hq.y));
+    this.saving = false;
+    if (!seen.length) { // not found yet: send one fighter to a random far point, then another
+      const sc = army.find(u => u.id === this.probeId && !u.dead) || army.find(u => !u.u!.worker && !u.u!.hero && u.order!.type === 'idle');
+      if (sc && (sc.order!.type === 'idle' || g.time - this.probeT > 70)) {
+        for (let k = 0; k < 30; k++) {
+          const a = (this.probeN * 2.399963 + k * 0.2) % (Math.PI * 2), r = 50 + (this.probeN * 37 % 70); const x = hq.x + Math.cos(a) * r, y = hq.y + Math.sin(a) * r;
+          if (!g.inMap(Math.floor(x), Math.floor(y)) || g.terrain[g.tileOf(x, y)] === T_WATER || g.terrain[g.tileOf(x, y)] === T_ROCK) continue;
+          this.probeN++; this.probeId = sc.id; this.probeT = g.time; g.cmdMove([sc.id], x, y, false); break;
+        }
+      }
+      return;
+    }
+    const v = seen[0]; const b = BLDGS[key];
+    this.saving = !g.afford(this.p, b.cost); // found a vein: stop spending on new buildings until the HQ is paid for
+    if (this.saving || workers.length < 12) return;
+    let best: { x: number; y: number } | null = null, bd = 1e9;
+    for (let k = 0; k < 200; k++) {
+      const a = Math.random() * Math.PI * 2, r = 5 + Math.random() * 6; const tx = Math.floor(v.x + Math.cos(a) * r), ty = Math.floor(v.y + Math.sin(a) * r);
+      if (!g.inMap(tx, ty) || !g.canPlace(this.me, key, tx, ty).ok) continue;
+      const d = Math.abs(r - 7); if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+    }
+    if (!best) return;
+    const w = workers.filter(w => w.order!.type === 'gather' || w.order!.type === 'idle').sort((a, c) => Math.hypot(a.x - best!.x, a.y - best!.y) - Math.hypot(c.x - best!.x, c.y - best!.y))[0];
+    if (w) g.cmdBuild([w.id], key, best.x, best.y);
   }
   expandLight(hq: Ent, workers: Ent[]) {
     const g = this.g; const key = this.role.light; const b = BLDGS[key];

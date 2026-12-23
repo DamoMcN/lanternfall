@@ -89,7 +89,8 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 
 **AI**
 - `ai.ts`: `update` (tick), `produce`, `build`, `improve`, `expandLight`, `formUp`, `attackTarget`, `sendObjectiveSquad`. Difficulty numbers in `DIFFS` at top.
-- Gotchas: AI does not mine metal or use barracks upgrades. `sanityTick` has an AI-only safety net (gives timber if stuck).
+- Metal placement (`map.ts` generateMap, 'more veins' block): NO vein at any start base. Veins (2500) spawn mirrored in pairs at least `metalFar = max(24, N*0.1)` tiles from every base (38 on Large). AI (`ai.ts settleMetal`, every 15 s after 180 s): one idle fighter probes golden-angle points 50-120 tiles out (`probeN/probeId`); a vein counts as found when any own unit is within 14 tiles; then `saving` pauses the build list until an HQ (role 'hq', allowed outside own light) is affordable and a worker founds it 5-11 tiles from the vein. Max 3 HQs; skips veins near enemy HQs. PR 52's own 'hq' rebuild rule is separate.
+- Gotchas: AI does not use barracks upgrades (it does now settle metal but does not yet mine it). `sanityTick` has an AI-only safety net (gives timber if stuck).
 
 **Gloam / Taken / map events**
 - `dark.ts` `Dark.place/update/sendPack/updateStalkers/updatePits`; consts `SWARM_CAP`, `BLOOD_PACK_EVERY`. Game side: `updateEvents`, `updateObjective`, `updateSnatch`, `updateLeviathan`, `updateZones`, `updateFire`.

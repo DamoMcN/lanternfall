@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Metal away from start bases
+- **Asked:** metal must not spawn at anyone's starting base; AI should eventually search for it and settle it.
+- **Decided:** removed the per-base vein; only the mirrored far veins remain, at least 10% of map size from every base. AI probes with one fighter, saves up and founds an HQ beside a vein it has seen (reuses 'hq' role, HQs may go anywhere outside enemy territory). Damon also noted map generation will need a lot of work later (backlog).
+- **Shipped:** PR from branch claude/project-thread-9l3jpr. Sims: AI settled in 1 of 2 16-minute test games; slow by design. AI still does not mine the metal (needs a mine building order).
