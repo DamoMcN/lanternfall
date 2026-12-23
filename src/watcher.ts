@@ -120,7 +120,7 @@ export class Watchers {
       if (s > bs) { bs = s; tgt = o; }
     }
     if (!tgt) return;
-    const n = WATCHER.packBase + Math.floor(Math.random() * WATCHER.packRand) + Math.floor(g.time / 300);
+    const n = Math.min(Math.max(0, 360 - dk.swarmCount()), WATCHER.packBase + Math.floor(Math.random() * WATCHER.packRand) + Math.floor(g.time / 300)); // respect the swarm cap
     for (let k = 0; k < n; k++) {
       const a = dk.spawn('angler', h.x, h.y); (a as any).swarm = true; (a as any).raider = true;
       a.order = { type: 'amove', x: tgt.x + (Math.random() - 0.5) * 3, y: tgt.y + (Math.random() - 0.5) * 3 };

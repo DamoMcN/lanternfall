@@ -279,7 +279,7 @@ export class Game {
     return Math.hypot(a.x - b.x, a.y - b.y) - (b.u ? b.u.size : 0);
   }
   domainOf(e: Ent): Domain { return e.kind === 'bldg' ? 'ground' : e.u!.domain; }
-  canTarget(atk: AttackDef, t: Ent) { return atk.targets.includes(this.domainOf(t)); }
+  canTarget(atk: AttackDef, t: Ent) { return !(t as any).untouchable && atk.targets.includes(this.domainOf(t)); } // the Watcher can't be hurt, so nothing wastes shots on it
 
   // ------------------------------------------------------------ snatchers
   /** How exposed a unit is to the things waiting at the edge of the light (0 = safe). */
