@@ -136,6 +136,7 @@ export class Watchers {
       a.order = { type: 'amove', x: tgt.x + (Math.random() - 0.5) * 3, y: tgt.y + (Math.random() - 0.5) * 3 };
     }
     h.open = 2.5;
-    g.onEvent('watcherreport', { owner: w.owner, x: tgt.x, y: tgt.y, wx: e.x, wy: e.y });
+    if (g.vis[g.tileOf(e.x, e.y)]) w.spotted = true;
+    if (w.spotted) g.onEvent('watcherreport', { owner: w.owner, x: tgt.x, y: tgt.y, wx: e.x, wy: e.y }); // no message about a Watcher the player never saw
   }
 }

@@ -166,7 +166,7 @@ function onGameEvent(type: string, d: any) {
     case 'swarmraid': if (d.owner !== undefined && d.owner !== me && !game.isAlly(me, d.owner)) break; // a raid on someone else's town: no ping (it would show where their buildings are)
       announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
     case 'watcherwarn': if (d.owner === me) { announce('The Watcher has turned towards the dark. Something is coming.', true, 'warn'); sound.play('creak'); } break;
-    case 'watcherspot': if (d.owner === me && inView(d.x, d.y)) { announce('Something very tall is standing at the edge of the light.', false, 'warn'); sound.play('creak'); } break;
+    case 'watcherspot': if (d.owner === me && inView(d.x, d.y) && game.vis[game.tileOf(d.x, d.y)]) { announce('Something very tall is standing at the edge of the light.', false, 'warn'); sound.play('creak'); } break;
     case 'watcherreport': if (d.owner === me) { announce('The Watcher saw you. The dark knows where your weak lamp is.', true, 'warn'); sound.play('creak'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; } break;
     case 'swarmrise': announce('The holes are opening!', true, 'warn'); break;
     case 'swarmrecall': announce('The Blood Moon sets. The swarm crawls back underground.', false, 'event'); break;
