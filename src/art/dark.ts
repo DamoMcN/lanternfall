@@ -1,6 +1,7 @@
 // The dark roster, take two (Mauler A, Crawler A, Crawler B): draws pre-baked ink frames and the ink-melt death.
 // Frames come from src/art/darkatlas.ts (made by tools/bake-dark from the take-two drawings). All eyes are white pinpricks.
 import { DARK_ATLAS, DARK_CLIPS, DARK_FRAMES, DARK_K } from './darkatlas';
+import { ATL2 } from './dark2';
 
 const img = new Image(); let ready = false; img.onload = () => { ready = true; }; img.src = DARK_ATLAS;
 export const darkReady = () => ready;
@@ -55,16 +56,17 @@ export function drawDark(c: CanvasRenderingContext2D, key: string, t: number, e:
 }
 
 /** Ink death: the body loses its shape, every column of ink runs into the ground, the eyes hang in the air and leave. d = seconds since death. */
-export function drawInkMelt(c: CanvasRenderingContext2D, fi: number, sc: number, d: number) {
-  if (!ready || fi < 0) return;
-  const [x, y, w, h, ax, ay, eyes] = DARK_FRAMES[fi]; const s = sc / DARK_K, cw = 3;
+export function drawInkMelt(c: CanvasRenderingContext2D, fi: number, sc: number, d: number, a2 = false) {
+  const A: any = a2 ? ATL2 : { img, frames: DARK_FRAMES, K: DARK_K, ready: () => ready };
+  if (!A.ready() || fi < 0) return; const img_ = A.img;
+  const [x, y, w, h, ax, ay, eyes, fk] = A.frames[fi]; const s = sc / (fk || A.K), cw = 3;
   const pr = Math.min(1, d / 0.5) * (1 - Math.min(1, Math.max(0, (d - 1.6) / 1.2))); // puddle spreads then dries up
   if (pr > 0.01) { c.fillStyle = '#060405'; c.beginPath(); c.ellipse(0, 2, w * s * 0.42 * pr, (w * s * 0.06 + 3) * pr, 0, 0, 6.2832); c.fill(); }
   c.save(); c.scale(-s, s);
   for (let X = 0; X < w; X += cw) {
     const n = Math.abs(Math.sin(X * 12.9898 + fi) * 0.5) * 0.4 + Math.abs(Math.sin(X * 0.21)) * 0.2, k = Math.max(0, d - n * 0.6), dy = k * k * 160 / s * s;
     if (dy > h + 30) continue;
-    c.globalAlpha = Math.max(0, 1 - k * 0.6); c.drawImage(img, x + X, y, Math.min(cw, w - X), h, -ax + X, -ay + dy * 0.4, Math.min(cw, w - X) + 0.4, h * (1 + k * 0.5));
+    c.globalAlpha = Math.max(0, 1 - k * 0.6); c.drawImage(img_, x + X, y, Math.min(cw, w - X), h, -ax + X, -ay + dy * 0.4, Math.min(cw, w - X) + 0.4, h * (1 + k * 0.5));
   }
   c.restore();
   const w2 = Math.min(1, Math.max(0, (d - 0.5) / 2.4)), fade = 1 - Math.min(1, Math.max(0, (d - 1.8) / 1.2));
