@@ -807,7 +807,7 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 - ((e as any).snuff || 0)) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 - Math.min((e as any).snuff || 0, e.b!.role === 'hq' ? 0.5 : 1)) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
