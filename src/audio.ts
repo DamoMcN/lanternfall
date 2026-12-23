@@ -71,6 +71,7 @@ export class Sound {
       case 'lance': this.noise(0.5, 1500, 0.4, 'bandpass', 0, 0.5); this.tone(110, 0.6, 'sawtooth', 0.2, 0.7); break;
       case 'vortexboom': this.noise(2, 150, 0.8); this.tone(40, 2, 'sine', 0.6, 0.5); break;
       case 'rankup': this.tone(784, 0.1, 'square', 0.06); this.tone(1047, 0.1, 'square', 0.06, 0, 0.08); this.tone(1319, 0.2, 'square', 0.06, 0, 0.16); break;
+      case 'creak': this.noise(1.6, 300, 0.25, 'bandpass', 0, 2, 0.2); this.tone(70, 1.6, 'sawtooth', 0.1, 0.4); this.tone(64, 1.6, 'sawtooth', 0.08, 0.5, 0.2); break;
       case 'alarm': this.tone(440, 0.25, 'square', 0.1); this.tone(330, 0.3, 'square', 0.1, 0, 0.25); break;
       case 'horn': this.tone(110, 1.4, 'sawtooth', 0.15, 1, 0, undefined, 0.2); this.tone(165, 1.4, 'sawtooth', 0.1, 1, 0, undefined, 0.2); break;
       case 'relic': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.12, 1, i * 0.08)); break;

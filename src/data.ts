@@ -131,15 +131,17 @@ addU(U({ key: 'shroudbearer', name: 'Shroudbearer', faction: 'G', armor: 'heavy'
   attack: { type: 'blade', dmg: 6, range: 0.9, cd: 1.5, targets: G }, dark: 6.5, sight: 9, ability: 'shield', desc: 'Hulking horror wrapped in a shroud of night. Weak attack. [D] Carapace: a dome that blocks most damage for everyone near it. Leads formations.' }));
 
 // ---------------- NEUTRAL ----------------
-addU(U({ key: 'hollow', name: 'Shadow Lurker', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
-  attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'A red-eyed thing from the shadows, guarding a relic cache. Its kin wait at the edge of every light.' }));
+addU(U({ key: 'hollow', name: 'Mauler', faction: 'N', armor: 'beast', hp: 260, speed: 2.2, shape: 'beast', size: 0.5, sight: 6,
+  attack: { type: 'blade', dmg: 16, range: 1.0, cd: 1.3, targets: G }, desc: 'Four-legged ink with an oversized jaw. Lies as a puddle until something wakes it, then rises and lunges. Guards relic caches.' }));
 addU(U({ key: 'leviathan', name: 'The Leviathan', faction: 'N', domain: 'sea', armor: 'beast', hp: 6000, speed: 1.8, shape: 'leviathan', size: 1.6, sight: 10,
   attack: { type: 'siege', dmg: 70, range: 4.5, cd: 2.4, targets: ALL, splash: 1.6 }, desc: 'Ancient sea-god. Wakes at 15:00.' }));
 
 // ---------------- DARK THREATS (test build) ----------------
 // The swarm (placeholder look: the Drowned Choir angler) and the Taken as a small AI faction. Owner 2, never playable.
-addU(U({ key: 'angler', name: 'Angler', faction: 'N', armor: 'beast', hp: 11, speed: 2.9, shape: 'archer', size: 0.2, sight: 6,
-  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 0.9, targets: G }, desc: 'The swarm. Crawls out of holes in the dark; floods out under the Blood Moon.' }));
+addU(U({ key: 'angler', name: 'Crawler', faction: 'N', armor: 'beast', hp: 11, speed: 2.9, shape: 'archer', size: 0.2, sight: 6,
+  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 0.9, targets: G }, desc: 'A mass of crooked limbs. Waits as a crack in the ground, then hauls itself forward on long arms. The swarm: floods out under the Blood Moon.' }));
+addU(U({ key: 'watcher', name: 'The Watcher', faction: 'N', armor: 'beast', hp: 140, speed: 2.4, shape: 'watcher', size: 0.3, sight: 12, supply: 0,
+  desc: 'Very tall, very thin, and darker than the dead trees it stands among. It watches a settlement from the edge of the light and relays what it sees. It cannot be killed: it always gets away.' } as any));
 addU(U({ key: 'tkgrinner', name: 'Grinner', faction: 'N', armor: 'beast', hp: 160, speed: 1.9, shape: 'infantry', size: 0.32, sight: 7, artAs: 'shade',
   attack: { type: 'blade', dmg: 18, range: 1.0, cd: 1.2, targets: G }, desc: 'The Taken. Too tall, too thin, grin too wide.' } as any));
 addU(U({ key: 'tkhusk', name: 'Husk', faction: 'N', armor: 'heavy', hp: 230, speed: 1.6, shape: 'knight', size: 0.4, sight: 7, artAs: 'brute',

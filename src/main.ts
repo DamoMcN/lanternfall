@@ -163,6 +163,8 @@ function onGameEvent(type: string, d: any) {
     case 'snatched': if (d.owner === me) { announce(UNITS[d.key].name + (d.died ? ' was taken by the dark.' : ' was dragged into the dark and clawed free.'), d.died, 'warn'); lastAlert = { x: d.x, y: d.y }; } break;
     case 'swarmraid': if (d.owner !== undefined && d.owner !== me && !game.isAlly(me, d.owner)) break; // a raid on someone else's town: no ping (it would show where their buildings are)
       announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
+    case 'watcherspot': if (d.owner === me && inView(d.x, d.y)) { announce('Something very tall is standing at the edge of the light.', false, 'warn'); sound.play('creak'); } break;
+    case 'watcherreport': if (d.owner === me) { announce('The Watcher saw you. The dark knows where your weak lamp is.', true, 'warn'); sound.play('creak'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; } break;
     case 'swarmrise': announce('The holes are opening!', true, 'warn'); break;
     case 'swarmrecall': announce('The Blood Moon sets. The swarm crawls back underground.', false, 'event'); break;
     case 'tallone': banner('THE TALL ONE', 'Something has climbed out of the deepest pit. Kill it to seal the pit for good.', '#e8e6e0'); sound.play('roar'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#fff' }); lastAlert = d; break;
