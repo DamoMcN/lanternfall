@@ -20,7 +20,7 @@ const NAMES = ['Ashgate', 'Cinderwatch', 'Tallow Rest', 'Lanternhold', 'Emberfal
 
 let holdUntil = 0; // a click freezes redraws briefly so a double-click lands on the same row
 let ctx: OutlCtx, root: HTMLElement, open: Sec | null = 'towns', sig = '', lastT = -1, editing = false;
-const townNames = new Map<number, string>(), attackedAt = new Map<number, number>(), seenAt = new Map<number, number>();
+const townNames = new Map<number, string>(), attackedAt = new Map<number, number>(), known = new Map<number, { x: number; y: number; name: string; t: number }>();
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const bar = (f: number, c = '') => `<div class="ob ${c}"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></div>`;
 const row = (data: string, ic: string, name: string, sub: string, extra = '', b = '') => `<div class="orow" ${data}><span class="oic">${ic}</span><span class="onm"><span class="on1">${name}</span><div class="osub">${sub}</div>${b}</span>${extra}</div>`;
@@ -87,9 +87,12 @@ function gather(): Data {
   if (p.supply >= p.cap) al.push(row('', '!', 'Supply full', p.supply + '/' + p.cap, '').replace('class="orow"', 'class="orow aa"'));
   html.alerts = al.join('') || '<div class="oemp">All quiet.</div>';
   n.alerts = al.length; hot.alerts = al.length;
-  // known enemy towns (HQs on explored ground; "seen now" while in vision, otherwise the time you last saw it)
-  const en = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.b!.role === 'hq' && isP(e.owner) && g.isEnemy(g.human, e.owner) && g.explored[g.tileOf(e.x, e.y)]);
-  html.enemy = en.map(b => { const i = g.tileOf(b.x, b.y); if (g.vis[i]) seenAt.set(b.id, g.time); const ls = seenAt.get(b.id); const sub = g.vis[i] ? 'In sight now' : ls !== undefined ? 'Last seen ' + fmt(g.time - ls) + ' ago' : 'Spotted earlier'; return row(`data-e="${b.id}"`, '☠', 'Enemy ' + esc(b.b!.name), sub, g.vis[i] ? tag('seen', 'v') : ''); }).join('') || '<div class="oemp">No enemy town found yet.</div>';
+  // known enemy towns: only HQs you have actually seen. Remembered where you last saw them, so one built, moved or
+  // destroyed out of sight changes nothing here until you look again (no free intel).
+  for (const e of g.list) if (e.kind === 'bldg' && e.b!.role === 'hq' && !e.dead && isP(e.owner) && g.isEnemy(g.human, e.owner) && g.vis[g.tileOf(e.x, e.y)]) known.set(e.id, { x: e.x, y: e.y, name: e.b!.name, t: g.time });
+  for (const [id, k] of known) { const e = g.get(id); if (g.vis[g.tileOf(k.x, k.y)] && (!e || e.dead)) known.delete(id); }
+  const en = [...known.entries()];
+  html.enemy = en.map(([id, k]) => { const now = k.t === g.time; return row(`data-ex="${k.x}" data-ey="${k.y}"`, '☠', 'Enemy ' + esc(k.name), now ? 'In sight now' : 'Last seen ' + fmt(g.time - k.t) + ' ago', now ? tag('seen', 'v') : ''); }).join('') || '<div class="oemp">No enemy town found yet.</div>';
   n.enemy = en.length; hot.enemy = 0;
   return { html, n, hot };
 }
@@ -111,8 +114,9 @@ export function updateOutliner(force = false) {
 function target(el: HTMLElement): { x: number; y: number; ents: Ent[] } | null {
   const g = ctx.game, r = el.closest('.orow') as HTMLElement | null; if (!r) return null;
   const one = (id: string | undefined) => { const e = id ? g.get(+id) : undefined; return e && !e.dead ? e : null; };
-  const b = one(r.dataset.t) || one(r.dataset.b) || one(r.dataset.e) || one(r.dataset.u);
+  const b = one(r.dataset.t) || one(r.dataset.b) || one(r.dataset.u);
   if (b) return { x: b.x, y: b.y, ents: [b] };
+  if (r.dataset.ex !== undefined) return { x: +r.dataset.ex, y: +r.dataset.ey!, ents: [] }; // enemy town: jump to where it was last seen; selecting would show its live state
   if (r.dataset.s !== undefined) { const row = ctx.squads().filter(q => q.leader || q.units.length)[+r.dataset.s]; if (row) { const all = (row.leader ? [row.leader] : []).concat(row.units); const c = row.leader || all[0]; return { x: c.x, y: c.y, ents: all }; } }
   return null;
 }
@@ -124,16 +128,16 @@ function rename(span: HTMLElement) {
   inp.onblur = () => done(true);
 }
 export function initOutliner(c: OutlCtx) {
-  ctx = c; root = document.getElementById('outl')!; open = 'towns'; sig = ''; lastT = -1; editing = false; townNames.clear(); attackedAt.clear(); seenAt.clear();
+  ctx = c; root = document.getElementById('outl')!; open = 'towns'; sig = ''; lastT = -1; editing = false; townNames.clear(); attackedAt.clear(); known.clear();
   if ((root as any)._bound) return; (root as any)._bound = true;
   root.addEventListener('contextmenu', e => { e.preventDefault(); const t = target(e.target as HTMLElement); if (t) ctx.jump(t.x, t.y); });
-  root.addEventListener('mousedown', e => e.stopPropagation());
+  root.addEventListener('mousedown', e => { e.stopPropagation(); holdUntil = performance.now() + 600; }); // no redraw between press and release, or the click is lost
   root.addEventListener('click', e => {
     holdUntil = performance.now() + 450;
     const el = e.target as HTMLElement, rb = el.closest('.orb') as HTMLElement | null;
     if (rb) { const k = rb.dataset.k as Sec; open = open === k ? null : k; sig = ''; updateOutliner(true); return; }
     if (el.classList.contains('oren')) return;
-    const t = target(el); if (t) ctx.select(t.ents);
+    const t = target(el); if (t) { if (t.ents.length) ctx.select(t.ents); else ctx.jump(t.x, t.y); }
   });
   root.addEventListener('dblclick', e => { const s = (e.target as HTMLElement).closest('[data-ren]') as HTMLElement | null; if (s) rename(s); });
 }
