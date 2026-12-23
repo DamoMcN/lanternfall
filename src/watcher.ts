@@ -9,10 +9,10 @@ type Phase = 'come' | 'watch' | 'flee';
 interface W { id: number; owner: number; town: Ent; px: number; py: number; ph: Phase; t: number; reports: number; tries: number; spotted?: boolean }
 
 export const WATCHER = {
-  firstAt: 25,            // earliest match time a Watcher shows up (they are there from the start)
+  firstAt: 5 * 60,        // earliest match time a Watcher shows up on its own: every Watcher is followed by a raid, none just stand there
   gapMin: 60, gapMax: 120, // seconds between new Watchers (until every player has one)
   perPlayer: 1, perPlayerLate: 2, lateAt: 15 * 60, // Watchers per player at once, and when the second is allowed
-  reportFrom: 5 * 60,     // before this it only watches (so an early Watcher is a sight, not a raid)
+  reportFrom: 5 * 60,     // a Watcher always relays a pack once it has watched long enough
   reportAfter: 40,        // seconds of watching before it relays
   maxReports: 2,          // then it slips away on its own
   scare: 7,               // tiles: anything of a player's this close sends it running
