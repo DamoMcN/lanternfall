@@ -516,3 +516,8 @@ Template:
 - **Asked:** Damon said "Go" on PR 60 (Smotherer darkness) after its Tester pass.
 - **Decided and why:** PR 60 was stacked on the PR 59 branch, so merging it also brings in the rest of the dark roster art (drawn, not spawned), which is the "prepare the mocked up enemies for the game" ask. The arms art for the patch was tried and removed (Damon: not a fan), so patches stay a plain darkness field. Tester fixes on the way: warnings use the human player, AI sends a small detachment instead of stopping its other work.
 - **Shipped:** main = v0.5.3. Type check and build clean. Exports lanternfall-v0.5.3.html and Lanternfall-v0.5.3-win64.zip; play link updated.
+
+## 2026-12-23 13:10: Shrink the dark creatures
+- **Asked:** Damon's v0.5.3 screenshot: Maulers several times the size of a Watch unit, looks strange. Check Watcher and Crawler too.
+- **Decided and why:** only draw scales changed (hit sizes untouched). Mauler A 0.3 to 0.15 (114 px wide to ~57), Mauler B 0.3 to 0.17, Mauler C 0.3 to 0.25, Crawler A 0.3 to 0.2, Crawler C 0.28 to 0.17, Watcher 0.7 to 0.5 (still the tallest thing, by design). Colossus left huge on purpose.
+- **Shipped:** PR from branch claude/project-thread-pfs53h; before/after in /mnt/project-files/dark-scale/. Numbers are a first guess: Damon to say if still too big or too small.

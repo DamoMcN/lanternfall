@@ -1687,7 +1687,7 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
     case 'watcher': { // very tall and thin, like a dead tree: it only shows a face when its head turns
       const ph = (e as any).wph || 'watch', run = ph === 'flee', ink = '#070506', edge = '#6a5240';
       const cyc = (t * 0.9) % 9, turned = run || (cyc > 3.6 && cyc < 6.4); // stills for a long time, then a quarter turn
-      c.save(); c.scale(0.7, 0.7); if (run) c.rotate(0.3); else if (walk) c.rotate(walk * 0.015);
+      c.save(); c.scale(0.5, 0.5); if (run) c.rotate(0.3); else if (walk) c.rotate(walk * 0.015);
       c.fillStyle = ink; c.strokeStyle = edge; c.lineWidth = 1.4; c.lineJoin = 'round'; c.lineCap = 'round';
       const body = new Path2D('M-8 0C-6 -55 -3 -95 -4 -137L4 -137C3 -95 7 -55 10 0z'); c.fill(body); c.stroke(body);
       c.strokeStyle = ink; c.lineWidth = 2.6; const arms = new Path2D('M-3 -109C-9 -85 -17 -55 -21 -29M4 -109C11 -81 19 -53 23 -27'); c.stroke(arms);

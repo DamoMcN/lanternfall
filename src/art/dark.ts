@@ -8,6 +8,9 @@ export const darkReady = () => ready;
 const clip = (n: string, i: number) => { const a = DARK_CLIPS[n]; return a[Math.max(0, Math.min(a.length - 1, Math.floor(i)))]; };
 const pingpong = (n: number, i: number) => { const p = Math.floor(i) % (2 * n - 2 || 1); return p < n ? p : 2 * n - 2 - p; };
 
+/** Draw scales (atlas K is 0.6, so on-screen px per atlas px = sc / 0.6). Were 0.3 each (Mauler 114 px wide, ~4x a Watch unit); now Mauler ~57 px, Crawler ~58 px wide at zoom 1. */
+const MAULER_SC = 0.15, CRAWLER_SC = 0.2;
+
 /** Per-unit render state kept on the entity. */
 interface DS { idleT: number; seen: number; rise: number; lunge: number; lastT: number; fr: number; sc: number; flip: number }
 export const darkState = (e: any): DS => e.ds || (e.ds = { idleT: 0, seen: 0, rise: 0, lunge: -9, lastT: 0, fr: -1, sc: 1, flip: 1 });
@@ -32,7 +35,7 @@ export function drawDark(c: CanvasRenderingContext2D, key: string, t: number, e:
   const atk = (e.atkAnim || 0) > 0, mov = !!e.moving;
   if (atk) st.lunge = now;
   if (key === 'hollow') { // Mauler A: lies as a puddle until something wakes it, rises, lunges
-    const sc = 0.3; st.sc = sc;
+    const sc = MAULER_SC; st.sc = sc;
     if (mov || atk || e.hp < e.maxhp) st.idleT = 0; else st.idleT += dt;
     const hidden = st.idleT > 4; st.rise = hidden ? Math.max(0, st.rise - dt * 2.2) : Math.min(1, st.rise + dt * 2.2);
     let fi: number;
@@ -44,7 +47,7 @@ export function drawDark(c: CanvasRenderingContext2D, key: string, t: number, e:
     blitFrame(c, fi, sc, 1, st.rise); st.fr = fi; return true;
   }
   // Crawler: a flat crack in the ground while it waits (A), long-armed hauling walk once it moves (B)
-  const sc = 0.3; st.sc = sc;
+  const sc = CRAWLER_SC; st.sc = sc;
   if (mov || atk) st.idleT = 0; else st.idleT += dt;
   const hid = st.idleT > 2; st.rise = hid ? Math.max(0, st.rise - dt * 3) : Math.min(1, st.rise + dt * 4);
   const wf = clip('cwalk', (t * 9 + e.id * 7) % DARK_CLIPS.cwalk.length);
