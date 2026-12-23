@@ -9,7 +9,7 @@ await p.setContent('<html><body></body></html>');
 await p.addScriptTag({ content: fs.readFileSync('engine.js', 'utf8') + '\n' + fs.readFileSync('creatures.js', 'utf8') + '\n' + fs.readFileSync('refinements.js', 'utf8') + '\nwindow.__x={CR,haul,finish,cv,G,W,H,setBoil:v=>{boil=v},resetNz:()=>{nz=0}};' });
 const out = await p.evaluate(() => {
   const { CR, haul, finish, cv, G, W, H, setBoil, resetNz } = window.__x;
-  const K = 0.45, frames = [], clips = {};
+  const K = 0.3, frames = [], clips = {};
   const rng = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
   const S0 = { lamp: [300, 40], rimx: 2.1, rimy: .5 };
   function grab(name, us, fn, KK = K, PS = 1) {
@@ -33,9 +33,10 @@ const out = await p.evaluate(() => {
   const defs = { mb: ['dredge', 6], mc: ['hinge', 5.1], cc: ['hoop', 2.4], sm: ['smother2', 4.2], ca: ['gather', 6.6], cb: ['village2', 3], cr: ['arch2', 4.5] };
   for (const [nm, [ck, atk]] of Object.entries(defs)) {
     const S = CR[ck], d = (g, u, E) => S.draw(g, u, E);
-    const idle = ck === 'hoop' ? win(6.5, 8.3, 12) : win(Math.max(.2, atk - 3.6), atk - .8, 12);
+    const nf = ['gather','village2','arch2'].includes(ck) ? 12 : 8;
+    const idle = ck === 'hoop' ? win(6.5, 8.3, nf) : win(Math.max(.2, atk - 3.6), atk - .8, nf);
     const big = ['gather','village2','arch2'].includes(ck), kk = big ? .9 : K, ps = big ? .5 : 1;
-    grab(nm + 'idle', idle, d, kk, ps); grab(nm + 'atk', win(atk - .6, atk + 1.6, 12), d, kk, ps);
+    grab(nm + 'idle', idle, d, kk, ps); grab(nm + 'atk', win(atk - .6, atk + 1.6, nf), d, kk, ps);
   }
   // pack
   let X = 0, Y = 0, rowH = 0; const AW = 2048; const pos = [];
@@ -43,7 +44,7 @@ const out = await p.evaluate(() => {
   const AH = Y + rowH + 2, atlas = cv(AW, AH), ag = atlas.getContext('2d');
   frames.forEach((f, i) => ag.drawImage(f.crop, pos[i][0], pos[i][1]));
   const meta = frames.map((f, i) => ({ x: pos[i][0], y: pos[i][1], w: f.w, h: f.h, ax: Math.round(f.ax * 10) / 10, ay: Math.round(f.ay * 10) / 10, e: f.eyes.map(e => e.map(v => Math.round(v * 10) / 10)), k: f.k }));
-  return { atlas: atlas.toDataURL('image/webp', .8), meta, clips, K, AH };
+  return { atlas: atlas.toDataURL('image/webp', .7), meta, clips, K, AH };
 });
 fs.writeFileSync('atlas2.webp', Buffer.from(out.atlas.split(',')[1], 'base64'));
 fs.writeFileSync('atlas2.json', JSON.stringify({ K: out.K, frames: out.meta, clips: out.clips }));
