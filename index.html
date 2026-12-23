@@ -238,6 +238,29 @@ body.wtray #squads{top:104px}
 .bw-body .ds{color:var(--soft);font-style:italic;margin-bottom:6px}.bw-body .st{color:var(--soft);margin-top:4px}
 .bw-q:empty{display:none}.bw-q{padding:8px 12px 10px;border-top:1px solid var(--edge2)}.bw-q .queue{margin:0}
 #tip{z-index:30}
+
+/* outliner (right): icon rail + flyout */
+#outl{position:fixed;right:14px;top:62px;z-index:7;display:flex;gap:8px;align-items:flex-start;zoom:var(--ui,1);user-select:none;pointer-events:none}
+#outl>*{pointer-events:auto}
+#outl .pn{background:linear-gradient(var(--pl1),var(--pl2));border:2px solid var(--edge);border-radius:8px;box-shadow:0 4px 14px #000}
+#outl .orail{width:52px;padding:6px 0;display:flex;flex-direction:column;gap:5px;align-items:center;order:2}
+#outl .orb{position:relative;width:38px;height:38px;border:1px solid #4a3220;border-radius:5px;background:#120d09;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--gold);cursor:pointer}
+#outl .orb:hover{border-color:var(--acc)}#outl .orb.on{border-color:var(--acc);background:#3a2210}
+#outl .obadge{position:absolute;right:-6px;top:-6px;min-width:17px;padding:0 5px;border-radius:9px;background:#d8503c;color:#fff;font:11px Georgia;text-align:center;line-height:17px}
+#outl .obadge.a{background:#8a5a1e}
+#outl .ofly{width:300px;max-height:calc(100vh - 340px);display:flex;flex-direction:column;color:var(--ink);font:13px/1.25 Georgia,serif;order:1}
+#outl .osh{display:flex;padding:7px 10px;color:var(--gold);letter-spacing:.05em;text-transform:uppercase;border-bottom:1px dashed #4a3220}#outl .osh span{margin-left:auto;color:var(--soft)}
+#outl .olist{overflow-y:auto;padding:4px 6px;flex:1}
+#outl .orow{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:4px;cursor:pointer}#outl .orow:hover{background:rgba(240,138,58,.14)}
+#outl .oic{flex:none;width:24px;height:24px;border:1px solid #5a3a1e;border-radius:3px;background:#120d09;display:flex;align-items:center;justify-content:center;color:var(--gold)}
+#outl .onm{flex:1;min-width:0}#outl .on1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#outl .osub{color:var(--soft);font-size:11.5px}
+#outl .ob{height:4px;background:#2a1d12;border-radius:2px;overflow:hidden;margin-top:3px}#outl .ob i{display:block;height:100%;background:var(--acc)}#outl .ob.g i{background:#8fd070}
+#outl .otag{font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid;white-space:nowrap}
+#outl .otag.r{color:#d8503c;border-color:#7a2a20}#outl .otag.a{color:var(--gold);border-color:#7a5020}#outl .otag.v{color:#9a86d8;border-color:#4a3f7a}
+#outl .orow.ar .oic{color:#d8503c;border-color:#7a2a20}#outl .orow.aa .oic{color:#ffb347}
+#outl .oemp,#outl .ohint{padding:8px;color:#7a6a54;font-style:italic;font-size:11.5px}#outl .ohint{border-top:1px dashed #4a3220}
+#outl .oren{width:150px;background:#120d09;color:var(--ink);border:1px solid var(--acc);font:inherit;border-radius:3px}
+body.sandbox #outl{top:62px}
 </style></head><body>
 <canvas id="game"></canvas><div id="vig"></div>
 <div id="menu">
@@ -290,7 +313,7 @@ body.wtray #squads{top:104px}
     <button class="tb" id="btn-pause" title="Pause menu (Esc). Pause key or F10 just freezes the game">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
   <div id="wtray"></div><div id="wins"></div>
-  <div id="squads"></div><div id="idlebtn"></div>
+  <div id="squads"></div><div id="idlebtn"></div><div id="outl"></div>
   <div id="msgs"></div><div id="banner"></div><div id="modehint"></div><div id="pausebanner">⏸ PAUSED<small>Pause key, F10 or Ctrl+P to resume · you can still look around</small></div>
   <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
   <div id="tip"></div>

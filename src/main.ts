@@ -7,6 +7,7 @@ import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
 import { CATS } from './behaviour';
+import { initOutliner, updateOutliner, outlNoteAttack } from './outliner';
 import { N, setMapSize, MAP_SIZES } from './map';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -103,6 +104,7 @@ function startGame() {
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
   game.onEvent = onGameEvent;
+  initOutliner({ game, select: l => selectEnts(l, false), jump: (x, y) => R.cam.centerOn(x, y), squads: squadRowsNow });
   setupSandbox();
   speed = menuState.mut.turbo ? 1.5 : 1; paused = false; $('pausebanner').style.display = 'none'; $('pausemenu').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
   resize(); refreshCard();
@@ -133,7 +135,7 @@ function onGameEvent(type: string, d: any) {
     case 'trained': sound.play('trained'); break;
     case 'attacked':
       if (game.time - lastAttackMsg > 15) { lastAttackMsg = game.time; announce(d.worker ? 'Our workers are under attack!' : d.bldg ? 'Our base is under attack!' : 'Our forces are engaged!', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f44' }); }
-      lastAlert = { x: d.x, y: d.y }; sound.battle = 1; break;
+      lastAlert = { x: d.x, y: d.y }; sound.battle = 1; outlNoteAttack(d.x, d.y); break;
     case 'bldglost': announce(BLDGS[d.key].name + ' destroyed', false, 'warn'); break;
     case 'tier': if (d.owner === me) { const n = TIER_NAMES[myF][d.tier]; banner('Tier ' + d.tier + ': ' + n, 'New units and buildings unlocked', PAL[myF].light); sound.play('horn'); sound.speak('We have advanced to the ' + n + ' age.'); refreshCard(); } else announce('The enemy has advanced to tier ' + d.tier, false, 'warn'); break;
     case 'eventwarn': { const t: any = { eclipse: 'The moon is turning red...', storm: 'Thunder rumbles on the horizon...', aurora: 'The sky begins to shimmer...', fog: 'A cold fog rolls in...', starfall: 'Stars begin to fall from the sky...' }; announce(t[d.kind], true, 'event'); break; }
@@ -186,7 +188,7 @@ function updateHud() {
   const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
   $('event').className = ev ? 'ev-' + ev.kind : '';
   const hero = game.get(p.heroId);
-  updateSquads();
+  updateSquads(); updateOutliner();
   const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;
   $('idlebtn').textContent = idle ? idle + ' idle' : ''; $('idlebtn').style.display = idle ? 'block' : 'none';
 }
@@ -484,7 +486,7 @@ function openBWin(id: number) {
     el.innerHTML = `<div class="bw-bar"><span class="bw-grip">⠿</span><span class="bw-t"></span><button class="bw-btn bw-min" title="Minimise to the tray">–</button><button class="bw-btn bw-x" title="Close (Esc)">✕</button></div><div class="bw-head"></div><div class="bw-tabs"></div><div class="bw-body"></div><div class="bw-q"></div>`;
     $('wins').appendChild(el);
     const z = uiZoom(), n = bwins.size;
-    const pos = bwPos[e.key] || [window.innerWidth / z - 470 - n * 30, 96 + n * 30];
+    const pos = bwPos[e.key] || [Math.max(0, window.innerWidth / z - 470 - 400) - n * 30, 96 + n * 30];
     el.style.left = Math.max(0, pos[0]) + 'px'; el.style.top = Math.max(0, pos[1]) + 'px';
     const nw: BWin = { id, el, min: false, tab: 'train', sig: '', hsig: '', qsig: '', btns: [] }; w = nw;
     bwins.set(id, nw);
