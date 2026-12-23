@@ -6,14 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Cancelled building restores ground and trees (PR open, 2026-12-23)
-- Remove drawn smoke and glow lines from building art; rendery animated smoke aligned to its chimney
-- Trees/rocks in front of a building draw over its sprite (PR 49)
-- Freeze enemy bases as last seen: unseen enemy buildings keep level, upgrades, damage and construction as last seen; unseen kills leave a ghost (branch claude/project-thread-inozry)
-- Pitchthrower (fire flasks, B burn a spot) + Hunters' Lodge (archers move there) + buildings that burn [[fire-bomb]]
-- Lose-all-HQs defeat rule (2 min grace to rebuild, countdown, minimap marks nearly beaten players' HQs), lighthouse/shrine bonuses for players 3 and 4, AI replaces lost HQs
-- Outliner (right side, option B icon rail): towns with rename, squads, needs attention, production, heroes, alerts, known enemy towns; right-click jumps
-- Fixed building card (tabs, right of centre) replacing the floating windows; branch claude/project-thread-hm234u
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -56,6 +48,15 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Campaign: one persistent map across ~4 regions [[campaign]]
 
 ## Done
+- v0.5.2 (2026-12-23): cancelled building sites leave the ground as it was; no drawn smoke/beam lines on building art; rocks and trees in front of a building draw over it
+- v0.5.2: enemy bases frozen as last seen (no live intel), allies share vision
+- v0.5.2: Pitchthrower and Hunters' Lodge (archers moved there), buildings burn, B = burn with Pitchthrowers selected
+- v0.5.2: defeat = losing all your HQs (2 min grace to rebuild, countdown, minimap marks); lighthouse/shrine bonuses for players 3 and 4; AI army recall needs a real threat
+- v0.5.2: right-side outliner (icon rail, towns with building drop-downs, squads, needs attention, production, heroes, alerts, enemy towns seen)
+- v0.5.2: one fixed building card right of centre with Train/Upgrades/Info tabs (floating windows removed)
+- v0.5.2: dark threat step 1: per-player raid clocks from unseen dark tiles, heat, calm/uneasy/hunted meter
+- v0.5.2: dark roster first batch: Watcher (can't be killed, reports weak lamps), Mauler A (relic guard), Crawler A/B (swarm), ink-melt deaths. Supersedes the Lurkling (PR 54, closed)
+- v0.5.2: metal no longer at start bases; AI scouts, saves, settles a vein with a new HQ and builds a Mine (settles in most large-map games, rarely on small maps)
 - v0.5.1: units can walk across the empty corners of big building footprints (no more detours round invisible squares)
 - v0.5.1: Unit unsticking: walkers slide past each other in narrow lanes, idle units step aside, shared path corners, regrowth can't trap workers; late-game units no longer ignore orders (route budget shared fairly)
 - v0.5.1: Pause menu (Esc: Resume, Settings, Quit with confirm) + Pause key freeze with PAUSED banner (v0.5.1)
@@ -79,5 +80,3 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Merged 2026-12-22 (PR 37): distinct Watch building art, Dye Works aerie, lamp pole levels I-III, scale pass, worn-grass ground and soft shadows under buildings (ink style), no team flag on your own buildings
 - Merged 2026-12-22 (PRs 36, 38, 39, 40, 41, 42 together, after a combined test): real cliff edges, ramps and smooth ground blending; cached building ground wear; HQ tower levels I-III with top/side module sockets and module effects; storage limits (1000 base, the Oil Cistern is now the Storehouse +1000, HQ Storage Module +500); explored land remembers light faintly and never shows enemy light; inked pines and round oaks; Q/E camera turning with cliff cover.
 
-- Dark threat step 1 (threat clock, dark-tile raids, mood meter): built, awaiting Tester and Damon. Next: Smotherer light-snuffing, Patrol Light Edge with rest rotation, new dark roster.
-- Dark roster first batch (Watcher, Mauler A, Crawler A/B) built, PR open for test. Next: Mauler burst speed, Smotherer, Imitator, Colossus A/B/C and Mauler/Crawler variants (branch, not wired into spawns)
