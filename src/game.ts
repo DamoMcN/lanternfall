@@ -42,7 +42,7 @@ export interface Player {
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
 export interface Proj { x: number; y: number; z: number; sx: number; sy: number; tx: number; ty: number; tgt: number; speed: number; t: number; dur: number; atk: AttackDef; owner: number; kind: string; mult: number; src: number }
-export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number; fr?: number; sc?: number; flip?: number }
+export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number; fr?: number; sc?: number; flip?: number; a2?: boolean }
 export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightning' | 'meteor' | 'shield'; x: number; y: number; r: number; t: number; life: number; owner: number; delay?: number; tick?: number; src?: number }
 export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
 
@@ -807,7 +807,7 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 - Math.min((e as any).snuff || 0, e.b!.role === 'hq' ? 0.5 : 1)) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {
@@ -818,6 +818,7 @@ export class Game {
         if (f === 'L') { stamp(L, e.x, e.y, 12 * evL * nightL); if (e.capOwner === hum) stamp(M, e.x, e.y, 12 * evL * nightL); } else stamp(D, e.x, e.y, 12 * evD);
       }
     }
+    for (const sm of this.dark.smoth) stamp(D, sm.x, sm.y, sm.r, 1);
     for (const z of this.zones) {
       if (z.kind === 'flare' || z.kind === 'lance' || z.kind === 'meteor' || z.kind === 'lightning') { const zr = z.kind === 'flare' ? 9 : z.kind === 'lance' ? 8 : 4; stamp(L, z.x, z.y, zr, 1); if (z.owner === hum) stamp(M, z.x, z.y, zr, 1); }
       if (z.kind === 'swallow' || z.kind === 'vortex') stamp(D, z.x, z.y, z.r + 2, 1);
@@ -1674,7 +1675,7 @@ export class Game {
       if (isP(t.owner) && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
       if (t.u!.hero && isP(t.owner)) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
       if ((t.u!.bearer || t.officer) && (t.nFollow || 0) > 0) this.onEvent('bearerdown', { owner: t.owner, x: t.x, y: t.y, n: t.nFollow, rule: this.bearerRule(t.owner, 'leaderDies') });
-      if (t.owner === 2 && (t.key === 'angler' || t.key === 'hollow') && (t as any).ds && (t as any).ds.fr >= 0) { const ds = (t as any).ds; this.fx.push({ kind: 'ink', x: t.x, y: t.y, t: 0, life: 3.2, fr: ds.fr, sc: ds.sc, flip: ds.flip, z: t.z }); } // dark things melt into ink
+      if (t.owner === 2 && (t.key === 'angler' || t.key === 'hollow' || t.key === 'maulerb' || t.key === 'maulerc' || t.key === 'crawlerc' || t.key === 'smotherer' || t.key === 'colossus') && (t as any).ds && (t as any).ds.fr >= 0) { const ds = (t as any).ds; this.fx.push({ kind: 'ink', x: t.x, y: t.y, t: 0, life: 3.2, fr: ds.fr, sc: ds.sc, flip: ds.flip, z: t.z, a2: !!ds.a2 }); } // dark things melt into ink
       else this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
       if (t.u!.domain === 'sea') this.fx.push({ kind: 'splash', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size * 2 });
       if (t.u!.domain === 'air') this.fx.push({ kind: 'fall', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });

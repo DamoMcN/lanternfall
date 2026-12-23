@@ -80,3 +80,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Merged 2026-12-22 (PR 37): distinct Watch building art, Dye Works aerie, lamp pole levels I-III, scale pass, worn-grass ground and soft shadows under buildings (ink style), no team flag on your own buildings
 - Merged 2026-12-22 (PRs 36, 38, 39, 40, 41, 42 together, after a combined test): real cliff edges, ramps and smooth ground blending; cached building ground wear; HQ tower levels I-III with top/side module sockets and module effects; storage limits (1000 base, the Oil Cistern is now the Storehouse +1000, HQ Storage Module +500); explored land remembers light faintly and never shows enemy light; inked pines and round oaks; Q/E camera turning with cliff cover.
 
+- Dark roster first batch (Watcher, Mauler A, Crawler A/B) built, PR open for test. Next: Mauler burst speed, Smotherer, Imitator, Colossus A/B/C and Mauler/Crawler variants (branch, not wired into spawns)
+- Rest of dark roster (Smotherer, Imitator, Colossus A/B/C, Mauler B/C, Crawler C) art and units prepared on branch claude/dark-roster-rest, not spawned; needs spawn rules after the first batch is tested
+
+- Smotherer darkness (creeping patches that quench lamps): built on the dark roster branch, awaiting Tester and Damon. Next: Patrol Light Edge with rest rotation.

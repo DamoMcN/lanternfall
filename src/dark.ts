@@ -17,9 +17,13 @@ export const THREAT = {
   warn: 22,                       // seconds between the warning ping and the pack arriving
   spawnMin: 15, spawnMax: 25,     // spawn distance from the target, in tiles
   heatPerBldg: 0.000001, heatPerFight: 0.000006, heatPerEdge: 0.00002, // /s: how much your size, noise and outposts add
+  smothererAt: 0.5, smothererMax: 3, // threat where Smotherer darkness starts creeping in, and how many patches per raid at most
+  smoCreep: 0.55, smoR0: 2.5, smoR1: 5.5, smoHp: 220, smoDps: 5, // creep speed (tiles/s), radius while young and grown, health, damage per defending unit per second
+  snuffSec: 12, relightSec: 10, // seconds for the darkness to put a lamp out, and to recover after
   grinnerAt: 0.4, huskAt: 0.8,    // threat where Taken start joining raids
 };
 export type Mood = 'calm' | 'uneasy' | 'hunted';
+export interface Smother { id: number; x: number; y: number; r: number; hp: number; owner: number; age: number; tx?: number; ty?: number }
 interface PendingRaid { t: number; sx: number; sy: number; tx: number; ty: number; n: number; owner: number }
 
 export interface Stalker { id: number; x: number; y: number; tx: number; ty: number; life: number; tgt: number; busy: number; pit: Hole }
@@ -29,6 +33,7 @@ export class Dark {
   holes: Hole[] = [];
   roamers: number[][] = []; // packs of ids
   raidT: Record<number, number> = {}; // per player: seconds until that player's next raid (first around minute 8-10)
+  smoth: Smother[] = []; anySnuff = false;
   heat = 0; pending: PendingRaid[] = []; lastHit: Record<number, number> = {};
   surgeT = 0; wasMoon = false; pitT = 0; roamT = 0;
   constructor(public g: Game) { this.place(); }
@@ -154,6 +159,34 @@ export class Dark {
       if (key === 'angler') (e as any).swarm = true; else (e as any).taken = true;
       e.order = { type: 'amove', x: r.tx + (Math.random() - 0.5) * 3, y: r.ty + (Math.random() - 0.5) * 3 };
     }
+    // late raids bring Smotherer darkness: a patch of ink that creeps in from the dark edge toward the nearest lamp and quenches it
+    if (th > THREAT.smothererAt) {
+      const k = Math.min(THREAT.smothererMax, 1 + Math.floor((th - THREAT.smothererAt) * 4));
+      const room = Math.max(0, 2 - this.smoth.filter(m => m.owner === r.owner).length); // at most 2 patches per player at once
+      for (let i = 0; i < Math.min(k, room); i++) this.smoth.push({ id: this.sid++, x: r.sx + (Math.random() - 0.5) * 4, y: r.sy + (Math.random() - 0.5) * 4, r: THREAT.smoR0, hp: THREAT.smoHp, owner: r.owner, age: 0 });
+      this.g.onEvent('smotherer', { x: r.tx, y: r.ty, owner: r.owner });
+    }
+  }
+  /** Smotherer darkness: creeps toward the nearest lit building, grows as it goes, drains what it touches. Your units standing in it (and Solar Flare) wear it down. Game.computeLight stamps each patch as darkness. */
+  updateSmotherers(dt: number) {
+    const g = this.g; if (!this.smoth.length && !this.anySnuff) return;
+    const lamps = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.light);
+    const touched = new Set<number>(); let hurt = false;
+    for (const sm of this.smoth) {
+      sm.age += dt; sm.r = Math.min(THREAT.smoR1, THREAT.smoR0 + sm.age * 0.05);
+      let best: Ent | null = null, bd = 1e9;
+      for (const l of lamps) { const d = Math.hypot(l.x - sm.x, l.y - sm.y); if (d < bd && (l.owner === sm.owner || !best)) { bd = d; best = l; } }
+      if (best) { sm.tx = best.x; sm.ty = best.y; }
+      if (best && bd > 0.5) { const st = Math.min(bd, THREAT.smoCreep * dt); sm.x += (best.x - sm.x) / bd * st; sm.y += (best.y - sm.y) / bd * st; }
+      for (const l of lamps) if (Math.hypot(l.x - sm.x, l.y - sm.y) < sm.r * 0.7) { touched.add(l.id); const sn = Math.min(1, ((l as any).snuff || 0) + dt / THREAT.snuffSec); if (sn >= 1 && ((l as any).snuff || 0) < 1) g.onEvent('snuffed', { x: l.x, y: l.y, owner: l.owner }); (l as any).snuff = sn; hurt = true; }
+      // defenders: player fighters standing in the dark patch burn it back
+      let dps = 0; for (const e of g.list) if (!e.dead && e.kind === 'unit' && isP(e.owner) && !e.u!.worker && Math.hypot(e.x - sm.x, e.y - sm.y) < sm.r + 1) dps += THREAT.smoDps;
+      for (const z of g.zones) if (z.kind === 'flare' && Math.hypot(z.x - sm.x, z.y - sm.y) < z.r + sm.r) dps += 40;
+      sm.hp -= dps * dt;
+    }
+    this.smoth = this.smoth.filter(sm => sm.hp > 0 && sm.age < 600);
+    for (const l of lamps) { const sn = (l as any).snuff || 0; if (sn > 0 && !touched.has(l.id)) (l as any).snuff = Math.max(0, sn - dt / THREAT.relightSec); }
+    this.anySnuff = hurt || lamps.some(l => ((l as any).snuff || 0) > 0);
   }
   /** How hunted a player feels: shown beside the clock. */
   mood(owner: number): Mood {
@@ -203,6 +236,7 @@ export class Dark {
       }
     }
     this.heatTick(dt);
+    this.updateSmotherers(dt);
     for (const r of this.pending) r.t -= dt;
     for (const r of this.pending.filter(r => r.t <= 0)) this.spawnRaid(r);
     this.pending = this.pending.filter(r => r.t > 0);

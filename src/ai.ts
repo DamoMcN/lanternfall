@@ -96,6 +96,14 @@ export class AI {
     // ---- defence
     const threat = this.findThreat(bldgs);
     const fighters = army.filter(u => u.u!.attack);
+    // a Smotherer darkness patch threatening our lit buildings: nearby fighters go and wear it down
+    const smo = g.dark.smoth.find(m => bldgs.some(b => b.built && b.b!.light && Math.hypot(b.x - m.x, b.y - m.y) < m.r + 12));
+    // (a small detachment only, and no early return, so attack waves, the economy and the rest of the brain keep running)
+    if (smo && !threat) {
+      const d = (u: Ent) => Math.hypot(u.x - smo.x, u.y - smo.y), inIt = fighters.filter(u => d(u) < smo.r + 3).length;
+      const pick = fighters.filter(u => d(u) < 60 && (u.order!.type === 'idle' || (u as any)._smo === smo.id)).sort((a, c) => d(a) - d(c)).slice(0, Math.max(0, 8 - inIt));
+      for (const u of pick) if (u.order!.type === 'idle' || (u as any)._smo !== smo.id) { (u as any)._smo = smo.id; g.cmdMove([u.id], smo.x, smo.y, true); }
+    }
     if (threat) {
       for (const u of fighters) if (u.order!.type !== 'attack' && u.order!.type !== 'follow' && Math.hypot(u.x - threat.x, u.y - threat.y) < (this.hqThreat(bldgs, threat) ? 140 : 45)) g.cmdMove([u.id], threat.x, threat.y, true);
       return;

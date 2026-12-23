@@ -9,6 +9,7 @@ import { Gpu } from './gpu';
 import { SETTINGS } from './menu';
 import { Surface, LIFT } from './surface';
 import { drawDark, drawInkMelt, darkState } from './art/dark';
+import { drawDark2, DARK2_KEYS } from './art/dark2';
 preload();
 
 export const TW = 64, TH = 32;
@@ -1239,7 +1240,7 @@ export class Renderer {
     const c = this.ctx, z = this.cam.zoom; if (f.t < 0) return; const k = f.t / f.life;
     const [px, py] = this.cam.toScreen(f.x, f.y, f.z || 0);
     if (!post) {
-      if (f.kind === 'ink') { c.save(); c.translate(px, py); c.scale(f.flip * z, z); drawInkMelt(c, f.fr, f.sc, f.t); c.restore(); }
+      if (f.kind === 'ink') { c.save(); c.translate(px, py); c.scale(f.flip * z, z); drawInkMelt(c, f.fr, f.sc, f.t, !!f.a2); c.restore(); }
       else if (f.kind === 'death') {
         c.globalAlpha = 1 - k; c.fillStyle = f.c === 'L' ? '#5a3a1a' : f.c === 'G' ? '#2a1640' : '#3a3a30'; c.beginPath(); c.ellipse(px, py, 10 * z, 5 * z, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
       } else if (f.kind === 'collapse') { c.fillStyle = `rgba(90,80,70,${0.6 * (1 - k)})`; for (let n = 0; n < 6; n++) { c.beginPath(); c.arc(px + Math.cos(n) * f.r * 20 * z * k, py - k * 30 * z + Math.sin(n) * f.r * 8 * z, (10 + k * 20) * z, 0, Math.PI * 2); c.fill(); } }
@@ -1419,10 +1420,21 @@ export class Renderer {
 
 // ======================================================================= unit shapes
 // Drawn in local coords: origin at feet, up is -y, facing right. Scale ~ 1px = 1 unit at zoom 1.
+/** The Imitator: an exact copy of a real unit (e.copy = its unit key), pure black, with white eyes. Attackable like any unit. */
+function drawImitator(c: CanvasRenderingContext2D, t: number, atk: number, walk: number, e: Ent) {
+  const cu = UNITS[(e as any).copy || 'lampguard'] || UNITS['lampguard']; const f = 'L';
+  c.save(); c.filter = 'brightness(0)'; drawShape(c, cu.shape, f, (PAL as any)[f], t, atk, { ...(e as any), key: (e as any).copy || 'lampguard', u: cu, owner: 0 } as any); c.filter = 'none'; c.restore();
+  const hy = -(cu.size || 0.4) * 82 - 6; c.fillStyle = '#fbf6e4'; c.shadowColor = 'rgba(228,236,255,.8)'; c.shadowBlur = 6;
+  for (const dx of [-2.6, 2.6]) { c.beginPath(); c.ellipse(dx + 2, hy, 1.3, 1.6, 0, 0, 6.2832); c.fill(); } c.shadowBlur = 0;
+}
 export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string, pal: any, t: number, atk: number, e: Ent) {
   const L = f === 'L', G = f === 'G';
   const walk = e.moving ? Math.sin(t * 10) : 0;
   if ((e.key === 'angler' || e.key === 'hollow') && drawDark(c, e.key, t, e, performance.now() / 1000)) return; // Crawler / Mauler: baked take-two ink art
+  if (e.key && DARK2_KEYS.has(e.key)) { // not spawned by anything yet; spawn by hand with g.spawnUnit(2, key, x, y) to test
+    if (e.key === 'imitator') { drawImitator(c, t, atk, walk, e); return; }
+    if (drawDark2(c, e.key, t, e, performance.now() / 1000)) return;
+  }
   if (e.key === 'angler') { c.save(); c.scale(0.62, 0.62); drawGloam(c, 'archer', t, atk, walk, e); c.restore(); return; }
   const artAs = (e.u as any)?.artAs;
   if (artAs) { const spr = sprite('G', artAs, 1, 200); if (spr) { c.save(); if (walk) c.rotate(walk * 0.05); if (atk) c.translate(4, 0); blit(c, spr, ART_SCALE[shape] || 0.22); c.restore(); return; } }
