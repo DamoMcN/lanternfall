@@ -135,9 +135,9 @@ addU(U({ key: 'leviathan', name: 'The Leviathan', faction: 'N', domain: 'sea', a
   attack: { type: 'siege', dmg: 70, range: 4.5, cd: 2.4, targets: ALL, splash: 1.6 }, desc: 'Ancient sea-god. Wakes at 15:00.' }));
 
 // ---------------- DARK THREATS (test build) ----------------
-// The swarm (placeholder look: the Drowned Choir angler) and the Taken as a small AI faction. Owner 2, never playable.
-addU(U({ key: 'angler', name: 'Angler', faction: 'N', armor: 'beast', hp: 11, speed: 2.9, shape: 'archer', size: 0.2, sight: 6,
-  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 0.9, targets: G }, desc: 'The swarm. Crawls out of holes in the dark; floods out under the Blood Moon.' }));
+// The swarm (small Shadow Lurkers, like the relic cache guards; key stays 'angler') and the Taken as a small AI faction. Owner 2, never playable.
+addU(U({ key: 'angler', name: 'Lurkling', faction: 'N', armor: 'beast', hp: 11, speed: 2.9, shape: 'beast', size: 0.2, sight: 6,
+  attack: { type: 'blade', dmg: 4, range: 0.8, cd: 0.9, targets: G }, desc: 'The swarm: small kin of the Shadow Lurkers that guard the relic caches. Crawls out of holes in the dark; floods out under the Blood Moon.' }));
 addU(U({ key: 'tkgrinner', name: 'Grinner', faction: 'N', armor: 'beast', hp: 160, speed: 1.9, shape: 'infantry', size: 0.32, sight: 7, artAs: 'shade',
   attack: { type: 'blade', dmg: 18, range: 1.0, cd: 1.2, targets: G }, desc: 'The Taken. Too tall, too thin, grin too wide.' } as any));
 addU(U({ key: 'tkhusk', name: 'Husk', faction: 'N', armor: 'heavy', hp: 230, speed: 1.6, shape: 'knight', size: 0.4, sight: 7, artAs: 'brute',

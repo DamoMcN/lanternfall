@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Swarm becomes small Shadow Lurkers
+- **Asked:** Damon: change the anglers to small versions of the enemies that guard the chests.
+- **Decided and why:** the chest (relic cache) guards are the Shadow Lurkers (`hollow`, red-eyed shadow beast). The swarm unit keeps its internal key `angler` so the spawning, raid and Blood Moon code is untouched; it is now named Lurkling, uses the `beast` shape, and is drawn at half the Lurker's size.
+- **Shipped:** PR on claude/project-thread-7letb3-lurklings. Type check and build clean; screenshot of a Lurkling pack next to full-size Lurkers shows the family resemblance; no page errors.

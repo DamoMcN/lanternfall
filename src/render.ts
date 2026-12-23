@@ -1387,10 +1387,11 @@ export class Renderer {
 
 // ======================================================================= unit shapes
 // Drawn in local coords: origin at feet, up is -y, facing right. Scale ~ 1px = 1 unit at zoom 1.
-export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string, pal: any, t: number, atk: number, e: Ent) {
+export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string, pal: any, t: number, atk: number, e: Ent, mini = false) {
   const L = f === 'L', G = f === 'G';
   const walk = e.moving ? Math.sin(t * 10) : 0;
-  if (e.key === 'angler') { c.save(); c.scale(0.62, 0.62); drawGloam(c, 'archer', t, atk, walk, e); c.restore(); return; }
+  // the swarm: small Shadow Lurkers, the same red-eyed things that guard the relic caches
+  if (e.key === 'angler' && !mini) { c.save(); c.scale(0.5, 0.5); drawShape(c, 'beast', f, pal, t, atk, e, true); c.restore(); return; }
   const artAs = (e.u as any)?.artAs;
   if (artAs) { const spr = sprite('G', artAs, 1, 200); if (spr) { c.save(); if (walk) c.rotate(walk * 0.05); if (atk) c.translate(4, 0); blit(c, spr, ART_SCALE[shape] || 0.22); c.restore(); return; } }
   if ((L || G) && e.key && hasArt(f, e.key)) {
