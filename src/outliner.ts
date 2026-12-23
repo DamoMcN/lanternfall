@@ -52,7 +52,7 @@ function gather(): Data {
       const grp = new Map<string, Ent[]>(); for (const b of mineB) { const a = grp.get(b.b!.name); if (a) a.push(b); else grp.set(b.b!.name, [b]); }
       kids = '<div class="okids">' + [...grp].map(([nm, a]) => { const built = a.filter(b => b.built), busy = a.some(b => b.prod && b.prod.length), hurt = a.some(b => b.hp < b.maxHp * 0.5);
         const st = built.length < a.length ? 'building' : busy ? 'working' : hurt ? 'damaged' : ''; const b0 = a[0];
-        return `<div class="orow okid" data-b="${b0.id}"><span class="onm"><span class="on1">${esc(nm)}${a.length > 1 ? ' ×' + a.length : ''}${st ? `<span class="osub"> · ${st}</span>` : ''}</span></span></div>`; }).join('') + '</div>';
+        return `<div class="orow okid" data-b="${b0.id}" data-g="${a.map(b => b.id).join(',')}"><span class="onm"><span class="on1">${esc(nm)}${a.length > 1 ? ' ×' + a.length : ''}${st ? `<span class="osub"> · ${st}</span>` : ''}</span></span></div>`; }).join('') + '</div>';
     }
     return `<div class="otw">` + row(`data-t="${t.id}"`, `<span class="ocar" data-exp="${t.id}">${open ? '▾' : '▸'}</span>`, `<span class="tn" data-ren="${t.id}">${esc(townName(t))}</span>`, `HQ ${ROMAN[t.level || 1] || t.level} · ${ppl} people · ${mineB.length} bldgs`, underAttack(t) ? tag('attack', 'r') : '') + kids + '</div>';
   }).join('') || '<div class="oemp">No town standing.</div>';
@@ -125,6 +125,7 @@ export function updateOutliner(force = false) {
 function target(el: HTMLElement): { x: number; y: number; ents: Ent[] } | null {
   const g = ctx.game, r = el.closest('.orow') as HTMLElement | null; if (!r) return null;
   const one = (id: string | undefined) => { const e = id ? g.get(+id) : undefined; return e && !e.dead ? e : null; };
+  if (r.dataset.g) { const all = r.dataset.g.split(',').map(id => one(id)).filter((e): e is Ent => !!e); if (all.length) return { x: all[0].x, y: all[0].y, ents: all }; } // a building group: select every one of that type
   const b = one(r.dataset.t) || one(r.dataset.b) || one(r.dataset.u);
   if (b) return { x: b.x, y: b.y, ents: [b] };
   if (r.dataset.ex !== undefined) return { x: +r.dataset.ex, y: +r.dataset.ey!, ents: [] }; // enemy town: jump to where it was last seen; selecting would show its live state
