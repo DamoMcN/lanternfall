@@ -333,13 +333,13 @@ export class Renderer {
     // territory border hint and placement grid
     if (this.placing) this.drawPlacementGrid(minX, maxX, minY, maxY);
     // collect drawables
-    const draws: { d: number; f: () => void }[] = []; this.hiddenIds.clear();
+    const draws: { d: number; f: () => void; tx?: number; ty?: number }[] = []; this.hiddenIds.clear(); const bldgs: { e: Ent; bd: number }[] = [];
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const i = y * N + x;
       if (!g.explored[i]) continue;
-      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr) }); }
+      if (g.trees[i] > 0) { const tr = g.trees[i]; draws.push({ d: this.dp(x, y) + 1, f: () => this.drawTree(x, y, i, tr), tx: x, ty: y }); }
       else if (g.terrain[i] === T_BRIDGE) draws.push({ d: this.dp(x, y) + 0.2, f: () => this.drawBridge(x, y) });
-      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i) });
+      else if (g.terrain[i] === T_ROCK && !g.cliffMask[i]) draws.push({ d: this.dp(x, y) + 1, f: () => this.drawRock(x, y, i), tx: x, ty: y });
       else if (g.burnt[i] === 1 && g.deco[i] % 2 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawStump(x, y) });
       else if (g.terrain[i] === T_GRASS && g.deco[i] % 23 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawDecor(x, y, g.deco[i]) });
       else if (g.terrain[i] === T_MARSH && g.deco[i] % 9 === 0) draws.push({ d: this.dp(x, y) + 0.5, f: () => this.drawMushroom(x, y, g.deco[i]) });
@@ -361,7 +361,8 @@ export class Renderer {
         draws.push({ d: this.cam.dep(e.x, e.y) + (air ? 200 : 0.6), f: behind ? () => { const c = this.ctx; c.save(); c.globalAlpha = 0.3; body(); c.restore(); } : body });
       } else if (e.kind === 'bldg') {
         if (!g.explored[ti]) continue;
-        draws.push({ d: this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1, f: () => this.drawBuilding(e) });
+        const bd = this.cam.dep(e.tx! + e.size! / 2, e.ty! + e.size! / 2) + e.size! - 1; draws.push({ d: bd, f: () => this.drawBuilding(e) });
+        bldgs.push({ e, bd });
       } else if (e.kind === 'res') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y), f: () => this.drawSeep(e) }); }
       else if (e.kind === 'obj') { if (g.explored[ti]) draws.push({ d: this.cam.dep(e.x, e.y) + 0.5, f: gpu ? () => this.dynDraw('o' + e.id, e.x, e.y, 50, 115, 25, () => this.drawObjective(e)) : () => this.drawObjective(e) }); }
     }
@@ -388,6 +389,16 @@ export class Renderer {
         const c = this.ctx; c.save(); c.setLineDash([6 * z, 6 * z]); c.strokeStyle = b.u!.faction === 'G' ? 'rgba(190,140,255,0.55)' : 'rgba(255,200,110,0.55)'; c.lineWidth = 1.5 * z;
         c.beginPath(); c.ellipse(bx, by, lr, lr / 2, 0, 0, Math.PI * 2); c.stroke(); c.restore(); } }
     if (gpu) this.castShadows(gpu, minX, maxX, minY, maxY);
+    // rocks and trees standing in front of a building's footprint (beyond its near edges) must draw over its wide sprite, not under it
+    for (const { e, bd } of bldgs) {
+      const x0 = e.tx!, y0 = e.ty!, x1 = x0 + e.size!, y1 = y0 + e.size!; let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9;
+      for (const [cx, cy] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) { const [u, v] = this.cam.rotate(cx, cy); umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }
+      for (const o of draws) {
+        if (o.tx === undefined || o.d >= bd + 0.01 || o.tx < x0 - 4 || o.tx > x1 + 4 || o.ty! < y0 - 4 || o.ty! > y1 + 4) continue;
+        const [u, v] = this.cam.rotate(o.tx + 0.5, o.ty! + 0.5);
+        if ((u > umax && v > vmin) || (v > vmax && u > umin)) o.d = bd + 0.01;
+      }
+    }
     draws.sort((a, b) => a.d - b.d);
     for (const d of draws) d.f();
     // projectiles
@@ -761,7 +772,9 @@ export class Renderer {
   /** Gathering buildings at work: black smoke from the rendery, dust from the mine, flying chips at the lumber camp. */
   drawWorkFx(e: Ent, p: (x: number, y: number, h?: number) => number[]) {
     const c = this.ctx, z = this.cam.zoom, t = this.t, s = e.size!; const [bx, by] = p(e.x + s * 0.28, e.y - s * 0.28, 0);
-    if (e.key === 'rendery') { for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(28,24,22,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(bx + Math.sin(ph * 6 + k) * 5 * z + ph * 10 * z, by - (50 + ph * 55) * z, (5 + ph * 12) * z, 0, Math.PI * 2); c.fill(); } }
+    if (e.key === 'rendery') { // smoke rises straight from the chimney top drawn in the sprite (svg 160,74), using the same placement maths as drawBldgArt
+      const sc = s * 0.33 * z, [ox, oy] = this.cam.toScreen(e.x, e.y), tx = ox + (160 - 100) * sc, ty = oy + s * 3 * z + (74 - 180) * sc;
+      for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(52,46,42,${0.6 * (1 - ph)})`; c.beginPath(); c.arc(tx + Math.sin(ph * 6 + k) * 2 * sc + ph * 10 * sc, ty - ph * 50 * sc, (3 + ph * 7) * sc, 0, Math.PI * 2); c.fill(); } }
     else if (e.key === 'mine') { const [mx, my] = p(e.x - s * 0.15, e.y + s * 0.4, 0); for (let k = 0; k < 3; k++) { const ph = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(150,140,125,${0.4 * (1 - ph)})`; c.beginPath(); c.arc(mx + (k - 1) * 8 * z, my - (6 + ph * 14) * z, (3 + ph * 5) * z, 0, Math.PI * 2); c.fill(); } }
     else if (e.key === 'lumbercamp') { const [lx, ly] = p(e.x + s * 0.3, e.y + s * 0.3, 0); for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#d9b878', 0.85 * (1 - ph)); c.fillRect(lx + (k - 1) * 7 * z + ph * 6 * z, ly - (4 + Math.sin(ph * Math.PI) * 12) * z, 2.2 * z, 1.4 * z); } }
   }

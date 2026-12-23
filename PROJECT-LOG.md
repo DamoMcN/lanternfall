@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Remove fake smoke lines, buildings over rocks
+- **Asked:** Damon (screenshot of the rendery): remove drawn smoke trails and similar lines from all buildings/units (e.g. the amber lines off the lamp pole I lantern); line the animated smoke up properly; a building drew over a rock at its bottom right corner.
+- **Decided and why:** blanked every `smoke()` squiggle in `art/ink.js`/`watch.js`, the rendery's baked smoke, the cottage inline wisp and the lamp pole I ray lines. Rendery animated smoke now starts at the chimney top using the sprite placement maths, so it cannot drift. For rocks: sprites are far wider than their footprints, so a rock beside the front edge sorted behind the building; trees and rocks beyond a building's near edges now draw after it.
+- **Shipped:** PR from `claude/project-thread-b2c95l`; CODE-MAP.md updated. Headless screenshot of a rendery beside a rock: no baked trail, smoke at chimney top, rock not covered.
