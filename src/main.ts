@@ -837,7 +837,8 @@ function setupInput() {
       if (g.length) { selectEnts(g, e.shiftKey); const now = performance.now(); if (lastGroupKey.k === k && now - lastGroupKey.t < 400) R.cam.centerOn(g[0].x, g[0].y); lastGroupKey = { k, t: now }; }
       return;
     }
-    if (k === 'B' && !e.ctrlKey) { toggleBehaviour(); return; }
+    // B opens Behaviour, except when the command card has a B button (Burn, with Pitchthrowers selected)
+    if (k === 'B' && !e.ctrlKey && !(Array.from($('card').children) as any[]).some(el => el._key === 'B')) { toggleBehaviour(); return; }
     // command card hotkeys
     for (const el of Array.from($('card').children) as any[]) if (el._key === k && !e.ctrlKey) { el.click(); e.preventDefault(); return; }
     // building window hotkeys: only while no units are selected, so unit keys never train by surprise
