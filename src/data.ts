@@ -54,24 +54,24 @@ addU(U({ key: 'medic', name: 'Lamp Medic', faction: 'L', hp: 70, speed: 2.7, cos
   desc: 'Carries the wounded to the Infirmary. Does nothing else: no attack. Fetches downed soldiers by itself.' }));
 addU(U({ key: 'glassbow', upTo: 'lensbow', upLine: 2, upCost: { t: 40, o: 30, m: 25 }, name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
-addU(U({ key: 'pitchthrower', name: 'Pitchthrower', faction: 'L', hp: 80, speed: 2.0, cost: { t: 60, o: 70 }, time: 18, shape: 'archer', size: 0.3,
-  attack: { type: 'siege', dmg: 16, range: 5.5, minRange: 1.5, cd: 3.2, targets: G, splash: 1.3, proj: 'flask', ignite: 0.9 }, desc: 'Hurls clay flasks of burning pitch. Splash damage to packs, melts buildings, sets forests alight (B: burn a chosen spot). Fire does not care whose trees they are. Ground targets only.' }));
+addU(U({ key: 'pitchthrower', name: 'Pitchthrower', faction: 'L', hp: 80, speed: 2.0, cost: { t: 70, o: 80 }, time: 20, shape: 'archer', size: 0.3,
+  attack: { type: 'siege', dmg: 11, range: 5, minRange: 1.5, cd: 3.8, targets: G, splash: 1.1, proj: 'flask', ignite: 0.6 }, desc: 'Hurls clay flasks of burning pitch. Splash damage to packs, melts buildings, sets forests alight (B: burn a chosen spot). Fire does not care whose trees they are. Ground targets only.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
   attack: { type: 'blade', dmg: 22, range: 1, cd: 1.4, targets: G }, light: 3, desc: 'Heavy cavalry carrying a burning brazier. Lights the way.' }));
-addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 150, o: 120 }, time: 26, tier: 2, shape: 'siege', supply: 2, size: 0.45,
-  attack: { type: 'siege', dmg: 55, range: 8.5, minRange: 2, cd: 4, targets: G, splash: 1.3, proj: 'shell', ignite: 0.5 }, desc: 'Siege. Crushes heavy armour, buildings and ships. Sets forests ablaze.' }));
+addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 190, o: 150 }, time: 32, tier: 2, shape: 'siege', supply: 2, size: 0.45,
+  attack: { type: 'siege', dmg: 36, range: 7, minRange: 2, cd: 5, targets: G, splash: 1.1, proj: 'shell', ignite: 0.3 }, desc: 'Siege. Crushes heavy armour, buildings and ships. Sets forests ablaze.' }));
 addU(U({ key: 'colossus', name: 'Brass Colossus', faction: 'L', armor: 'heavy', hp: 1400, speed: 1.2, cost: { t: 400, o: 400 }, time: 50, tier: 3, shape: 'colossus', supply: 6, size: 0.8,
-  attack: { type: 'siege', dmg: 65, range: 3.5, cd: 2.0, targets: G, splash: 1.6, proj: 'flame', ignite: 0.8 }, light: 6, sight: 9, desc: 'Late-game walking furnace. Flamethrower, huge light.' }));
+  attack: { type: 'siege', dmg: 45, range: 3.5, cd: 2.4, targets: G, splash: 1.4, proj: 'flame', ignite: 0.6 }, light: 6, sight: 9, desc: 'Late-game walking furnace. Flamethrower, huge light.' }));
 addU(U({ key: 'skiff', name: 'Lantern Skiff', faction: 'L', domain: 'sea', armor: 'naval', hp: 220, speed: 3.2, cost: { t: 80, o: 40 }, time: 16, shape: 'boat', size: 0.5, bearer: true,
   attack: { type: 'pierce', dmg: 7, range: 5.5, cd: 1.1, targets: ALL, proj: 'arrow' }, light: 5, desc: 'The fleet\'s light-bearer: a tough little boat with a great lantern. Ships right-clicked onto it follow inside its light. Light attack on ships, shores and air.' }));
 addU(U({ key: 'ironclad', name: 'Ironclad Barge', faction: 'L', domain: 'sea', armor: 'naval', hp: 520, speed: 2.0, cost: { t: 180, o: 160 }, time: 30, tier: 2, shape: 'bigship', supply: 3, size: 0.75,
-  attack: { type: 'siege', dmg: 45, range: 8, cd: 3, targets: G, splash: 1.1, proj: 'shell', ignite: 0.3 }, desc: 'Siege ship. Bombards coasts and fleets.' }));
+  attack: { type: 'siege', dmg: 32, range: 7, cd: 3.8, targets: G, splash: 1.0, proj: 'shell', ignite: 0.2 }, desc: 'Siege ship. Bombards coasts and fleets.' }));
 addU(U({ key: 'kitelight', name: 'Kitelight', faction: 'L', domain: 'air', armor: 'air', hp: 70, speed: 4.2, cost: { t: 40, o: 50 }, time: 14, shape: 'kite', size: 0.35,
   light: 10, sight: 11, desc: 'Flying lantern. No weapon. Its strong light draws the Taken away from your folk.' }));
 addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor: 'air', hp: 170, speed: 3.8, cost: { t: 100, o: 100 }, time: 22, tier: 2, shape: 'flyer', supply: 2, size: 0.45,
   attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Gyro-fighter. Air superiority.' }));
 addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
-  attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
+  attack: { type: 'siege', dmg: 35, range: 2.5, cd: 2.8, targets: G, splash: 1.5, proj: 'bomb', ignite: 0.4 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
 addU(U({ key: 'wick', name: 'Sister Cinder, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
   attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the swarm, the Taken and other dark things, and lights the area. Other light factions are only lit up. Leads formations: right-click her with units selected and they follow inside her light.' }));
 
