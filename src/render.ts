@@ -772,9 +772,7 @@ export class Renderer {
   /** Gathering buildings at work: black smoke from the rendery, dust from the mine, flying chips at the lumber camp. */
   drawWorkFx(e: Ent, p: (x: number, y: number, h?: number) => number[]) {
     const c = this.ctx, z = this.cam.zoom, t = this.t, s = e.size!; const [bx, by] = p(e.x + s * 0.28, e.y - s * 0.28, 0);
-    if (e.key === 'rendery') { // smoke rises straight from the chimney top drawn in the sprite (svg 160,74), using the same placement maths as drawBldgArt
-      const sc = s * 0.33 * z, [ox, oy] = this.cam.toScreen(e.x, e.y), tx = ox + (160 - 100) * sc, ty = oy + s * 3 * z + (74 - 180) * sc;
-      for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(52,46,42,${0.6 * (1 - ph)})`; c.beginPath(); c.arc(tx + Math.sin(ph * 6 + k) * 2 * sc + ph * 10 * sc, ty - ph * 50 * sc, (3 + ph * 7) * sc, 0, Math.PI * 2); c.fill(); } }
+    if (e.key === 'rendery') { for (let k = 0; k < 4; k++) { const ph = (t * 0.25 + k / 4) % 1; c.fillStyle = `rgba(28,24,22,${0.55 * (1 - ph)})`; c.beginPath(); c.arc(bx + Math.sin(ph * 6 + k) * 5 * z + ph * 10 * z, by - (50 + ph * 55) * z, (5 + ph * 12) * z, 0, Math.PI * 2); c.fill(); } }
     else if (e.key === 'mine') { const [mx, my] = p(e.x - s * 0.15, e.y + s * 0.4, 0); for (let k = 0; k < 3; k++) { const ph = (t * 0.5 + k / 3) % 1; c.fillStyle = `rgba(150,140,125,${0.4 * (1 - ph)})`; c.beginPath(); c.arc(mx + (k - 1) * 8 * z, my - (6 + ph * 14) * z, (3 + ph * 5) * z, 0, Math.PI * 2); c.fill(); } }
     else if (e.key === 'lumbercamp') { const [lx, ly] = p(e.x + s * 0.3, e.y + s * 0.3, 0); for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3 + e.id * 0.1) % 1; c.fillStyle = hex('#d9b878', 0.85 * (1 - ph)); c.fillRect(lx + (k - 1) * 7 * z + ph * 6 * z, ly - (4 + Math.sin(ph * Math.PI) * 12) * z, 2.2 * z, 1.4 * z); } }
   }
