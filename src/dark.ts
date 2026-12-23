@@ -124,16 +124,20 @@ export class Dark {
   planRaid(th: number) {
     const g = this.g, towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq');
     if (!towns.length) return;
+    if (SWARM_CAP - this.swarmCount() < 10) { this.raidT = 30; return; } // swarm at its cap: no warning for a raid that can't spawn, try again soon
     const town = towns[Math.floor(Math.random() * towns.length)];
     // often hit an outlying building of that player first, not the hall
     const outs = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === town.owner && e.b!.role !== 'hq' && Math.hypot(e.x - town.x, e.y - town.y) > 8);
     const tgt = outs.length && Math.random() < 0.6 ? outs[Math.floor(Math.random() * outs.length)] : town;
+    // the spawn must be on the same walkable ground as the target (not across water, behind cliffs or inside walls)
+    const lab = g.regions('ground'); const want = new Set<number>();
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(tgt.x) + dx, y = Math.floor(tgt.y) + dy; if (x >= 0 && y >= 0 && x < N && y < N && lab[y * N + x] >= 0) want.add(lab[y * N + x]); }
     let sp: { x: number; y: number } | null = null;
     for (let k = 0; k < 80 && !sp; k++) {
       const a = Math.random() * Math.PI * 2, r = THREAT.spawnMin + Math.random() * (THREAT.spawnMax - THREAT.spawnMin);
       const x = Math.floor(tgt.x + Math.cos(a) * r), y = Math.floor(tgt.y + Math.sin(a) * r);
       if (x < 3 || y < 3 || x >= N - 3 || y >= N - 3) continue; const i = y * N + x;
-      if (g.terrain[i] === T_WATER || g.terrain[i] === T_ROCK || g.trees[i] > 0 || g.eff[i] > 0.12 || g.vis[i]) continue;
+      if (g.terrain[i] === T_WATER || g.terrain[i] === T_ROCK || g.trees[i] > 0 || g.eff[i] > 0.12 || g.vis[i] || !want.has(lab[i])) continue;
       sp = { x: x + 0.5, y: y + 0.5 };
     }
     if (!sp) { const o = this.holes.filter(h => h.kind !== 'pit' && !h.sealed); if (!o.length) return; const h = o.reduce((a, b) => Math.hypot(a.x - tgt.x, a.y - tgt.y) < Math.hypot(b.x - tgt.x, b.y - tgt.y) ? a : b); sp = { x: h.x, y: h.y }; }
@@ -178,7 +182,7 @@ export class Dark {
     const open = this.holes.filter(h => h.kind !== 'pit' && !h.sealed);
     // Blood Moon: every hole floods out
     if (moon && !this.wasMoon) { this.surgeT = 4; for (const h of this.holes) if (h.kind !== 'pit' && h.sealed && Math.random() < 0.5) h.sealed = false; g.onEvent('swarmrise', {}); }
-    if (!moon && this.wasMoon) this.recall();
+    if (!moon && this.wasMoon) { this.recall(); this.raidT = Math.max(this.raidT, 120); } // a breather after the Blood Moon before the next raid
     this.wasMoon = moon;
     if (moon) {
       this.surgeT -= dt;
