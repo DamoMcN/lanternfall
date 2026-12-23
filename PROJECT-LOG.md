@@ -521,3 +521,5 @@ Template:
 - **Asked:** Damon's v0.5.3 screenshot: Maulers several times the size of a Watch unit, looks strange. Check Watcher and Crawler too.
 - **Decided and why:** only draw scales changed (hit sizes untouched). Mauler A 0.3 to 0.15 (114 px wide to ~57), Mauler B 0.3 to 0.17, Mauler C 0.3 to 0.25, Crawler A 0.3 to 0.2, Crawler C 0.28 to 0.17, Watcher 0.7 to 0.5 (still the tallest thing, by design). Colossus left huge on purpose.
 - **Shipped:** PR from branch claude/project-thread-pfs53h; before/after in /mnt/project-files/dark-scale/. Numbers are a first guess: Damon to say if still too big or too small.
+
+- **Update 15:20:** Damon: Watcher goes back to the original size (0.7). Only Mauler and Crawler stay shrunk.
