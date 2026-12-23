@@ -57,13 +57,13 @@ addU(U({ key: 'glassbow', upTo: 'lensbow', upLine: 2, upCost: { t: 40, o: 30, m:
 addU(U({ key: 'pitchthrower', name: 'Pitchthrower', faction: 'L', hp: 80, speed: 2.0, cost: { t: 60, o: 70 }, time: 18, shape: 'archer', size: 0.3,
   attack: { type: 'siege', dmg: 16, range: 5.5, minRange: 1.5, cd: 3.2, targets: G, splash: 1.3, proj: 'flask', ignite: 0.9 }, desc: 'Hurls clay flasks of burning pitch. Splash damage to packs, melts buildings, sets forests alight (B: burn a chosen spot). Fire does not care whose trees they are. Ground targets only.' }));
 addU(U({ key: 'bowman', name: 'Longbowman', faction: 'L', hp: 65, speed: 2.1, cost: { t: 55, o: 20 }, time: 15, shape: 'archer',
-  attack: { type: 'pierce', dmg: 8, range: 7.5, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Long range pierce archer. Hits ground and air from far back. Fragile.' }));
+  attack: { type: 'pierce', dmg: 8, range: 6.8, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Long range pierce archer. Hits ground and air from far back. Fragile.' }));
 addU(U({ key: 'firearrow', name: 'Fire-arrow Man', faction: 'L', hp: 70, speed: 2.1, cost: { t: 55, o: 45 }, time: 17, shape: 'archer',
   attack: { type: 'pierce', dmg: 7, range: 6, cd: 1.5, targets: G, proj: 'arrow', ignite: 0.3 }, desc: 'Archer with oil-soaked arrows. Sometimes sets the target ground and forests alight. Ground targets only.' }));
 addU(U({ key: 'rifleman', name: 'Flintlock Rifleman', faction: 'L', hp: 75, speed: 2.0, cost: { t: 70, o: 40 }, time: 20, shape: 'archer',
   attack: { type: 'pierce', dmg: 24, range: 6.5, cd: 3.4, targets: ALL, proj: 'bolt' }, desc: 'Slow, heavy-hitting long rifle. One hard shot every few seconds. Ground and air.' }));
-addU(U({ key: 'watchman', name: 'Watchman', faction: 'L', hp: 135, speed: 2.2, cost: { t: 60, o: 15 }, time: 14, shape: 'infantry',
-  attack: { type: 'blade', dmg: 10, range: 0.9, cd: 0.9, targets: G }, desc: 'Hatchet and buckler. Quick blade infantry, a bit sturdier than a Lampguard.' }));
+addU(U({ key: 'watchman', name: 'Watchman', faction: 'L', hp: 100, speed: 2.3, cost: { t: 60, o: 25 }, time: 14, shape: 'infantry',
+  attack: { type: 'blade', dmg: 10, range: 0.9, cd: 0.9, targets: G }, desc: 'Hatchet and buckler. Quick, hard-hitting blade infantry, but frailer and a little dearer than a Lampguard.' }));
 addU(U({ key: 'trapper', name: 'Trapper', faction: 'L', hp: 100, speed: 2.1, cost: { t: 70, o: 40 }, time: 18, shape: 'infantry',
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 4.0, targets: G, proj: 'harpoon', pull: 3.5 }, desc: 'Chain harpoon. Hooks an enemy and drags them towards the Trapper, so dark things get pulled into the light. Ground targets only.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
