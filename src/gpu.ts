@@ -232,7 +232,10 @@ export class Gpu {
       uv[k * 2] = uv[k * 2 + 2] = run * 56 / ROCK_W; uv[k * 2 + 1] = strip / (ROCK_MAT * ROCK_SHADES) + inset; uv[k * 2 + 3] = (strip + 1) / (ROCK_MAT * ROCK_SHADES) - inset;
       if (i === w.x.length - 1) continue;
       const t0 = k, b0 = k + 1, t1 = k + 2, b1 = k + 3;
-      if (WALL_FLIP) { idx[m++] = t0; idx[m++] = b0; idx[m++] = t1; idx[m++] = t1; idx[m++] = b0; idx[m++] = b1; } else { idx[m++] = t0; idx[m++] = t1; idx[m++] = b0; idx[m++] = t1; idx[m++] = b1; idx[m++] = b0; }
+      // a wall line can run either way along the band, so wind each piece by which side the band is on: then every wall faces the open
+      // ground and is culled when seen from behind (from the high side), at every camera angle
+      const side = (w.x[i + 1] - x) * ny - (w.y[i + 1] - y) * nx > 0;
+      if (side !== WALL_FLIP) { idx[m++] = t0; idx[m++] = b0; idx[m++] = t1; idx[m++] = t1; idx[m++] = b0; idx[m++] = b1; } else { idx[m++] = t0; idx[m++] = t1; idx[m++] = b0; idx[m++] = t1; idx[m++] = b1; idx[m++] = b0; }
     }
     return new MeshGeometry({ positions: lift(this.wx, this.wy, this.wh, 1, 0), uvs: uv, indices: idx });
   }
