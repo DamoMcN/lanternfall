@@ -9,7 +9,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 | `src/game.ts` (~2000 lines) | The whole simulation: one `Game` class. No drawing. `Ent` (unit/bldg/res/obj) and `Player` interfaces at the top. |
 | `src/data.ts` | `UNITS`, `BLDGS`, damage table `MULT`, `BLDG_UPGS`, HQ level costs, research, `BUILD_LIST`. Unit/building stats and descriptions. |
 | `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table); one instance per AI player. |
-| `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). |
+| `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). The swarm unit keeps key `angler` but is the "Lurkling" (data.ts, shape `beast`): `render.ts` `drawShape` draws it as the Shadow Lurker (`hollow`) at 0.5 scale via its `mini` flag. |
 | `src/behaviour.ts` | Behaviour tab: per-category unit rules (`CATS`, `catOf`, `defaultRules`). |
 | `src/relief.ts`, `src/surface.ts` | Elevation: `makeRelief` builds the hills and cliffs at map generation; `Surface` is the height field shared by rules and drawing. |
 | `src/map.ts`, `src/path.ts` | Map generation (`MAP_SIZES`, `LAYOUTS`, tile types) and pathfinding. |
