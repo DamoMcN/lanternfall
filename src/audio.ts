@@ -55,6 +55,7 @@ export class Sound {
       case 'shot_arrow': case 'shot_bolt': this.noise(0.08, 4000, 0.07 * v, 'highpass'); this.tone(900, 0.05, 'triangle', 0.03 * v, 0.5); break;
       case 'shot_spit': this.tone(200, 0.12, 'sine', 0.1 * v, 2.5); this.noise(0.06, 1500, 0.05 * v, 'bandpass', 0, 3); break;
       case 'shot_shell': case 'shot_skull': this.noise(0.4, 300, 0.4 * v); this.tone(80, 0.3, 'sine', 0.35 * v, 0.5); break;
+      case 'shot_flask': this.noise(0.25, 1200, 0.1 * v, 'bandpass', 0, 1); this.tone(300, 0.25, 'triangle', 0.05 * v, 1.8); break;
       case 'shot_bomb': this.tone(800, 0.6, 'sine', 0.05 * v, 0.3); break;
       case 'shot_flame': this.noise(0.3, 900, 0.15 * v, 'bandpass', 0, 1); break;
       case 'shot_firebolt': this.tone(400, 0.2, 'sawtooth', 0.06 * v, 2); this.noise(0.2, 2000, 0.08 * v, 'bandpass'); break;

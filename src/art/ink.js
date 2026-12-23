@@ -168,6 +168,12 @@ glassbow: ()=>`${halo(146,118,22)}${shadow(34)}<g filter="url(#ink)">
  <path d="M84 118 H146" ${S(4)}/><path d="M144 96 Q158 118 144 140" fill="none" ${S(3.5)}/><path d="M144 96 L128 118 L144 140" stroke="${C.cloth}" stroke-width="1.2" fill="none"/>
  <path d="M128 118 H156" stroke="${C.iron}" stroke-width="2"/><path d="M156 118 l-6 -3 v6z" fill="${C.amb}" ${S(1.2)}/>
  ${arm(86,96,92,118)}${arm(112,96,128,118)}</g>`,
+pitchthrower: ()=>`${halo(133,108,34)}${shadow(34)}<g filter="url(#ink)">
+ <rect x="62" y="104" width="20" height="46" rx="5" transform="rotate(-8 72 126)" fill="${C.wood2}" ${S(2.6)}/><path d="M62 118 H82 M62 136 H82" transform="rotate(-8 72 126)" stroke="${K}" stroke-width="1.8" fill="none"/><path d="M70 106 v-10 h10" fill="none" ${S(2.4)}/>${hatchP('M74 106 L82 106 L82 150 L74 150Z',.5)}
+ ${fig(98,184,1,{coat:C.leather})}
+ <path d="M80 108 Q90 114 100 100" fill="none" stroke="${C.red}" stroke-width="3.4"/>
+ ${arm(88,100,86,126,C.leather,7)}<ellipse cx="86" cy="134" rx="6" ry="7" fill="${C.wood2}" ${S(2)}/><rect x="84" y="125" width="4" height="5" fill="${C.wood2}" ${S(1.4)}/>
+ ${arm(110,98,128,122,C.leather,8)}<ellipse cx="133" cy="124" rx="9" ry="10" fill="${C.wood2}" ${S(2.4)}/><rect x="130" y="110" width="6" height="8" fill="${C.wood2}" ${S(1.8)}/>${flame(133,106,.9)}</g>`,
 brazier: ()=>`${halo(114,26,60)}${bsh(56)}<g filter="url(#ink)">
  <path d="M66 182 L70 148 M84 184 L84 150 M124 184 L126 150 M140 182 L138 148" ${S(4.5)} fill="none"/>
  <path d="M60 150 Q56 124 80 120 L132 118 Q150 120 150 146 Q120 158 60 150Z" fill="${C.wood}" ${S(3)}/>
@@ -790,6 +796,20 @@ const DST={
   ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*.785-.31;return `<path d="M${100+Math.cos(a)*38} ${64+Math.sin(a)*22} L${100+Math.cos(a)*68} ${64+Math.sin(a)*40}" stroke="${K}" stroke-width="1.3" opacity=".6" transform="rotate(-18 100 64)"/>`}).join('')}
   
   <path d="M40 184 L44 158 H62 L64 184Z M138 184 L140 158 H158 L162 184Z" fill="${C.stone}" ${S(2.4)}/>${cage(53,148,.5)}${cage(149,148,.5)}</g>`,
+ // Hunters' Lodge: timber shooting range, open bays, pitch barrels, chimney, red sign
+ lodge:()=>`${halo(104,150,52)}${bsh(94)}<g filter="url(#ink)">
+  <path d="M140 100 V58 H156 V100Z" fill="${C.stone}" ${S(2.6)}/><path d="M137 58 H159" ${S(3.6)}/>
+  <path d="M30 184 V116 H180 V184Z" fill="${D.logD}" ${S(3)}/>${hatchP('M105 116 H180 V184 H105Z',.4)}
+  <path d="M30 122 H180 M30 140 H180 M30 158 H180" stroke="${K}" stroke-width="1.3" opacity=".55"/>
+  <path d="M30 170 H180 V184 H30Z" fill="${C.stone}" ${S(2.4)}/>
+  <path d="M14 122 L105 72 L196 122Z" fill="${C.roof}" ${S(3.4)}/><path d="M22 118 L105 76 L188 118" fill="none" stroke="${C.red}" stroke-width="3.4"/>${hatchP('M105 72 L196 122 L105 122Z',.55)}
+  <path d="M105 74 V118" ${S(2.4)}/><path d="M96 98 h18 v14 h-18Z" fill="${C.amb}" ${S(2.2)}/><path d="M105 98 v14 M96 105 h18" stroke="${K}" stroke-width="1.5"/>
+  ${[[44,'#1b130c'],[92,C.amb],[140,'#1b130c']].map(([x,f])=>`<path d="M${x} 184 V146 Q${x+13} 128 ${x+26} 146 V184Z" fill="${f}" ${S(2.8)}/>`).join('')}
+  <path d="M40 140 H74 M88 140 H122 M136 140 H170" stroke="${K}" stroke-width="3"/>
+  <path d="M30 128 H12" ${S(3.4)}/><path d="M14 126 v36 l11 -7 l11 7 v-36Z" fill="${C.red}" ${S(2.4)}/>
+  <path d="M2 184 q-2 -14 0 -26 h14 q2 12 0 26Z" fill="${C.wood2}" ${S(2.2)}/><path d="M2 174 H16 M2 164 H16" stroke="${K}" stroke-width="1.6"/>
+  <path d="M192 184 V138" ${S(3.6)}/><path d="M184 146 H200" ${S(3.2)}/><path d="M184 146 Q192 128 200 146Z" fill="${C.bone}" ${S(2.2)}/>
+  ${crate(150,184,14)}</g>`
 };
 
 const kite=(x,y,s=1,col=C.red,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 -26 L16 -6 L0 30 L-16 -6Z" fill="${col}" ${S(2.4)}/><path d="M0 -26 V30 M-16 -6 H16" stroke="${K}" stroke-width="1.4"/><path d="M0 -26 L16 -6 L0 -6Z" fill="${C.bone}" ${S(1)}/><path d="M0 30 q-6 10 2 16 q-6 8 0 14" stroke="${col}" stroke-width="2.6" fill="none"/></g>`;
@@ -820,7 +840,7 @@ const STORE={
   <path d="M150 184 q-3 -10 0 -20 h14 q3 10 0 20Z" fill="${C.wood2}" ${S(2.2)}/><path d="M150 176 H164 M150 168 H164" stroke="${K}" stroke-width="1.8"/></g>`
 };
 
-Object.assign(INK_L, { barracks: DST.barracks, stables: DST.stables, infirmary: DST.infirmary, tavern: DST.tavern, chapel: DST.chapel, hearthhall: DST.hearthhall, cistern: STORE.cistern, dockyard: DST.dockyard, aerie: DYE.works, foundry: DST.foundry, sunforge: DST.sunforge });
+Object.assign(INK_L, { barracks: DST.barracks, stables: DST.stables, infirmary: DST.infirmary, tavern: DST.tavern, chapel: DST.chapel, hearthhall: DST.hearthhall, cistern: STORE.cistern, dockyard: DST.dockyard, aerie: DYE.works, foundry: DST.foundry, sunforge: DST.sunforge, lodge: DST.lodge });
 
 // ---- 2026-12-22: lamp pole levels I-III from Damon's sketches ----
 const LPM='#7d8890';
@@ -851,7 +871,7 @@ INK_L.lamppost = (c, k, l = 1) => (l >= 3 ? LP3.three() : l === 2 ? LP3.two() : 
 
 // Drawn-scale balance (Damon's pins on your-base.png, 2026-12-22): per-building factors so the new art sits right next to its neighbours (feet stay on the ground line).
 {
-  const SC = { barracks: 1.15, stables: 0.9, foundry: 0.78, sunforge: 0.65 };
+  const SC = { barracks: 1.15, lodge: 1.2, stables: 0.9, foundry: 0.78, sunforge: 0.65 };
   for (const k in SC) { const fn = INK_L[k]; INK_L[k] = (c, kk, l, m) => `<g transform="translate(100 182) scale(${SC[k]}) translate(-100 -182)">${fn(c, kk, l, m)}</g>`; }
 }
 
@@ -996,6 +1016,6 @@ INK_L.beacon = (c, k, l = 1, m = '') => `<g transform="translate(100 182) scale(
 
 // No hatch scribble on the ground under buildings (Damon 2026-12-22): strip the ground-shadow ellipses from every building drawing.
 {
-  const BK = ['beacon', 'lamppost', 'cottage', 'cistern', 'barracks', 'stables', 'infirmary', 'farm', 'tavern', 'chapel', 'hearthhall', 'dockyard', 'aerie', 'foundry', 'watchtower', 'sunforge', 'lumbercamp', 'rendery', 'mine'];
+  const BK = ['beacon', 'lamppost', 'cottage', 'cistern', 'barracks', 'stables', 'infirmary', 'farm', 'tavern', 'chapel', 'hearthhall', 'dockyard', 'aerie', 'foundry', 'watchtower', 'sunforge', 'lumbercamp', 'rendery', 'mine', 'lodge'];
   for (const k of BK) { const fn = INK_L[k]; if (fn) INK_L[k] = (c, kk, l, m) => fn(c, kk, l, m).replace(/<ellipse[^>]*fill="url\(#hatch\)"[^>]*\/>/g, ''); }
 }

@@ -56,11 +56,11 @@ export class AI {
     // ---- build order
     const time = g.time; const tier = this.p.tier;
     const want: [string, number, number][] = [ // role, count, min time
-      ['prod', 1, 60], ['light', 1, 90], ['storage', 1, 200], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
+      ['prod', 1, 60], ['range', 1, 150], ['light', 1, 90], ['storage', 1, 200], ['dropoff', 1, 200], ['dock', 1, 260], ['air', 1, 330], ['prod', 2, 420], ['tower', 1, 360],
     ];
     want.push(['farm', 2, 200], ['comfort', 1, 420], ['farm', 4, 700], ['comfort2', 1, 800]);
     if (tier >= 2) want.push(['comfort3', 1, 0]);
-    if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
+    if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000], ['range', 2, 1100]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
     if (!broke) for (const [role, n, tmin] of want) {
       if (time < tmin / this.d.maxBuild) continue;
@@ -242,6 +242,11 @@ export class AI {
         else if (heavy / tot > 0.35 && opts.length > 2) pick = Math.random() < 0.5 ? hv : inf;
         else if (light / tot > 0.5) pick = Math.random() < 0.6 ? inf : (opts[2] || arch);
         else pick = [inf, inf, arch, opts[2] || arch][Math.floor(Math.random() * 4)];
+      } else if (role === 'range') {
+        // archers, with Pitchthrowers mixed in on Normal/Hard (never on Easy): they burn clustered armies and buildings
+        const pt = opts.find(k => UNITS[k].attack?.proj === 'flask'), bow = opts.find(k => k !== pt) || opts[0];
+        pick = bow;
+        if (pt && g.difficulty !== 'easy' && air / tot < 0.25 && mine(pt) < 2 + this.p.tier * 2 && Math.random() < (g.difficulty === 'hard' ? 0.4 : 0.25)) pick = pt;
       } else if (role === 'air') {
         const light = f === 'L' ? 'kitelight' : 'moth';
         if (mine(light) < 2) pick = light;

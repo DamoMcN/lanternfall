@@ -6,14 +6,14 @@ import { findPath, lastCut as pathCut } from './path';
 import { Dark } from './dark';
 import { Surface } from './surface';
 
-export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
+export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore' | 'burn'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
   // unit
   u?: UnitDef; order?: Order; queue?: Order[]; path?: { x: number; y: number }[]; pathT?: number; pathWait?: number; cd?: number; tgt?: number;
   carry?: number; carryType?: 't' | 'o' | 'm'; gatherT?: number; lastGather?: { kind: 'tree' | 'seep' | 'ore'; id: number; tile: number };
-  fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
+  burnT?: number; fbCd?: number; xp?: number; rank?: number; facing?: number; moving?: boolean; stuckT?: number; partial?: boolean; lastPos?: [number, number]; atkAnim?: number; hitFlash?: number;
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
@@ -48,12 +48,13 @@ export const OFFICER_LIGHT = 4; // officers always carry a torch of at least thi
 export const REGROW_TIME = 360; // seconds before a felled tree grows back
 export const FOLK_RESPAWN = 90, FOLK_FIRST = 6; // seconds before a townsperson replaces one who died / first arrives after a building opens
 export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'enter' | 'in'; phase: number }
+export const BURN_TIME = 14, BURN_RATE = 0.025; // building fire: seconds it burns, and fraction of max HP lost per second (before resistance)
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
   rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
   terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; cliffMask: Uint8Array; regrow = new Map<number, number>(); folk: Folk[] = []; folkId = 1;
-  fire = new Float32Array(N * N); burning = new Set<number>();
+  burnB = new Set<number>(); fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
   occ = new Int32Array(N * N); // building id occupying tile
   soft = new Uint8Array(N * N); // 1 = building tile that units can still walk over (the empty corners of a big footprint; occ still blocks building here)
@@ -707,6 +708,18 @@ export class Game {
     for (let ix = 0, iy = 0; ix < nx || iy < ny;) { if ((0.5 + ix) / nx < (0.5 + iy) / ny) { x += sx; ix++; } else { y += sy; iy++; } if (this.inMap(x, y)) out.push(y * N + x); }
     return out;
   }
+  /** B: order every selected Pitchthrower to burn a spot (a flask lands there; trees, timber buildings and packs catch). */
+  cmdBurn(ids: number[], x: number, y: number, queued = false) {
+    let n = 0;
+    for (const id of ids) { const e = this.get(id); if (!e || e.dead || e.kind !== 'unit' || e.owner !== this.human || e.u!.attack?.proj !== 'flask') continue; this.setOrder(e, { type: 'burn', x, y }, queued); n++; }
+    return n > 0;
+  }
+  throwFlask(e: Ent, x: number, y: number, atk: AttackDef) {
+    e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4;
+    const dist = Math.hypot(x - e.x, y - e.y);
+    this.projs.push({ x: e.x, y: e.y, z: (e.z || 0) + 0.6, sx: e.x, sy: e.y, tx: x, ty: y, tgt: -1, speed: 6, t: 0, dur: Math.max(0.1, dist / 6), atk, owner: e.owner, kind: 'flask', mult: 1 + (e.rank || 0) * 0.12, src: e.id });
+    this.onEvent('sfx', { name: 'shot_flask', x: e.x, y: e.y });
+  }
   cmdFirebreak(uid: number, x0: number, y0: number, x1: number, y1: number): boolean {
     const e = this.get(uid); const sp = this.fbSpec(e); if (!e || !sp) return false;
     if ((e.fbCd || 0) > 0) { if (e.owner === this.human) this.onEvent('error', 'Firebreak recharging (' + Math.ceil(e.fbCd!) + 's)'); return false; }
@@ -1124,6 +1137,14 @@ export class Game {
         o.x = t.x; o.y = t.y;
         this.engage(e, t, dt, true); break;
       }
+      case 'burn': { // Pitchthrowers: walk into range of a spot and throw one flask at it (hotkey B)
+        const at = u.attack; if (!at || at.proj !== 'flask') { this.nextOrder(e); break; }
+        const d = Math.hypot(o.x! - e.x, o.y! - e.y);
+        if (d > at.range - 0.3) { this.moveTo(e, o.x!, o.y!, dt); break; }
+        if (d < (at.minRange || 0)) { this.nextOrder(e); break; }
+        if ((e.cd || 0) <= 0) { this.throwFlask(e, o.x!, o.y!, at); this.nextOrder(e); }
+        break;
+      }
       case 'gather': this.doGather(e, dt); break;
       case 'return': this.doReturn(e, dt); break;
       case 'build': this.doBuild(e, dt); break;
@@ -1526,7 +1547,7 @@ export class Game {
   /** Direct-fire shots (arrows, bolts, spit) are blocked by cliffs, buildings and thick forest; shells, bombs, flames and air arc over. Own troops never block. */
   lineOfFire(e: Ent, t: Ent, atk: AttackDef): boolean {
     if (!atk.proj || atk.range < 2.5 || e.u?.domain === 'air' || t.u?.domain === 'air') return true;
-    if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame') return true;
+    if (atk.proj === 'shell' || atk.proj === 'skull' || atk.proj === 'bomb' || atk.proj === 'flame' || atk.proj === 'flask') return true;
     const x0 = e.x, y0 = e.y, x1 = t.x, y1 = t.y; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
     const ex = this.tileOf(x0, y0), tx = this.tileOf(x1, y1);
     const hE = this.surf.height(x0, y0) + 0.6, hT = this.surf.height(x1, y1) + 0.6; // eye heights, in levels
@@ -1561,7 +1582,7 @@ export class Game {
     e.cd = atk.cd; e.atkAnim = 0.25; e.revealT = 4; // attacking gives you away for a few seconds
     if (atk.proj) {
       const dist = Math.hypot(t.x - e.x, t.y - e.y);
-      const speed = atk.proj === 'shell' || atk.proj === 'skull' ? 7 : atk.proj === 'bomb' ? 4 : atk.proj === 'flame' ? 9 : 14;
+      const speed = atk.proj === 'shell' || atk.proj === 'skull' ? 7 : atk.proj === 'bomb' ? 4 : atk.proj === 'flask' ? 6 : atk.proj === 'flame' ? 9 : 14;
       this.projs.push({ x: e.x, y: e.y, z: (e.z || 0) + 0.6, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tgt: t.id, speed, t: 0, dur: Math.max(0.1, dist / speed), atk, owner: e.owner, kind: atk.proj, mult, src: e.id });
       this.onEvent('sfx', { name: 'shot_' + atk.proj, x: e.x, y: e.y });
     } else {
@@ -1588,7 +1609,10 @@ export class Game {
       if (d > r) return;
       this.damage(t, atk.dmg * mult * (d < r * 0.4 ? 1 : 0.6), atk.type, owner, src);
     });
-    if (atk.ignite && this.rng.next() < atk.ignite) this.igniteNear(x, y, 1.5);
+    if (atk.ignite && this.rng.next() < atk.ignite) {
+      this.igniteNear(x, y, atk.proj === 'flask' ? 1.7 : 1.5);
+      if (atk.proj === 'flask') this.near(x, y, r + 3, t => { if (t.kind === 'bldg' && t.built && !t.dead && this.distPoint(t, x, y) <= r) this.lightBldg(t); }); // pitch sticks to timber
+    }
     this.fx.push({ kind: 'boom', x, y, t: 0, life: 0.6, r });
   }
   distPoint(b: Ent, x: number, y: number) { const cx = Math.max(b.tx!, Math.min(b.tx! + b.size!, x)), cy = Math.max(b.ty!, Math.min(b.ty! + b.size!, y)); return Math.hypot(x - cx, y - cy); }
@@ -2076,11 +2100,11 @@ export class Game {
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i]; p.t += dt;
       const t = this.get(p.tgt);
-      const homing = !(p.kind === 'shell' || p.kind === 'skull' || p.kind === 'bomb');
+      const homing = !(p.kind === 'shell' || p.kind === 'skull' || p.kind === 'bomb' || p.kind === 'flask');
       if (t && homing) { p.tx = t.x; p.ty = t.y; }
       const k = Math.min(1, p.t / p.dur);
       p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k;
-      const arc = p.kind === 'shell' || p.kind === 'skull' ? 3 : p.kind === 'arrow' ? 0.8 : 0;
+      const arc = p.kind === 'shell' || p.kind === 'skull' ? 3 : p.kind === 'flask' ? 2 : p.kind === 'arrow' ? 0.8 : 0;
       const tz = t ? (t.z || 0) : 0;
       p.z = (1 - k) * (p.z) + k * tz; p.z = (p.kind === 'bomb' ? 1 - k : 0.6 * (1 - k) + tz * k) + Math.sin(k * Math.PI) * arc;
       if (k >= 1) {
@@ -2154,7 +2178,41 @@ export class Game {
       if (this.trees[i] > 0 && this.fire[i] <= 0 && this.firebreak[i] <= 0) { this.fire[i] = 1; this.burning.add(i); }
     }
   }
+  /** Sets a finished building alight: it takes burn damage until the fire dies out (rain helps) and re-lights while trees burn next to it. */
+  lightBldg(b: Ent, dur = BURN_TIME) {
+    if (b.kind !== 'bldg' || b.dead || !b.built) return;
+    if (this.event?.kind === 'storm') return;
+    if (!(b.burnT! > 0)) { this.burnB.add(b.id); if (b.owner === this.human) this.onEvent('error', b.b!.name + ' is on fire!'); }
+    b.burnT = Math.max(b.burnT || 0, dur);
+  }
+  /** Fire resistance: timber burns fastest, stone and upgraded HQs resist. */
+  burnResist(b: Ent) {
+    if (b.b!.role === 'hq') return (b.level || 1) >= 3 ? 0.25 : (b.level || 1) === 2 ? 0.5 : 0.8;
+    return b.key === 'foundry' || b.key === 'sunforge' || b.key === 'watchtower' ? 0.5 : 1;
+  }
+  updateBldgFire(dt: number) {
+    if (this.burning.size && Math.random() < dt * 2) { // flames on the tiles next to a building light it
+      for (const i of this.burning) {
+        const x = i % N, y = (i / N) | 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          if (!this.inMap(x + ox, y + oy)) continue; const o = this.occ[(y + oy) * N + x + ox]; if (!o) continue;
+          const b = this.ents.get(o); if (b && b.kind === 'bldg') this.lightBldg(b);
+        }
+      }
+    }
+    if (!this.burnB.size) return;
+    const raining = this.event?.kind === 'storm';
+    for (const id of this.burnB) {
+      const b = this.ents.get(id);
+      if (!b || b.dead) { this.burnB.delete(id); continue; }
+      b.burnT! -= dt * (raining ? 4 : 1);
+      if (b.burnT! <= 0) { b.burnT = 0; this.burnB.delete(id); continue; }
+      this.damage(b, b.maxHp * BURN_RATE * this.burnResist(b) * dt, 'fire', -1, 0, true);
+      if (Math.random() < dt * 6) this.fx.push({ kind: 'spark', x: b.x + (Math.random() - 0.5) * b.size!, y: b.y + (Math.random() - 0.5) * b.size!, t: 0, life: 0.7, c: '#ff8a2a', z: 1 + Math.random() });
+    }
+  }
   updateFire(dt: number) {
+    this.updateBldgFire(dt);
     if (!this.burning.size) return;
     const raining = this.event?.kind === 'storm';
     const spread = (this.mut.wildfire ? 0.12 : 0.025) * (raining ? 0.3 : 1);

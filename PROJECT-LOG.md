@@ -455,3 +455,10 @@ Template:
 - **Asked:** the attacked town in Damon's screenshot was his teammate's; allies should be visible.
 - **Decided:** in Teams mode allies' units and buildings give you sight (computeVis), so you see their light, units and attackers. Ally buildings were already never frozen.
 - **Shipped:** stacked on PR 50. Headless Teams game: a far ally building is in vision, an enemy base is not.
+
+## 2026-12-23: Pitchthrower and Hunters' Lodge (fire thread)
+- **Asked:** Damon: "is there a way to burn down forests?" then wants a ranged building for ranged units and a unit that throws fire bombs, to attack units and burn trees and towns. Answers: move all three archer forms to the new building, Watch only for now.
+- **Decided and why:** reused the existing wildfire (tree spread, `igniteNear`) instead of a new system; the old G firebreak stays. Fire now also damages buildings (2.5% max HP/s for 14 s; HQ levels and stone resist; rain helps) because Damon asked for towns to burn. Pitchthrower uses siege damage (strong vs buildings and heavy armour, weak vs light) with splash. B orders a burn at a spot because auto-targeting alone never aims at forests.
+- **Shipped:** `pitchthrower` and `lodge` in data.ts, flask/burn/building fire in game.ts, B card and targeting in main.ts, AI builds the Lodge and mixes in Pitchthrowers (not Easy), ink art for both, CODE-MAP.md, briefs/fire-bomb.md. Tested headless: burn order lights and burns trees, a lit barracks loses ~25% in 10 s, 10 minute Hard AI match builds a Lodge and trains archers and a Pitchthrower, no errors. PR open, not merged.
+- **Open:** AI never picks forests to burn; fire does not jump building to building; no way to put fires out; classic art style uses the generic archer drawing for the Pitchthrower; numbers are first guesses.
+
