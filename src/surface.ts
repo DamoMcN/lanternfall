@@ -5,6 +5,7 @@
 // split into two triangles along one diagonal, exactly like the mesh the graphics card draws, so a sprite standing on
 // the ground sits exactly on the drawn surface.
 import { N, T_WATER, T_SHALLOW, T_BRIDGE } from './map';
+import { cliffWalls, type CliffWall } from './cliffwall';
 
 /** Screen pixels one level of height lifts the ground at zoom 1. */
 export const LIFT = 24;
@@ -50,6 +51,14 @@ export class Surface {
         let m = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (ox || oy) m += at(x + ox, y + oy);
         this.hv[i] = src[i] * 0.5 + (m / 8) * 0.5;
       } }
+    // corners INSIDE a cliff band (all four tiles round them are cliff) take the height of the band's top, so the band is a flat rock shelf
+    // and the whole drop happens in its last row, where the vertical wall stands (see cliffwall.ts). No walkable tile touches these corners.
+    { const src = this.hv.slice(), inner = (x: number, y: number) => x > 0 && y > 0 && x < n && y < n && cliff[(y - 1) * n + x - 1] > 0 && cliff[(y - 1) * n + x] > 0 && cliff[y * n + x - 1] > 0 && cliff[y * n + x] > 0;
+      for (let y = 1; y < n; y++) for (let x = 1; x < n; x++) {
+        if (!inner(x, y)) continue;
+        let top = src[y * V + x]; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx > n || yy > n || inner(xx, yy)) continue; top = Math.max(top, src[yy * V + xx]); }
+        this.hv[y * V + x] = top;
+      } }
     // never steeper than 0.6 per tile along either axis, even where a shore pins corners to 0 (pull heights down towards the pins);
     // the faces of cliffs are the one exception
     const hv = this.hv, M = 0.6, cl = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < n && ty < n && cliff[ty * n + tx] > 0;
@@ -60,6 +69,9 @@ export class Surface {
       for (let y = V - 1; y >= 0; y--) for (let x = V - 1; x >= 0; x--) { const i = y * V + x; if (x < V - 1 && !hEdge(x, y)) hv[i] = Math.min(hv[i], hv[i + 1] + M); if (y < V - 1 && !vEdge(x, y)) hv[i] = Math.min(hv[i], hv[i + V] + M); }
     }
   }
+  private _walls: CliffWall[] | null = null;
+  /** The cliffs' vertical faces, worked out once on first use (cliffwall.ts). */
+  get walls(): CliffWall[] { return this._walls ??= cliffWalls(this); }
   /** Height (in levels) at a point in tile coordinates, following the same two triangles per tile as the drawn mesh. */
   height(x: number, y: number): number {
     const n = this.n, V = this.V;

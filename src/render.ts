@@ -18,7 +18,7 @@ const TEX = 8; // terrain texture px per tile
 /** floats per cliff ink line (see Renderer.buildCliffInk) */
 const CINK = 8;
 const chash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-const CLIFF_STONE = [60, 57, 56], CLIFF_EARTH = [64, 54, 47], CLIFF_CHALK = [104, 99, 90];
+const CLIFF_STONE = [58, 58, 62], CLIFF_EARTH = [60, 56, 56], CLIFF_CHALK = [98, 96, 94];
 const ink = () => SETTINGS.style === 'ink'; // Ink & Ember look (Settings > Art style; applies to the next game)
 const LAMP_SC = [0.16, 0.25, 0.36]; // lamp post sprite scale per level I-III (was 0.36 for all; level I too big next to units, level III about half a building; v0.5.1)
 /** Ink & Ember: a thick near-black outline around everything drawn on a sprite canvas. */
@@ -200,21 +200,19 @@ export class Renderer {
     // a slight hand wobble, the same every frame (seeded by position) and the same at shared ends, so the lines join up
     const j = (x: number, y: number) => (chash(x * 12.9 + y * 78.2) - 0.5) * 0.14;
     const sc = (x: number, y: number) => cam.toScreen(x + j(x, y), y + j(y, x));
-    // scratches (under the lines): on faces turned towards the camera, straight down from the lip towards the foot, each a different length
-    c.strokeStyle = 'rgba(14,10,8,0.6)'; c.lineWidth = Math.max(1, 1.1 * z); c.beginPath();
-    for (let y = minY; y <= maxY; y++) for (let k = at[y * N + minX]; k < at[y * N + maxX + 1]; k++) {
-      const o = k * CINK; if (ink[o + 4] !== 0) continue;
-      const ax = ink[o], ay = ink[o + 1], bx = ink[o + 2], by = ink[o + 3], nx = ink[o + 5], ny = ink[o + 6], dp = ink[o + 7];
-      // 2-4 strokes per line at uneven spacing, uneven lengths and a slight lean, so the face reads as split rock, not a fence
-      const seed = ax * 31.7 + ay * 17.3, n = 2 + Math.floor(chash(seed) * 3);
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.2 + 0.6 * chash(seed + i * 5.1)) / n, lx = ax + (bx - ax) * t, ly = ay + (by - ay) * t, [sx, sy] = cam.toScreen(lx, ly), [, fy] = cam.toScreen(lx + nx * dp, ly + ny * dp);
-        const drop = fy - sy; if (drop < 5 * z) continue; // face turned away: hidden behind the lip
-        const r = chash(seed + i * 9.7), len = 0.2 + 0.7 * r * r, lean = (chash(seed + i * 3.3) - 0.5) * 3 * z;
-        c.moveTo(sx, sy + 1.5 * z); c.lineTo(sx + lean, sy + drop * len);
+    // scratches down the vertical cliff walls (cliffwall.ts) where a wall faces the camera: uneven lengths and a slight lean, so it reads as split rock
+    const walls = cam.surf?.walls; if (walls) {
+      c.strokeStyle = 'rgba(14,10,8,0.5)'; c.lineWidth = Math.max(1, 1.1 * z); c.beginPath();
+      const k = LIFT / 40;
+      for (const w of walls) for (let i = 1; i < w.x.length - 1; i += 2) {
+        const x = w.x[i], y = w.y[i]; if (x < minX || x > maxX + 1 || y < minY || y > maxY + 1) continue;
+        const drop = w.top[i] - w.bot[i]; if (drop < 0.4 || cam.dep(x - w.nx[i], y - w.ny[i]) <= cam.dep(x, y)) continue; // faces away: hidden
+        const h = cam.surf.height(x, y), seed = x * 31.7 + y * 17.3; if (chash(seed) < 0.35) continue;
+        const [sx, sy] = cam.toScreen(x, y, (w.top[i] - h) * k), r = chash(seed + 9.7), len = 0.25 + 0.65 * r * r, lean = (chash(seed + 3.3) - 0.5) * 3 * z;
+        c.moveTo(sx, sy + 2 * z); c.lineTo(sx + lean, sy + drop * LIFT * z * len);
       }
+      c.stroke();
     }
-    c.stroke();
     // no outline along the lip or the foot (Damon, 23 Dec: "get rid of the outline"); the dark face, its scratches and the shadow carry the wall
   }
   // ---------------------------------------------------------------- terrain texture
@@ -304,20 +302,29 @@ export class Renderer {
           const gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
           const cw = cwr <= 0.4 ? 0 : cwr >= 0.6 ? 1 : (cwr - 0.4) * 5;
           let r0 = data[k], g0 = data[k + 1], b0 = data[k + 2];
-          if (cw > 0) {
+          // the band's flat top (rel near 0: the brink of the cliff) keeps the high ground's own colour, with only a little stone showing;
+          // the rock face is painted where the ground drops (the vertical wall in gpu.ts takes its colours from here)
+          const faceW = rel < 0.3 ? 0 : rel > 0.48 ? 1 : (rel - 0.3) / 0.18;
+          if (cw > 0 && faceW < 1) { const q = cw * (1 - faceW) * 0.18; r0 = r0 * (1 - q) + 120 * q; g0 = g0 * (1 - q) + 112 * q; b0 = b0 * (1 - q) + 98 * q; }
+          if (cw > 0 && faceW > 0) {
+            const cwF = cw * faceW;
             // the face, shaded like a drawn rock wall: light from the upper left (sunny faces bright, shaded faces dark), a lit top edge
             // fading to a deep foot, soft blotches and columns of rock along the band, and a ledge (a lit step with a dark crack under it)
             const tint = cs === 1 ? CLIFF_STONE : cs === 2 ? CLIFF_EARTH : CLIFF_CHALK;
             const along = (px * -tgy + py * tgx) / gmm;
-            let lt = 0.66 + 0.4 * dir;                                                   // which way the face turns to the light
-            lt *= rel < 0.18 ? 1.45 - rel * 1.4 : 1.2 - 0.85 * Math.pow((rel - 0.18) / 0.82, 1.1); // lit top, deepening to the foot
+            const rf = Math.max(0, Math.min(1, (rel - 0.3) / 0.7)); let lt = 0.66 + 0.4 * dir;           // which way the face turns to the light (rf: 0 top of the face, 1 foot)
+            lt *= rf < 0.18 ? 1.25 - rf * 0.6 : 1.14 - 0.8 * Math.pow((rf - 0.18) / 0.82, 1.1); // lit top, deepening to the foot
             const ua = along / 4.2, ia = Math.floor(ua), fa = ua - ia, sa = fa * fa * (3 - 2 * fa);
             lt *= 0.78 + 0.42 * (chash(ia) * (1 - sa) + chash(ia + 1) * sa);            // blotches of lighter and darker rock
             lt *= 0.92 + 0.1 * Math.sin(along * 1.3 + chash(ia + 40) * 3);               // soft vertical columns
             const ledge = 0.4 + 0.12 * (chash(Math.floor(along / 9) + 21) - 0.5);
-            if (rel > ledge - 0.07 && rel < ledge) lt *= 1.18; else if (rel >= ledge && rel < ledge + 0.06 && chash(Math.floor(along / 5) + 9) > 0.3) lt *= 0.62;
+            if (rf > ledge - 0.07 && rf < ledge) lt *= 1.18; else if (rf >= ledge && rf < ledge + 0.06 && chash(Math.floor(along / 5) + 9) > 0.3) lt *= 0.62;
             const fr = tint[0] * lt, fg = tint[1] * lt, fb = tint[2] * lt;
-            r0 = r0 * (1 - cw) + fr * cw; g0 = g0 * (1 - cw) + fg * cw; b0 = b0 * (1 - cw) + fb * cw;
+            // the outer strip of the band (in front of the wall) is scree that fades into the ground, so the tile steps at the band's edge don't show
+            const scree = rel > 0.68 ? Math.min(1, (rel - 0.68) / 0.26) * (0.75 + 0.25 * chash(px * 0.37 + py * 0.71)) : 0;
+            const cwS = cwF * (1 - scree * 0.85);
+            r0 = r0 * (1 - cwS) + fr * cwS; g0 = g0 * (1 - cwS) + fg * cwS; b0 = b0 * (1 - cwS) + fb * cwS;
+            if (scree > 0 && chash(px * 1.31 + py * 2.17) > 0.82) { r0 *= 0.6; g0 *= 0.6; b0 *= 0.6; } // pebbles
           }
           // a pale rim on the high ground just above the lip, a cast shadow on the low ground below the foot
           if (cwr < 0.5) {
