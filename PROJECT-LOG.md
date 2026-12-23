@@ -482,3 +482,8 @@ Template:
 - **Asked:** Damon: dislikes the floating draggable building windows (PR 27). Mockups of 3 options; he picked B (a card) but with tabs instead of "More", not attached to the building, fixed off-centre to the right.
 - **Decided and why:** one card only, never draggable, no minimise/tray: selecting another own building swaps it, Esc or selecting anything that is not an own building closes it. Reused the existing `BWin` render code (tabs, queue, buttons) so only the window plumbing changed.
 - **Shipped:** `src/main.ts` (openBWin/checkSelWindow/updateTray, drag and clamp removed), `index.html` CSS (fixed spot, tray removed), CODE-MAP. Headless test: card opens at x=784 on a 1400 wide screen, Train button queues a unit, tabs switch, Esc closes, selecting a unit closes it, no errors. Swapping between two different buildings not hand-tested (only the HQ exists at start).
+
+## 2026-12-23 03:50: Dark threat step 1 (thread: Make the darkness a real threat)
+- **Asked:** Damon: the dark is little to no threat, the game feels like a normal RTS. Agreed: the dark reacts to light, noise and edge outposts with a slow timer under it; one town on the whole map raided every 3-5 min late; raids spawn from any dark tile; a rough calm / uneasy / hunted meter.
+- **Decided and why:** raids come from unseen dark tiles 15-25 tiles from the target, not only holes, so lighting the map shrinks the spawn area. Big units stay hole-only (assumed). Roster renames (Watcher, Mauler, Smotherer...) and the Creep/patrol ideas are later steps; art belongs to the Dark factions thread.
+- **Shipped:** `THREAT` clock and dark-tile raids in `dark.ts`, mood text beside the clock. Headless 30 min test: 4 raids, no errors. No new art.

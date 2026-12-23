@@ -161,7 +161,8 @@ function onGameEvent(type: string, d: any) {
     case 'improved': if (d.owner === me) { const k: string = d.key; const nm = k === 'lvl' ? BLDGS[d.bkey].name + ' reached a new level' : k.startsWith('upg:') ? ((BLDG_UPGS[d.bkey] || []).find(u => u.key === k.slice(4))?.name || 'Upgrade') + ' complete' : 'Research complete: ' + (RESEARCH.find(r => r.key === k.slice(4))!.names[myF][game.players[me].research[k.slice(4) as 'atk'] - 1]); announce(nm, false, 'good'); sound.play('built'); refreshCard(true); } break;
     case 'snatchwarn': if (d.owner === me) { R.pings.push({ x: d.x, y: d.y, t: 0, c: '#f22' }); if (inView(d.x, d.y)) sound.play('error'); } break;
     case 'snatched': if (d.owner === me) { announce(UNITS[d.key].name + (d.died ? ' was taken by the dark.' : ' was dragged into the dark and clawed free.'), d.died, 'warn'); lastAlert = { x: d.x, y: d.y }; } break;
-    case 'swarmraid': announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
+    case 'swarmraid': if (d.owner !== undefined && d.owner !== me && !game.isAlly(me, d.owner)) break; // a raid on someone else's town: no ping (it would show where their buildings are)
+      announce('Something is crawling out of the dark...', true, 'warn'); sound.play('alarm'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#3ff0d8' }); lastAlert = { x: d.x, y: d.y }; break;
     case 'swarmrise': announce('The holes are opening!', true, 'warn'); break;
     case 'swarmrecall': announce('The Blood Moon sets. The swarm crawls back underground.', false, 'event'); break;
     case 'tallone': banner('THE TALL ONE', 'Something has climbed out of the deepest pit. Kill it to seal the pit for good.', '#e8e6e0'); sound.play('roar'); R.pings.push({ x: d.x, y: d.y, t: 0, c: '#fff' }); lastAlert = d; break;
@@ -186,7 +187,7 @@ function updateHud() {
   $('r-s').textContent = 'Supply ' + p.supply + '/' + p.cap;
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
-  $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '');
+  $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '') + (game.dark ? ' · ' + game.dark.mood(game.human) : '');
   if (p.hqGrace >= 0) { $('event').textContent = 'NEW HQ NEEDED ' + Math.ceil(p.hqGrace) + 's'; $('event').className = 'ev-eclipse'; } else { const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
   $('event').className = ev ? 'ev-' + ev.kind : ''; }
   const hero = game.get(p.heroId);
