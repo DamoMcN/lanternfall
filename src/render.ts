@@ -1147,8 +1147,10 @@ export class Renderer {
       c.strokeStyle = `rgba(190,240,255,${0.6 * a})`; c.lineWidth = 1; c.stroke();
       if ((i + Math.floor(this.t * 2)) % 3 === 0) this.glowAt(px, py - 4 * z, 18 + 4 * Math.sin(this.t * 4 + i), 'teal', 0.5 * a);
     }
+    // burning buildings glow and flicker
+    for (const b of g.list) { if (b.kind !== 'bldg' || !(b.burnT! > 0) || b.dead || !g.visibleToOwner(g.human, b)) continue; for (let n = 0; n < 3; n++) { const [px, py] = this.cam.toScreen(b.x + (n - 1) * b.size! * 0.25, b.y + (n % 2 ? 0.2 : -0.2) * b.size!, 1.2 + n * 0.4); this.glowAt(px, py - 6, (22 + 6 * Math.sin(this.t * 9 + n * 2)) * this.cam.zoom, 'fire', 0.85); } }
     // projectiles glow
-    for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
+    for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb' || k === 'flask') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
   }
   drawMotes(dt: number, minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, c = this.ctx, z = this.cam.zoom;
@@ -1201,6 +1203,7 @@ export class Renderer {
     const k = p.kind;
     if (k === 'arrow' || k === 'bolt') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.6); const a = Math.atan2(py - qy, px - qx); c.strokeStyle = k === 'bolt' ? '#ffe9a0' : '#d8c8a0'; c.lineWidth = 1.5 * z; c.beginPath(); c.moveTo(px, py); c.lineTo(px - Math.cos(a) * 10 * z, py - Math.sin(a) * 10 * z); c.stroke(); }
     else if (k === 'spit') { c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(px, py, 3 * z, 0, Math.PI * 2); c.fill(); }
+    else if (k === 'flask') { c.fillStyle = '#6b5a3e'; c.beginPath(); c.arc(px, py, 3.5 * z, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#15100c'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(px + 1.5 * z, py - 4 * z, (2.2 + Math.sin(this.t * 30)) * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'shell' || k === 'bomb') { c.fillStyle = '#ffb040'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(120,120,120,0.4)'; c.beginPath(); c.arc(px - 4 * z, py + 3 * z, 3 * z, 0, Math.PI * 2); c.fill(); }
     else if (k === 'skull') { c.fillStyle = '#e8e0d0'; c.beginPath(); c.arc(px, py, 5 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f4f7ff'; c.fillRect(px - 2.5 * z, py - 1 * z, 2 * z, 2 * z); c.fillRect(px + 0.5 * z, py - 1 * z, 2 * z, 2 * z); }
     else if (k === 'flame') { for (let n = 0; n < 4; n++) { const t = n / 4; const [fx, fy] = this.cam.toScreen(p.x - (p.x - p.sx) * t * 0.5, p.y - (p.y - p.sy) * t * 0.5, p.z); c.fillStyle = `rgba(255,${180 - n * 30},40,${0.9 - t})`; c.beginPath(); c.arc(fx, fy, (6 - n) * z, 0, Math.PI * 2); c.fill(); } }
@@ -1312,8 +1315,8 @@ export class Renderer {
     if (this.targeting === 'firebreak') return this.drawFbPreview();
     if (this.targeting === 'explore') { const [mx, my] = this.mouseWorld; if (this.fbStart) this.drawBox([this.fbStart[0], this.fbStart[1], mx, my], 'rgba(255,220,140,0.9)'); return; }
     const [x, y] = this.mouseWorld; const [px, py] = this.cam.toScreen(x, y); const c = this.ctx, z = this.cam.zoom;
-    const r = this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
-    c.strokeStyle = this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);
+    const r = this.targeting === 'burn' ? 1.7 : this.targeting === 'lance' ? 5 : this.targeting === 'vortex' ? 6.5 : 7;
+    c.strokeStyle = this.targeting === 'burn' ? '#ff8a2a' : this.targeting === 'lance' || this.targeting === 'flare' ? '#ffe080' : '#b070ff'; c.lineWidth = 2; c.setLineDash([6, 4]);
     c.beginPath(); c.ellipse(px, py, r * 32 * z * 1.41, r * 16 * z * 1.41, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
   }
 

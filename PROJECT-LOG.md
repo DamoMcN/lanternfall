@@ -431,3 +431,10 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Pitchthrower and Hunters' Lodge (fire thread)
+- **Asked:** Damon: "is there a way to burn down forests?" then wants a ranged building for ranged units and a unit that throws fire bombs, to attack units and burn trees and towns. Answers: move all three archer forms to the new building, Watch only for now.
+- **Decided and why:** reused the existing wildfire (tree spread, `igniteNear`) instead of a new system; the old G firebreak stays. Fire now also damages buildings (2.5% max HP/s for 14 s; HQ levels and stone resist; rain helps) because Damon asked for towns to burn. Pitchthrower uses siege damage (strong vs buildings and heavy armour, weak vs light) with splash. B orders a burn at a spot because auto-targeting alone never aims at forests.
+- **Shipped:** `pitchthrower` and `lodge` in data.ts, flask/burn/building fire in game.ts, B card and targeting in main.ts, AI builds the Lodge and mixes in Pitchthrowers (not Easy), ink art for both, CODE-MAP.md, briefs/fire-bomb.md. Tested headless: burn order lights and burns trees, a lit barracks loses ~25% in 10 s, 10 minute Hard AI match builds a Lodge and trains archers and a Pitchthrower, no errors. PR open, not merged.
+- **Open:** AI never picks forests to burn; fire does not jump building to building; no way to put fires out; classic art style uses the generic archer drawing for the Pitchthrower; numbers are first guesses.
+

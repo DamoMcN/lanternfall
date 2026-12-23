@@ -346,6 +346,8 @@ function cardButtons(): Btn[] {
     }
     const hero = units.find(u => u.u!.hero);
     if (hero) out.push({ key: 'F', label: hero.u!.ability === 'flare' ? 'Flare' : 'Swallow', tip: hero.u!.desc + (p.heroCd > 0 ? ` (ready in ${Math.ceil(p.heroCd)}s)` : ''), dis: p.heroCd > 0, act: () => { R.targeting = hero.u!.ability!; }, prog: p.heroCd > 0 ? 1 - p.heroCd / 50 : undefined });
+    const throwers = units.filter(u => u.u!.attack?.proj === 'flask');
+    if (throwers.length) out.push({ key: 'B', label: 'Burn', tip: `<b>Burn</b> (${throwers.length > 1 ? throwers.length + ' Pitchthrowers' : 'Pitchthrower'})<br>Click a spot: they walk into range and hurl a flask of burning pitch. Lights trees, timber buildings and anyone standing there. Fire spreads, and burns your own trees and towns too.`, act: () => { R.targeting = 'burn'; R.fbStart = null; amoveMode = patrolMode = false; } });
     const fbs = units.filter(u => game.fbSpec(u));
     if (fbs.length) {
       const best = fbs.reduce((a, b) => ((a.fbCd || 0) <= (b.fbCd || 0) ? a : b)); const sp = game.fbSpec(best)!; const cd = Math.max(0, best.fbCd || 0);
@@ -743,6 +745,7 @@ function setupInput() {
       else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
+    if (R.targeting === 'burn') { game.cmdBurn(selected().filter(u => u.kind === 'unit').map(u => u.id), wx, wy, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); if (!e.shiftKey) R.targeting = null; refreshCard(true); return; }
     if (R.targeting) {
       const t = R.targeting; const sel = selected();
       if (t === 'flare' || t === 'swallow') { const h = sel.find(u => u.u?.hero); if (h) game.useAbility(h.id, wx, wy); }
@@ -937,7 +940,7 @@ function frame(now: number) {
     for (const e of game.list) if (e.kind === 'unit' && !e.dead && e.px !== undefined && Math.abs(e.x - e.px) + Math.abs(e.y - e.py!) < 1.5) { real.push([e, e.x, e.y]); e.x = e.px + (e.x - e.px) * lerp; e.y = e.py! + (e.y - e.py!) * lerp; }
     try { R.draw(dt); } finally { for (const [e, x, y] of real) { e.x = x; e.y = y; } }
     cardT -= dt; if (cardT <= 0) { cardT = 0.25; updateHud(); refreshCard(); updateSelPanel(); updateBWins(); tips(); }
-    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting === 'explore' ? 'Explore: drag a box for the border, or click to explore anywhere · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
+    $('modehint').textContent = R.placing ? 'Placing ' + BLDGS[R.placing.key].name + ' · Shift to place several · Right-click to cancel' : R.targeting === 'firebreak' ? 'Firebreak: click and drag a line · Right-click to cancel' : R.targeting === 'burn' ? 'Burn: click a spot to hurl pitch (Shift keeps the order mode on) · Right-click to cancel' : R.targeting === 'follow' ? 'Follow: click one of your bearers · Right-click to cancel' : R.targeting === 'explore' ? 'Explore: drag a box for the border, or click to explore anywhere · Right-click to cancel' : R.targeting ? 'Choose a target · Right-click to cancel' : amoveMode ? 'Attack-move: click a destination' : patrolMode ? 'Patrol: click a point' : '';
   }
   requestAnimationFrame(frame);
 }

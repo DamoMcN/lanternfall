@@ -54,6 +54,8 @@ addU(U({ key: 'medic', name: 'Lamp Medic', faction: 'L', hp: 70, speed: 2.7, cos
   desc: 'Carries the wounded to the Infirmary. Does nothing else: no attack. Fetches downed soldiers by itself.' }));
 addU(U({ key: 'glassbow', upTo: 'lensbow', upLine: 2, upCost: { t: 40, o: 30, m: 25 }, name: 'Glassbow', faction: 'L', hp: 70, speed: 2.1, cost: { t: 50, o: 40 }, time: 15, shape: 'archer',
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
+addU(U({ key: 'pitchthrower', name: 'Pitchthrower', faction: 'L', hp: 80, speed: 2.0, cost: { t: 60, o: 70 }, time: 18, shape: 'archer', size: 0.3,
+  attack: { type: 'siege', dmg: 16, range: 5.5, minRange: 1.5, cd: 3.2, targets: G, splash: 1.3, proj: 'flask', ignite: 0.9 }, desc: 'Hurls clay flasks of burning pitch. Splash damage to packs, melts buildings, sets forests alight (B: burn a chosen spot). Fire does not care whose trees they are. Ground targets only.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
   attack: { type: 'blade', dmg: 22, range: 1, cd: 1.4, targets: G }, light: 3, desc: 'Heavy cavalry carrying a burning brazier. Lights the way.' }));
 addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 150, o: 120 }, time: 26, tier: 2, shape: 'siege', supply: 2, size: 0.45,
@@ -154,7 +156,8 @@ addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, co
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 1.5, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 5, light: 2.5, role: 'supply', desc: '+5 supply.' }));
 addB(B({ key: 'cistern', name: 'Storehouse', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'storage', desc: 'Raises the most timber, oil and metal you can hold by 1000 each (everyone starts with room for 1000). Workers can also drop resources here.' }));
-addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'glassbow', 'porter', 'lightbearer'], desc: 'Trains infantry, archers and bearers. Knights now come from the Stables.' }));
+addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'porter', 'lightbearer'], desc: 'Trains infantry and bearers. Archers and Pitchthrowers now come from the Hunters\' Lodge, knights from the Stables.' }));
+addB(B({ key: 'lodge', name: 'Hunters\' Lodge', faction: 'L', size: 3, hp: 1100, cost: { t: 140, o: 30 }, time: 34, light: 3, role: 'range', trains: ['glassbow', 'pitchthrower'], desc: 'Shooting range of the witch hunters. Trains Glassbow archers (and their upgrades) and Pitchthrowers, who burn forests, towns and packs of enemies. Archers no longer come from the Barracks.' }));
 addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
 addB(B({ key: 'infirmary', folk: 1, name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
 addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));
@@ -188,7 +191,7 @@ export const TIER_COST: Record<string, Cost & { time: number }> = { tier2: { t: 
 export const RES_NAMES: Record<Faction, [string, string]> = { L: ['Timber', 'Oil'], G: ['Rot', 'Ichor'] };
 export const TIER_NAMES: Record<Faction, string[]> = { L: ['', 'Smoulder', 'Kindled', 'Radiant'], G: ['', 'Dusk', 'Midnight', 'Abyss'] };
 export const BUILD_LIST: Record<Faction, string[]> = {
-  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'lumbercamp', 'rendery', 'mine', 'tavern', 'chapel', 'hearthhall'],
+  L: ['lamppost', 'cottage', 'barracks', 'cistern', 'dockyard', 'aerie', 'watchtower', 'foundry', 'beacon', 'sunforge', 'infirmary', 'stables', 'farm', 'lumbercamp', 'rendery', 'mine', 'tavern', 'chapel', 'hearthhall', 'lodge'],
   G: ['gloomspire', 'broodpod', 'den', 'rotcache', 'grotto', 'roost', 'lurker', 'ossuary', 'heart', 'maw'],
 };
 export const SUPER_CHARGE = 180;
