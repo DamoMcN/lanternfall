@@ -28,11 +28,13 @@ export interface Ent {
 }
 /** Owner id of the dark threats (swarm, Taken, wild guards). Real players are every other id >= 0: 0 (you), 1, 3, 4. */
 export const DARK = 2;
+/** seconds a player has to finish a new HQ after losing their last one */
+export const HQ_GRACE = 120;
 export const isP = (o: number) => o >= 0 && o !== DARK;
 export interface Player {
   team: number;
   id: number; faction: Faction; res: { t: number; o: number; m: number }; supply: number; cap: number; tier: number; ai: boolean;
-  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean;
+  heroId: number; heroCd: number; heroDeadT: number; food: number; foodRate: number; mood: number; raidT: number; dmgBonus: number; gatherMult: number; alive: boolean; hqN: number; hqPeak: number; hqGrace: number;
   research: { atk: number; arm: number; spd: number }; rules: Rules;
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
@@ -86,7 +88,7 @@ export class Game {
     // test build: the Last Watch against the Candle Saints (stand-in: a recoloured Watch); the Taken are now AI-only
     const pf: Faction = 'L', af: Faction = 'L';
     const mkP = (id: number, faction: Faction, ai: boolean): Player => ({ id, team: id, faction, res: { t: 400, o: 200, m: 0 }, supply: 0, cap: 0, tier: 1, ai, heroId: 0, food: 150, foodRate: 0, mood: 80, raidT: 0, heroCd: 0, heroDeadT: 0, dmgBonus: 0,
-      gatherMult: 1, alive: true, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
+      gatherMult: 1, alive: true, hqN: 0, hqPeak: 0, hqGrace: -1, research: { atk: 0, arm: 0, spd: 0 }, rules: defaultRules(), stats: { gathered: 0, kills: 0, lost: 0, built: 0, trained: 0, army: [], eco: [] } });
     // slots: 0 you, 1 first AI, 2 the dark (never a team), 3 and 4 further AIs. Unused slots stay dead and out of `pids`.
     this.players = [mkP(0, pf, false), mkP(1, af, true), mkP(DARK, 'L', false), mkP(3, af, true), mkP(4, af, true)];
     this.pids = [0, 1, 3, 4].slice(0, nAI + 1);
@@ -886,16 +888,20 @@ export class Game {
       }
     }
     // lighthouse income
-    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && e.capOwner! >= 0 && e.capOwner! < 2) this.players[e.capOwner!].res.o += 1.5 * dt;
+    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && isP(e.capOwner!)) this.players[e.capOwner!].res.o += 1.5 * dt;
     // shrine bonus
     for (const p of this.players) p.dmgBonus = 0;
-    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && e.capOwner! >= 0 && e.capOwner! < 2) this.players[e.capOwner!].dmgBonus += 0.15;
-    // defeat check
+    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && isP(e.capOwner!)) this.players[e.capOwner!].dmgBonus += 0.15;
+    // defeat check: a player is out when they have no finished HQ. After the last one falls they get HQ_GRACE seconds to finish a new one
+    for (const id of this.pids) this.players[id].hqN = 0;
+    for (const e of this.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.role === 'hq' && isP(e.owner)) this.players[e.owner].hqN++;
     for (const id of this.pids) {
       const p = this.players[id];
       if (!p.alive) continue;
-      const has = this.list.some(e => !e.dead && e.owner === p.id && ((e.kind === 'bldg' && e.b!.role !== 'light' && e.b!.role !== 'tower') || (e.kind === 'unit' && e.u!.worker)));
-      if (!has) { p.alive = false; this.onEvent('eliminated', { owner: p.id }); }
+      if (p.hqN > p.hqPeak) p.hqPeak = p.hqN;
+      if (p.hqN > 0) { if (p.hqGrace >= 0) { p.hqGrace = -1; this.onEvent('hqrestored', { owner: p.id }); } continue; }
+      if (p.hqGrace < 0) { p.hqGrace = HQ_GRACE; this.onEvent('hqlost', { owner: p.id, secs: HQ_GRACE }); }
+      else if ((p.hqGrace -= dt) <= 0) { p.alive = false; p.hqGrace = -1; this.onEvent('eliminated', { owner: p.id }); }
     }
     // the match ends when you are out, or when only one side is left standing (winner = you if your side won, else an owner id from the winning side)
     if (this.winner < 0) {
@@ -904,6 +910,12 @@ export class Game {
       if (!this.players[this.human].alive) { this.winner = alive.length ? alive[0] : 1; this.onEvent('gameover', { winner: this.winner }); }
       else if (sides.size <= 1) { this.winner = this.human; this.onEvent('gameover', { winner: this.winner }); }
     }
+  }
+  /** Enemy owners to mark on the minimap: nearly beaten = down to their last HQ after losing one, or the last enemy side standing. */
+  nearlyBeaten(viewer: number): number[] {
+    const foes = this.pids.filter(i => this.players[i].alive && this.isEnemy(viewer, i));
+    const lastSide = new Set(foes.map(i => this.players[i].team)).size === 1;
+    return foes.filter(i => { const p = this.players[i]; return (p.hqN > 0 || p.hqGrace >= 0) && (lastSide || p.hqGrace >= 0 || (p.hqN <= 1 && p.hqPeak > 1)); });
   }
   // formations: count followers, give each a stable slot, cap leader speed to the slowest follower
   formationTick() {

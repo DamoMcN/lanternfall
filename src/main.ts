@@ -166,6 +166,8 @@ function onGameEvent(type: string, d: any) {
     case 'pitsealed': announce('The deep pit is sealed.', true, 'good'); break;
     case 'meteors': announce('Meteors streak across the sky!', false, 'event'); break;
     case 'wave': if (game.difficulty !== 'hard') { announce('An enemy war party is on the move!', true, 'warn'); sound.play('horn'); } break;
+    case 'hqlost': if (d.owner === me) { banner('YOUR LAST HQ HAS FALLEN', 'Finish a new one within ' + d.secs + 's or the match is lost', '#ff5050'); sound.play('alarm'); sound.speak('Our last headquarters has fallen. Build a new one!'); } else announce('The enemy has lost their last HQ. Hunt them down before they rebuild!', true, 'good'); break;
+    case 'hqrestored': if (d.owner === me) announce('New HQ finished. You are back in the fight.', true, 'good'); else announce('The enemy has finished a new HQ.', false, 'warn'); break;
     case 'gameover': { slowmo = 3; const lost = [...game.list].reverse().find(e => e.kind === 'bldg' && e.dead && e.owner !== d.winner && game.isEnemy(d.winner, e.owner)); if (lost) R.cam.centerOn(lost.x, lost.y); } setTimeout(() => endGame(d.winner === me), 4000); sound.play(d.winner === me ? 'win' : 'lose'); sound.speak(d.winner === me ? 'Victory!' : 'Defeat.'); break;
   }
 }
@@ -183,8 +185,8 @@ function updateHud() {
   $('r-s').classList.toggle('full', p.supply >= p.cap);
   $('r-tier').textContent = 'Tier ' + p.tier + ' · ' + TIER_NAMES[f][p.tier];
   $('clock').textContent = fmtTime(game.time) + (speed !== 1 ? ' ×' + speed : '') + (paused ? ' ⏸' : '');
-  const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
-  $('event').className = ev ? 'ev-' + ev.kind : '';
+  if (p.hqGrace >= 0) { $('event').textContent = 'NEW HQ NEEDED ' + Math.ceil(p.hqGrace) + 's'; $('event').className = 'ev-eclipse'; } else { const ev = game.event; $('event').textContent = ev ? ev.name + ' ' + Math.ceil(ev.life - ev.t) + 's' : game.leviathanSpawned ? '' : 'Leviathan wakes ' + fmtTime(Math.max(0, 900 - game.time));
+  $('event').className = ev ? 'ev-' + ev.kind : ''; }
   const hero = game.get(p.heroId);
   updateSquads();
   const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;

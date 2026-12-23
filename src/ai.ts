@@ -62,6 +62,10 @@ export class AI {
     if (tier >= 2) want.push(['comfort3', 1, 0]);
     if (tier >= 2) want.push(['stable', 1, 0], ['siege', 1, 0], ['tower', 2, 600], ['prod', 3, 900], ['air', 2, 1000]);
     if (tier >= 3) want.push(['super', 1, 0], ['siege', 2, 0]);
+    // losing every HQ ends the game: after losing one, replace it at once (a scaffold counts); late on, keep a spare anyway
+    const hqCount = bldgs.filter(b => b.b!.role === 'hq').length;
+    if (this.role.hq && hqCount < 2 && ((this.p.hqPeak > hqCount && this.p.hqGrace < 0) || (this.p.hqGrace >= 0 && hqCount === 0)) && workers.length) this.build(this.role.hq, hq, workers);
+    want.push(['hq', 2, 900]);
     if (!broke) for (const [role, n, tmin] of want) {
       if (time < tmin / this.d.maxBuild) continue;
       const k = this.role[role]; if (!k) continue;
@@ -89,7 +93,7 @@ export class AI {
     const threat = this.findThreat(bldgs);
     const fighters = army.filter(u => u.u!.attack);
     if (threat) {
-      for (const u of fighters) if (u.order!.type !== 'attack' && u.order!.type !== 'follow' && Math.hypot(u.x - threat.x, u.y - threat.y) < 45) g.cmdMove([u.id], threat.x, threat.y, true);
+      for (const u of fighters) if (u.order!.type !== 'attack' && u.order!.type !== 'follow' && Math.hypot(u.x - threat.x, u.y - threat.y) < (this.hqThreat(bldgs, threat) ? 140 : 45)) g.cmdMove([u.id], threat.x, threat.y, true);
       return;
     }
     // ---- attack waves
@@ -285,9 +289,11 @@ export class AI {
     }
     return fighters.filter(f => !taken.has(f.id) && !f.u!.bearer).map(f => f.id);
   }
+  /** true when the threat is at one of our HQs: everyone comes home, however far away */
+  hqThreat(bldgs: Ent[], t: Ent) { return bldgs.some(b => b.b!.role === 'hq' && Math.hypot(b.x - t.x, b.y - t.y) < 14); }
   findThreat(bldgs: Ent[]) {
     const g = this.g;
-    for (const b of bldgs) {
+    for (const b of [...bldgs].sort((a, c) => +(c.b!.role === 'hq') - +(a.b!.role === 'hq'))) {
       let t: Ent | undefined;
       g.near(b.x, b.y, 11, e => { if (!t && e.kind === 'unit' && this.foe(e.owner) && !e.u!.worker && Math.hypot(e.x - b.x, e.y - b.y) < 11) t = e; });
       if (t) return t;

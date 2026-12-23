@@ -1371,6 +1371,8 @@ export class Renderer {
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
       else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }
     }
+    // nearly beaten enemies: their remaining HQs pulse on the minimap even in unexplored dark, so the match can be finished
+    { const nb = g.nearlyBeaten(g.human); if (nb.length) { const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250); for (const e of g.list) { if (e.dead || e.kind !== 'bldg' || e.b!.role !== 'hq' || !nb.includes(e.owner)) continue; const cx = e.tx! + e.size! / 2, cy = e.ty! + e.size! / 2; m.strokeStyle = '#ff3'; m.lineWidth = 2 / s; m.beginPath(); m.arc(cx, cy, 5 + pulse * 3, 0, Math.PI * 2); m.stroke(); m.fillStyle = '#f22'; m.fillRect(cx - 3, cy - 3, 6, 6); } } }
     if (g.dark) for (const h of g.dark.holes) { if (!g.explored[g.tileOf(h.x, h.y)]) continue; m.fillStyle = h.kind === 'pit' ? '#ddd' : h.sealed ? '#665' : g.event?.kind === 'eclipse' ? '#f33' : '#3fd'; const r = h.kind === 'cave' ? 2.4 : 1.6; m.fillRect(h.x - r, h.y - r, r * 2, r * 2); }
     for (const i of g.burning) { if (g.explored[i]) { m.fillStyle = '#f80'; m.fillRect(i % N, (i / N) | 0, 1, 1); } }
     // camera viewport
