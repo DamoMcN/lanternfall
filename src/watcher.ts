@@ -54,12 +54,12 @@ export class Watchers {
     return null;
   }
 
-  spawn() {
+  spawn(only?: number) {
     const g = this.g;
-    const towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq' && g.players[e.owner].alive);
+    const towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && (only === undefined || e.owner === only) && e.b!.role === 'hq' && g.players[e.owner].alive);
     if (!towns.length) return;
     // each player has one Watcher at a time (two late in the match); lean towards towns not yet watched
-    const cap = g.time >= WATCHER.lateAt ? WATCHER.perPlayerLate : WATCHER.perPlayer;
+    const cap = only !== undefined ? 99 : g.time >= WATCHER.lateAt ? WATCHER.perPlayerLate : WATCHER.perPlayer;
     const open = towns.filter(t => this.list.filter(w => w.owner === t.owner).length < cap); if (!open.length) return;
     const fresh = open.filter(t => !this.list.some(w => w.town === t)); const pool = fresh.length ? fresh : open;
     const town = pool[Math.floor(Math.random() * pool.length)];
@@ -69,10 +69,8 @@ export class Watchers {
     this.list.push({ id: e.id, owner: town.owner, town, px: p.px, py: p.py, ph: 'come', t: 0, reports: 0, tries: 0 });
   }
 
-  /** Does this player have a Watcher they have spotted that is still standing at their edge? Then it warns them when the dark moves. */
-  warns(owner: number): boolean {
-    return this.list.some(w => w.owner === owner && w.spotted && w.ph === 'watch' && !!this.g.get(w.id) && !this.g.get(w.id)!.dead);
-  }
+  /** A raid is about to land on this player: make sure a Watcher is standing at their edge (it is the only clue they get). */
+  lure(owner: number) { if (!this.list.some(w => w.owner === owner && w.ph !== 'flee')) this.spawn(owner); }
 
   /** Anything of a player's close enough to scare it. */
   scared(e: Ent): boolean {
