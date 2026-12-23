@@ -431,3 +431,8 @@ Template:
 - **Asked:** Damon approved merging PRs 43, 44, 45 and 46 and exporting v0.5.1.
 - **Decided and why:** merged in order 43, 44, 45, 46 onto main 3dab582; only PROJECT-LOG/ROADMAP/dist conflicted (union for docs, dist rebuilt). Combined check before pushing.
 - **Shipped:** main = v0.5.1 (soft building corners, smaller lamp posts that grow per level + 1.5 s level I build, unit unsticking + fair route budget, Esc pause menu + Pause key). Combined check: type check, build, 20-min 4-player Hard Large sim with no errors, fresh units ordered at 3-15 min all moved within 0.9 s, pause menu test passed, lamp post screenshot fine. Exports lanternfall-v0.5.1.html and Lanternfall-v0.5.1-win64.zip; play link updated.
+
+## 2026-12-23: Fixed building card replaces floating windows
+- **Asked:** Damon: dislikes the floating draggable building windows (PR 27). Mockups of 3 options; he picked B (a card) but with tabs instead of "More", not attached to the building, fixed off-centre to the right.
+- **Decided and why:** one card only, never draggable, no minimise/tray: selecting another own building swaps it, Esc or selecting anything that is not an own building closes it. Reused the existing `BWin` render code (tabs, queue, buttons) so only the window plumbing changed.
+- **Shipped:** `src/main.ts` (openBWin/checkSelWindow/updateTray, drag and clamp removed), `index.html` CSS (fixed spot, tray removed), CODE-MAP. Headless test: card opens at x=784 on a 1400 wide screen, Train button queues a unit, tabs switch, Esc closes, selecting a unit closes it, no errors. Swapping between two different buildings not hand-tested (only the HQ exists at start).

@@ -125,7 +125,7 @@ Order: ground (GPU) -> world objects depth-sorted (trees, rocks, ore, buildings 
 ## UI (`main.ts`)
 - Pause menu (v0.5.1): `#pausemenu` overlay in index.html (Resume / Settings / Quit with confirm). `openPauseMenu/closePauseMenu/pmOpen` in main.ts set `paused`, remembering `pmWasPaused`. Opened by Esc (only when there's nothing to cancel and no selection) or the ⏸ HUD button; Esc closes it and swallows all other keys. Settings reuse the `data-set` toggles (menu.ts binds both `#m-settings` and `#pausemenu`). Quit-yes hides HUD and shows `#menu` (same as `#again`). `Pause`/`F10`/`Ctrl+P` = `togglePause()`: plain freeze with `#pausebanner`, no menu. Plain `P` stays Patrol. Camera still works while paused.
 - HUD `updateHud`; squads panel `updateSquads/squadRowsNow`; command card `cardTabs/cardButtons/refreshCard` with tabs (`TAB_NAMES`, `ROLE_TAB` maps building role to tab; new building roles must be added there); train from anywhere `trainAnywhere`.
-- Building windows (PR 27): `openBWin/renderBWin/closeBWin/updateBWins`, `bldgButtons` builds the train/upgrade buttons; tray in `updateTray`.
+- Building card (PR 27, reworked 23 Dec): ONE fixed card right of centre (CSS `.bwin` left:min(56%,100%-480px), top 130px), not draggable, no tray/minimise. `openBWin` closes any other card; `checkSelWindow` opens it for a selected own building and closes it when the selection is anything else; Train/Upgrades/Info tabs via `renderBWin`; `bldgButtons` builds the buttons; `updateTray` is now a no-op.
 - Input `setupInput`, `rightClick/commandAt`; Behaviour tab `renderBehaviour` (saves to localStorage `lanternfall.rules`); events and banners in `onGameEvent`.
 - Portraits: `bldgPic/unitPic/unitIcon` in render.ts.
 
