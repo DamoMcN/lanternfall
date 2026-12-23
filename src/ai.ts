@@ -290,7 +290,12 @@ export class AI {
     return fighters.filter(f => !taken.has(f.id) && !f.u!.bearer).map(f => f.id);
   }
   /** true when the threat is at one of our HQs: everyone comes home, however far away */
-  hqThreat(bldgs: Ent[], t: Ent) { return bldgs.some(b => b.b!.role === 'hq' && Math.hypot(b.x - t.x, b.y - t.y) < 14); }
+  hqThreat(bldgs: Ent[], t: Ent) {
+    const hq = bldgs.find(b => b.b!.role === 'hq' && Math.hypot(b.x - t.x, b.y - t.y) < 14); if (!hq) return false;
+    // a lone scout poking at the HQ must not drag the whole army home: it takes a real attack (3+ fighters) or a hurt HQ
+    let n = 0; this.g.near(hq.x, hq.y, 14, e => { if (e.kind === 'unit' && !e.dead && this.foe(e.owner) && !e.u!.worker && e.u!.attack) n++; });
+    return n >= 3 || hq.hp < hq.maxHp * 0.6;
+  }
   findThreat(bldgs: Ent[]) {
     const g = this.g;
     for (const b of [...bldgs].sort((a, c) => +(c.b!.role === 'hq') - +(a.b!.role === 'hq'))) {

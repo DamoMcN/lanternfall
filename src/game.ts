@@ -911,11 +911,11 @@ export class Game {
       else if (sides.size <= 1) { this.winner = this.human; this.onEvent('gameover', { winner: this.winner }); }
     }
   }
-  /** Enemy owners to mark on the minimap: nearly beaten = down to their last HQ after losing one, or the last enemy side standing. */
+  /** Enemy owners to mark on the minimap: nearly beaten = rebuilding after losing every HQ, or down to their last HQ after losing one. */
   nearlyBeaten(viewer: number): number[] {
+    // (no "last side standing" rule: in 1v1 and Teams the enemy side is always the last one, which marked their base from the first minute)
     const foes = this.pids.filter(i => this.players[i].alive && this.isEnemy(viewer, i));
-    const lastSide = new Set(foes.map(i => this.players[i].team)).size === 1;
-    return foes.filter(i => { const p = this.players[i]; return (p.hqN > 0 || p.hqGrace >= 0) && (lastSide || p.hqGrace >= 0 || (p.hqN <= 1 && p.hqPeak > 1)); });
+    return foes.filter(i => { const p = this.players[i]; return p.hqGrace >= 0 || (p.hqN === 1 && p.hqPeak > 1); });
   }
   // formations: count followers, give each a stable slot, cap leader speed to the slowest follower
   formationTick() {
