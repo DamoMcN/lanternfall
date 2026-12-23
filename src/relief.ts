@@ -129,6 +129,38 @@ export function makeRelief(
       ramps.push({ x, y }); const m = mirror(i); ramps.push({ x: m % N, y: (m / N) | 0 }); open(x, y); open(m % N, (m / N) | 0);
     }
   }
+  // scraps of cliff left over (under 6 tiles, often what a ramp cut leaves behind) can't be drawn as a wall, so they go back to open slope
+  { const seen = new Uint8Array(size);
+    for (let i = 0; i < size; i++) { if (!mask[i] || seen[i]) continue; const comp = [i], st = [i]; seen[i] = 1;
+      while (st.length) { const k = st.pop()!, x = k % N, y = (k / N) | 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const j = yy * N + xx; if (mask[j] && !seen[j]) { seen[j] = 1; st.push(j); comp.push(j); } } }
+      if (comp.length < 6) for (const j of comp) { mask[j] = 0; terrain[j] = t0[j] === T_ROCK ? T_DIRT : t0[j]; } } }
+  // a cliff is a real step: the ground either side of a band settles onto its own shelf (the nearest whole level) instead of sloping
+  // on past the rock, so the whole rise happens at the wall. Then walkable neighbours are held within MAX_STEP of each other again
+  // (cliff tiles don't count), which turns the band ends and the ramps into proper slopes between the two shelves.
+  if (cliffs > 0) {
+    const R = 5, dist = new Float32Array(size).fill(99); const dq: number[] = [];
+    for (let i = 0; i < size; i++) if (mask[i]) { dist[i] = 0; dq.push(i); }
+    for (let k = 0; k < dq.length; k++) {
+      const i = dq[k], x = i % N, y = (i / N) | 0; if (dist[i] >= R) continue;
+      for (const [ox, oy, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [-1, 1, 1.41], [1, -1, 1.41], [-1, -1, 1.41]]) { const nx = x + ox, ny = y + oy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const j = ny * N + nx; if (dist[j] > dist[i] + w) { dist[j] = dist[i] + w; dq.push(j); } }
+    }
+    for (let i = 0; i < size; i++) {
+      if (mask[i] || dist[i] >= R || wet(terrain[i]) || terrain[i] === T_BRIDGE) continue;
+      const w = 1 - smooth(1.5, R, dist[i]); grade[i] += (Math.round(sg[i]) - grade[i]) * w; // the blurred ground decides the side, the same way the cliff line was placed
+    }
+    // two soft passes so the shelves don't keep the tile staircase (each tile only averages with open ground on its own side of the wall)
+    for (let pass = 0; pass < 2; pass++) { const src = grade.slice();
+      for (let i = N + 1; i < size - N - 1; i++) {
+        if (mask[i] || dist[i] >= R + 1 || wet(terrain[i]) || terrain[i] === T_BRIDGE) continue; const side = Math.round(sg[i]); let m = 0, c = 0;
+        for (const o of [0, -1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1]) { const j = i + o; if (mask[j] || wet(terrain[j]) || Math.round(sg[j]) !== side) continue; m += src[j]; c++; }
+        if (c) grade[i] = m / c;
+      } }
+    for (let pass = 0; pass < 40; pass++) for (let i = N + 1; i < size - N - 1; i++) {
+      if (mask[i] || wet(terrain[i])) continue;
+      let lo = 99, hi = -99; for (const o of [-1, 1, -N, N]) { if (mask[i + o]) continue; const v = grade[i + o]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi < -9) continue; grade[i] = Math.max(hi - MAX_STEP, Math.min(lo + MAX_STEP, grade[i]));
+    }
+  }
   // a thin ring of cleared ground around each cliff keeps trees from poking through the rock
   for (let i = N + 1; i < size - N - 1; i++) if (terrain[i] === T_ROCK && !(t0[i] === T_ROCK)) for (const o of [-1, 1, -N, N]) trees[i + o] = 0;
   return { grade, cliffs, mask };

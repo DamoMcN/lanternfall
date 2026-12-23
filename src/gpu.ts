@@ -6,6 +6,8 @@ import { N } from './map';
 import { Surface, LIFT } from './surface';
 import { SETTINGS } from './menu';
 
+/** which winding the ground mesh's front faces have on screen (the turned-over, hidden ones get culled) */
+const CW_FRONT = true;
 const VERT = `
 in vec2 aPosition; in vec2 aUV; out vec2 vUV;
 uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
@@ -163,7 +165,7 @@ export class Gpu {
     this.glowTex = Texture.from(glow); this.glowTex.source.scaleMode = 'linear';
     // one mesh for the whole map, shared by the ground, the darkness, the water and the fog: a grid with a vertex at every
     // tile corner, each pushed up the screen by its height (lifting a point h levels = sliding it -0.75*LIFT/24*h tiles along both axes)
-    const geom = this.terrainGeom(surf);
+    const geom = this.terrainGeom(surf); this.geom = geom; this.surf = surf;
     this.ground = new Mesh({ geometry: geom, texture: this.groundTex });
     const shader = Shader.from({ gl: { vertex: VERT, fragment: FRAG }, resources: { uDark: this.darkTex.source, uGlow: this.glowTex.source, u: this.uni } });
     this.dark = new Mesh({ geometry: geom, shader });
@@ -187,23 +189,43 @@ export class Gpu {
     { const c = document.createElement('canvas'); c.width = 32; c.height = 16; const x = c.getContext('2d')!; x.strokeStyle = 'rgba(190,210,240,0.9)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(16, 8, 14, 6, 0, 0, Math.PI * 2); x.stroke(); this.ringTex = Texture.from(c); }
     this.flashSp = new Sprite(Texture.WHITE); this.flashSp.tint = 0xc8d4ff; this.flashSp.blendMode = 'add'; this.flashSp.alpha = 0; this.weather.addChild(this.flashSp);
     this.makeWorld(window.innerWidth, window.innerHeight);
+    // where a cliff faces away from the camera its face can fold behind the lip; those triangles turn over on screen, so cull them
+    // (otherwise the darkness and its glow are added twice there and draw bright seams along the top of the cliff)
+    for (const m of [this.ground, this.water, this.dark, this.fog]) { m.state.culling = true; m.state.clockwiseFrontFace = CW_FRONT; }
     this.app.stage.addChild(this.ground, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
     this.ready = true;
   }
   terrainGeom(surf: Surface) {
-    const V = N + 1, pos = new Float32Array(V * V * 2), uv = new Float32Array(V * V * 2), k = LIFT / 32;
-    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
-      const i = (y * V + x) * 2, h = surf.hv[y * V + x];
-      pos[i] = x - k * h; pos[i + 1] = y - k * h; uv[i] = x / N; uv[i + 1] = y / N;
+    const V = N + 1, uv = new Float32Array(V * V * 2);
+    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) { const i = (y * V + x) * 2; uv[i] = x / N; uv[i + 1] = y / N; }
+    return new MeshGeometry({ positions: this.liftPos(surf, 1, 0), uvs: uv, indices: this.order(0) });
+  }
+  geom: MeshGeometry | null = null; surf: Surface | null = null; private lastCS = '1,0'; private lastQ = 0; private orders: Uint32Array[] = [];
+  /** Corner positions in tile space, each pushed up the SCREEN by its height. The mesh is turned with the view, so "up the screen" is
+   *  the direction (-1,-1) turned back by the view's angle (co, si): lifting h levels slides a corner k*h tiles that way. */
+  liftPos(surf: Surface, co: number, si: number) {
+    const V = N + 1, pos = new Float32Array(V * V * 2), k = LIFT / 32, lx = -(co + si), ly = -(co - si);
+    for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) { const i = (y * V + x) * 2, h = surf.hv[y * V + x] * k; pos[i] = x + lx * h; pos[i + 1] = y + ly * h; }
+    return pos;
+  }
+  /** Triangles listed back to front for quarter turn q, so a high shelf is drawn over the low ground behind it, like a painter would.
+   *  Each tile splits along the corner (x+1,y) to (x,y+1), the same diagonal Surface.height uses. */
+  order(q: number) {
+    q = ((q % 4) + 4) % 4; if (this.orders[q]) return this.orders[q];
+    const V = N + 1, idx = new Uint32Array(N * N * 6); let n = 0;
+    // depth of a tile once turned: the quarter turn decides which way x and y run towards the viewer
+    const sx = q === 0 || q === 1 ? 1 : -1, sy = q === 0 || q === 3 ? 1 : -1;
+    for (let d = 0; d <= 2 * N - 2; d++) for (let i = Math.max(0, d - N + 1); i <= Math.min(N - 1, d); i++) {
+      const x = sx > 0 ? i : N - 1 - i, y = sy > 0 ? d - i : N - 1 - (d - i), a = y * V + x, b = a + 1, c = a + V, e = c + 1;
+      idx[n++] = a; idx[n++] = b; idx[n++] = c; idx[n++] = b; idx[n++] = e; idx[n++] = c;
     }
-    // each tile splits along the corner (x+1,y) to (x,y+1), the same diagonal Surface.height uses. Tiles are listed back to front
-    // (by x+y), so a high shelf is drawn over the low ground behind it, like a painter would
-    const idx = new Uint32Array(N * N * 6); let q = 0;
-    for (let d = 0; d <= 2 * N - 2; d++) for (let x = Math.max(0, d - N + 1); x <= Math.min(N - 1, d); x++) {
-      const y = d - x, a = y * V + x, b = a + 1, c = a + V, e = c + 1;
-      idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = e; idx[q++] = c;
-    }
-    return new MeshGeometry({ positions: pos, uvs: uv, indices: idx });
+    return this.orders[q] = idx;
+  }
+  /** Follow the view's turn: re-lift the corners whenever the angle changes, and re-order the triangles at each new quarter turn. */
+  turn(co: number, si: number) {
+    if (!this.geom || !this.surf) return; const key = co.toFixed(4) + ',' + si.toFixed(4); if (key === this.lastCS) return; this.lastCS = key;
+    this.geom.positions = this.liftPos(this.surf, co, si);
+    const q = ((Math.round(Math.atan2(si, co) / (Math.PI / 2)) % 4) + 4) % 4; if (q !== this.lastQ) { this.lastQ = q; this.geom.indices = this.order(q); }
   }
   makeWorld(w: number, h: number) {
     this.world.width = w; this.world.height = h;
