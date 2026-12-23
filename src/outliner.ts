@@ -20,6 +20,7 @@ const NAMES = ['Ashgate', 'Cinderwatch', 'Tallow Rest', 'Lanternhold', 'Emberfal
 
 let holdUntil = 0; // a click freezes redraws briefly so a double-click lands on the same row
 let ctx: OutlCtx, root: HTMLElement, open: Sec | null = 'towns', sig = '', lastT = -1, editing = false;
+const expanded = new Set<number>(); // towns whose building list is open
 const townNames = new Map<number, string>(), attackedAt = new Map<number, number>(), seenAt = new Map<number, number>();
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const bar = (f: number, c = '') => `<div class="ob ${c}"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></div>`;
@@ -41,9 +42,19 @@ function gather(): Data {
   const mine = g.list.filter(e => !e.dead && e.owner === g.human);
   // towns: an HQ and its area
   const folk = mine.filter(e => e.kind === 'unit' && !e.u!.hero);
+  const blds = mine.filter(e => e.kind === 'bldg');
   html.towns = towns.map(t => {
     const ppl = folk.filter(u => nearestTown(towns, u.x, u.y) === t && Math.hypot(u.x - t.x, u.y - t.y) <= OUTL.townR).length;
-    return row(`data-t="${t.id}"`, '⌂', `<span class="tn" data-ren="${t.id}">${esc(townName(t))}</span>`, `HQ ${ROMAN[t.level || 1] || t.level} · ${ppl} people`, underAttack(t) ? tag('attack', 'r') : '');
+    const mineB = blds.filter(b => nearestTown(towns, b.x, b.y) === t && Math.hypot(b.x - t.x, b.y - t.y) <= OUTL.townR);
+    const open = expanded.has(t.id);
+    let kids = '';
+    if (open) { // group by building type: one line per type, with a count
+      const grp = new Map<string, Ent[]>(); for (const b of mineB) { const a = grp.get(b.b!.name); if (a) a.push(b); else grp.set(b.b!.name, [b]); }
+      kids = '<div class="okids">' + [...grp].map(([nm, a]) => { const built = a.filter(b => b.built), busy = a.some(b => b.prod && b.prod.length), hurt = a.some(b => b.hp < b.maxHp * 0.5);
+        const st = built.length < a.length ? 'building' : busy ? 'working' : hurt ? 'damaged' : ''; const b0 = a[0];
+        return `<div class="orow okid" data-b="${b0.id}"><span class="onm"><span class="on1">${esc(nm)}${a.length > 1 ? ' ×' + a.length : ''}${st ? `<span class="osub"> · ${st}</span>` : ''}</span></span></div>`; }).join('') + '</div>';
+    }
+    return `<div class="otw">` + row(`data-t="${t.id}"`, `<span class="ocar" data-exp="${t.id}">${open ? '▾' : '▸'}</span>`, `<span class="tn" data-ren="${t.id}">${esc(townName(t))}</span>`, `HQ ${ROMAN[t.level || 1] || t.level} · ${ppl} people · ${mineB.length} bldgs`, underAttack(t) ? tag('attack', 'r') : '') + kids + '</div>';
   }).join('') || '<div class="oemp">No town standing.</div>';
   n.towns = towns.length; hot.towns = towns.filter(underAttack).length;
   // squads
@@ -102,7 +113,7 @@ export function updateOutliner(force = false) {
   const s = open + '|' + SECS.map(x => d.n[x.k] + ':' + d.hot[x.k]).join(',') + '|' + (open ? d.html[open] : '');
   if (s === sig) return; sig = s;
   const rail = SECS.map(x => `<div class="orb${open === x.k ? ' on' : ''}" data-k="${x.k}" title="${x.name}">${x.ic}${(x.k === 'attn' || x.k === 'alerts' || x.k === 'towns') && d.n[x.k] && (x.k !== 'towns' || d.hot.towns) ? `<span class="obadge${d.hot[x.k] ? '' : ' a'}">${x.k === 'towns' ? d.hot.towns : d.n[x.k]}</span>` : ''}</div>`).join('');
-  const fly = open ? `<div class="ofly pn"><div class="osh">${SECS.find(x => x.k === open)!.name}<span>${d.n[open]}</span></div><div class="olist">${d.html[open]}</div>${open === 'towns' ? '<div class="ohint">Left-click selects · right-click jumps · double-click a name to rename</div>' : '<div class="ohint">Left-click selects · right-click jumps there</div>'}</div>` : '';
+  const fly = open ? `<div class="ofly pn"><div class="osh">${SECS.find(x => x.k === open)!.name}<span>${d.n[open]}</span></div><div class="olist">${d.html[open]}</div>${open === 'towns' ? '<div class="ohint">Arrow lists a town’s buildings · left-click selects · right-click jumps · double-click a name renames</div>' : '<div class="ohint">Left-click selects · right-click jumps there</div>'}</div>` : '';
   const scroll = (root.querySelector('.olist') as HTMLElement | null)?.scrollTop || 0;
   root.innerHTML = fly + `<div class="orail pn">${rail}</div>`;
   const l = root.querySelector('.olist') as HTMLElement | null; if (l) l.scrollTop = scroll;
@@ -124,13 +135,15 @@ function rename(span: HTMLElement) {
   inp.onblur = () => done(true);
 }
 export function initOutliner(c: OutlCtx) {
-  ctx = c; root = document.getElementById('outl')!; open = 'towns'; sig = ''; lastT = -1; editing = false; townNames.clear(); attackedAt.clear(); seenAt.clear();
+  ctx = c; root = document.getElementById('outl')!; open = 'towns'; sig = ''; lastT = -1; editing = false; townNames.clear(); expanded.clear(); attackedAt.clear(); seenAt.clear();
   if ((root as any)._bound) return; (root as any)._bound = true;
   root.addEventListener('contextmenu', e => { e.preventDefault(); const t = target(e.target as HTMLElement); if (t) ctx.jump(t.x, t.y); });
   root.addEventListener('mousedown', e => e.stopPropagation());
   root.addEventListener('click', e => {
     holdUntil = performance.now() + 450;
     const el = e.target as HTMLElement, rb = el.closest('.orb') as HTMLElement | null;
+    const ex = el.closest('[data-exp]') as HTMLElement | null;
+    if (ex) { const id = +ex.dataset.exp!; if (expanded.has(id)) expanded.delete(id); else expanded.add(id); sig = ''; updateOutliner(true); return; }
     if (rb) { const k = rb.dataset.k as Sec; open = open === k ? null : k; sig = ''; updateOutliner(true); return; }
     if (el.classList.contains('oren')) return;
     const t = target(el); if (t) ctx.select(t.ents);
