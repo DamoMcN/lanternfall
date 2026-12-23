@@ -432,7 +432,7 @@ export class Renderer {
     this.drawEmbers(dt, minX, maxX, minY, maxY);
     ctx.globalCompositeOperation = 'source-over';
     this.drawEyes(dt, minX, maxX, minY, maxY);
-    this.drawSmotherers();
+    this.drawSmotherers(minX, maxX, minY, maxY);
     for (const f of g.fx) this.drawFx(f, true);
     for (const zn of g.zones) this.drawZone(zn);
     // health bars & UI-in-world
@@ -1078,10 +1078,11 @@ export class Renderer {
     c.globalAlpha = 1;
   }
   /** Smotherer darkness: a black ink body with long jointed arms and grasping hands reaching for the lamp it is after (drawn only where the player can see). */
-  drawSmotherers() {
+  drawSmotherers(minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, c = this.ctx, cam = this.cam, tt = this.t;
     for (const sm of g.dark.smoth) {
-      const ti = Math.floor(sm.y) * N + Math.floor(sm.x); if (!g.vis[ti] && g.eff[ti] < 0.15) continue;
+      const ti = Math.floor(sm.y) * N + Math.floor(sm.x); if (!g.vis[ti]) continue; // eff is everyone's light, so it would show patches in enemy towns under fog
+      const m = sm.r + 8; if (sm.x < minX - m || sm.x > maxX + m || sm.y < minY - m || sm.y > maxY + m) continue; // off screen (arms reach up to ~10 tiles)
       const tx = sm.tx ?? sm.x + 1, ty = sm.ty ?? sm.y, vx = tx - sm.x, vy = ty - sm.y, vl = Math.hypot(vx, vy) || 1, base = Math.atan2(vy, vx);
       const reachL = Math.min(vl, 7);
       const P = (x: number, y: number) => cam.toScreen(x, y);
