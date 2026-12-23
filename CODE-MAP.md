@@ -17,6 +17,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 | `src/gpu.ts` | PixiJS layer (ground, fog/darkness shaders, glows). `?canvas` turns it off. |
 | `src/sprites.ts` + `src/art/*.js` | Ink & Ember SVG art pipeline (`ink.js` new, `watch.js` / `taken.js` older). |
 | `src/art/inkprops.ts` | Ink & Ember trees: `drawPine(c, kind, burning)` (kinds 0-1 pines, 2 round oak), called from `render.ts` `drawTree` when the ink style is on (sprite keys `tree_p*`, which skip the automatic `inkOutline`). Rocks keep the original art. Classic style keeps the old triangle trees. |
+| `src/watcher.ts`, `src/art/dark.ts` | Watcher director; baked Mauler/Crawler art and ink-melt death (see Dark roster). |
 | `src/gloam.ts` | Hand-drawn Gloam shapes (`drawGloam`, `drawGloamBldg`). |
 | `src/main.ts` | Menus, HUD, input, command card, building windows, game loop. `window.__lw` exposes game/AI for tests. |
 | `src/menu.ts` | Menu screens, `SETTINGS` (gfx, `style: 'ink'|'classic'`). |
@@ -55,6 +56,12 @@ Tuning numbers: "tune" means `Game.tune` (an object at ~line 1329 of game.ts).
 
 **Lantern modes / stealth**
 - `lanternK` (open 1, hooded 0.4, out 0), `setLantern`; stealth feeds `computeLight`/`computeVis` and enemy acquisition in `findTarget`. Field `Ent.lmode`.
+
+**Dark roster (take-two art): Watcher, Mauler, Crawler**
+- `src/watcher.ts` (`Watchers`, `WATCHER` consts): one Watcher at a time per town edge. It walks to the twilight band, stands still, turns its head; after 40 s unseen it reports and a swarm pack goes for the weakest lamp. It is `untouchable` (`Game.damage` returns early), flees (speed x2.4) when a player unit is within 7 tiles or after 2 reports, and despawns out of sight. Events `watcherspot`, `watcherreport` (handled in `main.ts`). Unit `watcher` in data.ts, drawn by `case 'watcher'` in `drawShape`. Does not touch `dark.ts`.
+- `src/art/dark.ts` (`drawDark`, `drawInkMelt`): draws Mauler (unit key `hollow`) and Crawler (key `angler`) from `src/art/darkatlas.ts`, a GENERATED atlas of pre-baked frames (webp data URL + frame table). Called first thing in `drawShape`; falls back to the old art until the atlas loads. Per-unit state lives on `e.ds` (idle timer, rise, lunge, last frame). Mauler: puddle when idle 4 s, rise, lunge on `atkAnim`. Crawler: flat crack when idle 2 s, long-armed haul walk when moving.
+- Death: `Game.kill` pushes an `ink` fx (frame, scale, flip) for owner-2 `angler`/`hollow`; `Renderer.drawFx` melts it with `drawInkMelt`. Eyes are white pinpricks.
+- Rebake: `tools/bake-dark/bake.mjs` (Playwright) runs the take-two `engine.js`+`creatures.js` from `/mnt/project-files/concept-art/dark-roster-2/` and writes `atlas.webp` + `atlas.json`; the generator snippet that makes `darkatlas.ts` is in PROJECT-LOG 2026-12-23. Frames are 0.6 scale, creatures face left.
 
 **Light, fog, vision**
 - `computeLight` (light/dark field `eff[]`; `lightMine[]` = light from the human's own sources only), `computeVis` (`vis[]`, `explored[]`, both `Uint8Array(N*N)`), `isSafeTile`, `territoryOk` (build placement needs light and explored ground), `areaSeen`.

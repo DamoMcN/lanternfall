@@ -8,6 +8,7 @@ import { sprite, blit, hasArt, UNIT_SCALE as ART_SCALE, preload } from './sprite
 import { Gpu } from './gpu';
 import { SETTINGS } from './menu';
 import { Surface, LIFT } from './surface';
+import { drawDark, drawInkMelt, darkState } from './art/dark';
 preload();
 
 export const TW = 64, TH = 32;
@@ -971,7 +972,7 @@ export class Renderer {
     c.save(); c.translate(px, py); c.scale(flip * z, z); if (e.down) { c.rotate(1.45); c.globalAlpha = 0.7; }
     if (e.hitFlash! > 0) c.filter = 'brightness(3)';
     const atk = (e.atkAnim || 0) > 0 ? 1 : 0;
-    drawShape(c, u.shape, f, pal, this.t + e.id, atk, e);
+    drawShape(c, u.shape, f, pal, this.t + e.id, atk, e); if ((e as any).ds) (e as any).ds.flip = flip;
     c.restore();
   }
   drawSelCircle(e: Ent) {
@@ -1211,7 +1212,8 @@ export class Renderer {
     const c = this.ctx, z = this.cam.zoom; if (f.t < 0) return; const k = f.t / f.life;
     const [px, py] = this.cam.toScreen(f.x, f.y, f.z || 0);
     if (!post) {
-      if (f.kind === 'death') {
+      if (f.kind === 'ink') { c.save(); c.translate(px, py); c.scale(f.flip * z, z); drawInkMelt(c, f.fr, f.sc, f.t); c.restore(); }
+      else if (f.kind === 'death') {
         c.globalAlpha = 1 - k; c.fillStyle = f.c === 'L' ? '#5a3a1a' : f.c === 'G' ? '#2a1640' : '#3a3a30'; c.beginPath(); c.ellipse(px, py, 10 * z, 5 * z, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
       } else if (f.kind === 'collapse') { c.fillStyle = `rgba(90,80,70,${0.6 * (1 - k)})`; for (let n = 0; n < 6; n++) { c.beginPath(); c.arc(px + Math.cos(n) * f.r * 20 * z * k, py - k * 30 * z + Math.sin(n) * f.r * 8 * z, (10 + k * 20) * z, 0, Math.PI * 2); c.fill(); } }
       else if (f.kind === 'splash') { c.strokeStyle = `rgba(180,220,255,${1 - k})`; c.lineWidth = 2 * z; c.beginPath(); c.ellipse(px, py, f.r * 32 * z * k, f.r * 16 * z * k, 0, 0, Math.PI * 2); c.stroke(); }
@@ -1390,6 +1392,7 @@ export class Renderer {
 export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string, pal: any, t: number, atk: number, e: Ent) {
   const L = f === 'L', G = f === 'G';
   const walk = e.moving ? Math.sin(t * 10) : 0;
+  if ((e.key === 'angler' || e.key === 'hollow') && drawDark(c, e.key, t, e, performance.now() / 1000)) return; // Crawler / Mauler: baked take-two ink art
   if (e.key === 'angler') { c.save(); c.scale(0.62, 0.62); drawGloam(c, 'archer', t, atk, walk, e); c.restore(); return; }
   const artAs = (e.u as any)?.artAs;
   if (artAs) { const spr = sprite('G', artAs, 1, 200); if (spr) { c.save(); if (walk) c.rotate(walk * 0.05); if (atk) c.translate(4, 0); blit(c, spr, ART_SCALE[shape] || 0.22); c.restore(); return; } }
@@ -1637,6 +1640,22 @@ export function drawShape(c: CanvasRenderingContext2D, shape: string, f: string,
         c.strokeStyle = '#5a2a8a'; c.lineWidth = 2; for (let k = 0; k < 4; k++) { const a = t * 1.5 + k * 1.57; c.beginPath(); c.moveTo(0, -20); c.quadraticCurveTo(Math.cos(a) * 20, -20 + Math.sin(a) * 8, Math.cos(a) * 26, -14 + Math.sin(a) * 10); c.stroke(); }
         if (atk) { c.fillStyle = '#d0a0ff'; c.beginPath(); c.arc(12, -26, 5, 0, Math.PI * 2); c.fill(); }
       }
+      break;
+    }
+    case 'watcher': { // very tall and thin, like a dead tree: it only shows a face when its head turns
+      const ph = (e as any).wph || 'watch', run = ph === 'flee', ink = '#070506', edge = '#6a5240';
+      const cyc = (t * 0.9) % 9, turned = run || (cyc > 3.6 && cyc < 6.4); // stills for a long time, then a quarter turn
+      c.save(); c.scale(0.7, 0.7); if (run) c.rotate(0.3); else if (walk) c.rotate(walk * 0.015);
+      c.fillStyle = ink; c.strokeStyle = edge; c.lineWidth = 1.4; c.lineJoin = 'round'; c.lineCap = 'round';
+      const body = new Path2D('M-8 0C-6 -55 -3 -95 -4 -137L4 -137C3 -95 7 -55 10 0z'); c.fill(body); c.stroke(body);
+      c.strokeStyle = ink; c.lineWidth = 2.6; const arms = new Path2D('M-3 -109C-9 -85 -17 -55 -21 -29M4 -109C11 -81 19 -53 23 -27'); c.stroke(arms);
+      c.lineWidth = 1.2; c.stroke(new Path2D('M-21 -29l-3 9M-21 -29l1 10M-21 -29l5 8M23 -27l3 9M23 -27l-1 10M23 -27l-5 8'));
+      c.strokeStyle = '#2a1f19'; c.lineWidth = 1; c.beginPath(); for (let k = 0; k < 8; k++) { const y = -120 + k * 14; c.moveTo(-3, y); c.lineTo(2, y + 6); } c.stroke();
+      c.save(); c.translate(0, -137); c.rotate(turned ? 0.28 : 0); c.translate(0, 137);
+      c.fillStyle = ink; c.strokeStyle = edge; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -145, 6.5, 11, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = ink; c.lineWidth = 2.2; c.stroke(new Path2D('M-4 -153L-12 -173L-18 -183M4 -153L11 -175L20 -185M0 -156L0 -177M-12 -173l-8 2M11 -175l8 4'));
+      if (turned) { c.fillStyle = 'rgba(223,232,255,0.3)'; c.beginPath(); c.arc(-2.5, -147, 4, 0, Math.PI * 2); c.arc(3.5, -147, 4, 0, Math.PI * 2); c.fill(); c.fillStyle = '#efe9d6'; c.beginPath(); c.arc(-2.5, -147, 1.5, 0, Math.PI * 2); c.arc(3.5, -147, 1.5, 0, Math.PI * 2); c.fill(); }
+      c.restore(); c.restore();
       break;
     }
     case 'beast': { // a thing from the shadows: almost invisible, only its red eyes show

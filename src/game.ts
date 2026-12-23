@@ -4,6 +4,7 @@ import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath, lastCut as pathCut } from './path';
 import { Dark } from './dark';
+import { Watchers } from './watcher';
 import { Surface } from './surface';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
@@ -37,7 +38,7 @@ export interface Player {
   stats: { gathered: number; kills: number; lost: number; built: number; trained: number; army: number[]; eco: number[] };
 }
 export interface Proj { x: number; y: number; z: number; sx: number; sy: number; tx: number; ty: number; tgt: number; speed: number; t: number; dur: number; atk: AttackDef; owner: number; kind: string; mult: number; src: number }
-export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number }
+export interface Fx { kind: string; x: number; y: number; t: number; life: number; r?: number; c?: string; vx?: number; vy?: number; vz?: number; z?: number; text?: string; owner?: number; fr?: number; sc?: number; flip?: number }
 export interface Zone { kind: 'flare' | 'swallow' | 'vortex' | 'lance' | 'lightning' | 'meteor' | 'shield'; x: number; y: number; r: number; t: number; life: number; owner: number; delay?: number; tick?: number; src?: number }
 export interface Mutators { goldRush?: boolean; meteors?: boolean; endlessNight?: boolean; glassCannons?: boolean; wildfire?: boolean; chaosWeather?: boolean; turbo?: boolean; sandbox?: boolean }
 
@@ -49,7 +50,7 @@ export interface Folk { id: number; owner: number; bldg: number; kind: string; x
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
 export class Game {
-  rng: RNG; time = 0; nextId = 1; dark!: Dark; saints = true;
+  rng: RNG; time = 0; nextId = 1; dark!: Dark; watchers!: Watchers; saints = true;
   terrain: Uint8Array; trees: Float32Array; treeMax: Float32Array; deco: Uint8Array; heightMap: Float32Array; burnt: Uint8Array; surf: Surface; cliffMask: Uint8Array; regrow = new Map<number, number>(); folk: Folk[] = []; folkId = 1;
   fire = new Float32Array(N * N); burning = new Set<number>();
   firebreak = new Float32Array(N * N); fbTiles = new Set<number>();
@@ -123,7 +124,7 @@ export class Game {
       }
     }
     this.eventOrder = ['fog', 'storm', 'eclipse', 'aurora', 'starfall', 'storm', 'eclipse', 'fog', 'aurora', 'starfall'];
-    this.dark = new Dark(this);
+    this.dark = new Dark(this); this.watchers = new Watchers(this);
     if (this.mut.chaosWeather) this.nextEventT = 90;
     this.recalcSupply();
     this.computeLight();
@@ -746,6 +747,7 @@ export class Game {
     this.folkTick(dt);
     this.updateSnatch(dt);
     this.dark.update(dt);
+    this.watchers.update(dt);
     this.updateEvents(dt);
     this.updateFx(dt);
     if (this.mut.sandbox) this.sandboxTick();
@@ -1577,7 +1579,7 @@ export class Game {
   }
   distPoint(b: Ent, x: number, y: number) { const cx = Math.max(b.tx!, Math.min(b.tx! + b.size!, x)), cy = Math.max(b.ty!, Math.min(b.ty! + b.size!, y)); return Math.hypot(x - cx, y - cy); }
   damage(t: Ent, amt: number, type: string, srcOwner: number, srcId: number, raw = false) {
-    if (t.dead || t.kind === 'res' || t.kind === 'obj') return;
+    if (t.dead || t.kind === 'res' || t.kind === 'obj' || (t as any).untouchable) return;
     if (t.carriedBy || t.inInfirmary) return; // safe on a medic's back or inside the Infirmary
     let armor = t.kind === 'bldg' ? 'building' : t.u!.armor;
     let dmg = raw ? amt : amt * ((MULT as any)[type]?.[armor] ?? 1);
@@ -1618,7 +1620,8 @@ export class Game {
       if (isP(t.owner) && !t.u!.worker && !silent) { const w = t.officer ? 8 : 3; this.near(t.x, t.y, 8, m => { if (m.kind === 'unit' && !m.dead && m.owner === t.owner && m.morale !== undefined && Math.hypot(m.x - t.x, m.y - t.y) < 8) this.moraleAdd(m, -w * (m.nerve || 1)); }); } // seeing a friend fall
       if (t.u!.hero && isP(t.owner)) { this.players[t.owner].heroDeadT = 60; this.onEvent('herodied', { owner: t.owner }); }
       if ((t.u!.bearer || t.officer) && (t.nFollow || 0) > 0) this.onEvent('bearerdown', { owner: t.owner, x: t.x, y: t.y, n: t.nFollow, rule: this.bearerRule(t.owner, 'leaderDies') });
-      this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
+      if (t.owner === 2 && (t.key === 'angler' || t.key === 'hollow') && (t as any).ds && (t as any).ds.fr >= 0) { const ds = (t as any).ds; this.fx.push({ kind: 'ink', x: t.x, y: t.y, t: 0, life: 3.2, fr: ds.fr, sc: ds.sc, flip: ds.flip, z: t.z }); } // dark things melt into ink
+      else this.fx.push({ kind: 'death', x: t.x, y: t.y, t: 0, life: 1.2, owner: t.owner, z: t.z, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
       if (t.u!.domain === 'sea') this.fx.push({ kind: 'splash', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size * 2 });
       if (t.u!.domain === 'air') this.fx.push({ kind: 'fall', x: t.x, y: t.y, t: 0, life: 1, r: t.u!.size, c: isP(t.owner) ? this.players[t.owner].faction : 'N' });
       // swallow zone: dead Lamplighters become shades
