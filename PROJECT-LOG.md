@@ -511,3 +511,8 @@ Template:
 - **Asked:** Damon: the Smotherer should be a darkness that reaches in and tries to quench light, not a flying enemy; keep the flying unit in the game.
 - **Decided and why:** patches of creeping darkness (not a unit) spawn from late raids (threat > 0.5), crawl to the nearest lit building, shrink its light, and are worn down by units standing in them and Solar Flare. Placeholder look: it is just the darkness field. Flying unit kept, not spawned.
 - **Shipped:** PR on top of the dark roster branch (PR 59 art). Headless 4-player run: patches from minute 20, many lamps snuffed because the test AI does not defend; needs a human playtest.
+
+## 2026-12-23 08:55: v0.5.3 merged (PR 60, which carries PR 59)
+- **Asked:** Damon said "Go" on PR 60 (Smotherer darkness) after its Tester pass.
+- **Decided and why:** PR 60 was stacked on the PR 59 branch, so merging it also brings in the rest of the dark roster art (drawn, not spawned), which is the "prepare the mocked up enemies for the game" ask. The arms art for the patch was tried and removed (Damon: not a fan), so patches stay a plain darkness field. Tester fixes on the way: warnings use the human player, AI sends a small detachment instead of stopping its other work.
+- **Shipped:** main = v0.5.3. Type check and build clean. Exports lanternfall-v0.5.3.html and Lanternfall-v0.5.3-win64.zip; play link updated.
