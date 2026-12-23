@@ -152,7 +152,7 @@ function fig(x,y,s=1,{coat=C.coat,hat='slouch',legs=true,stride=0}={}) {
 const arm = (x1,y1,x2,y2,coat=C.coat,w=8)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${K}" stroke-width="${w}" stroke-linecap="round"/><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${coat}" stroke-width="${w-4}" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="3.8" fill="${C.bone}" ${S(1.8)}/>`;
 const water = ()=>`<path d="M20 176 q12 -5 24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0" stroke="#7fb4c8" stroke-width="2.4" fill="none" opacity=".8"/><path d="M34 186 q10 -4 20 0 t20 0 t20 0 t20 0 t20 0 t20 0" stroke="#7fb4c8" stroke-width="1.8" fill="none" opacity=".55"/>`;
 const wheel = (x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${K}" stroke-width="5"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${C.wood2}" stroke-width="2"/>${[0,1,2,3].map(i=>`<path d="M${x} ${y} l${(Math.cos(i*0.785*2)*r).toFixed(1)} ${(Math.sin(i*0.785*2)*r).toFixed(1)} M${x} ${y} l${(-Math.cos(i*0.785*2)*r).toFixed(1)} ${(-Math.sin(i*0.785*2)*r).toFixed(1)}" stroke="${K}" stroke-width="1.8"/>`).join('')}<circle cx="${x}" cy="${y}" r="3" fill="${K}"/>`;
-const smoke = (x,y)=>`<path d="M${x} ${y} q-9 -10 1 -20 q9 -10 -1 -20 M${x+5} ${y-26} q7 -6 2 -14" stroke="#cfc6b4" stroke-width="2.4" fill="none" opacity=".6"/>`;
+const smoke = (x,y)=>''; // no drawn smoke trails (Damon, 2026-12-23): any smoke is animated in render.ts
 const crow = (x,y)=>`<path d="M${x} ${y} q4 -7 10 -4 l5 -3 l-2 5 q3 3 -1 6 l-10 1 z" fill="${K}"/>`;
 const planks = (xs,y1,y2,o=.6)=>xs.map(x=>`<path d="M${x} ${y1} L${x+1} ${y2}" stroke="${K}" stroke-width="1.1" opacity="${o}"/>`).join('');
 const win = (x,y,w,h,lit=true)=>`<path d="M${x} ${y+1} L${x+w} ${y} L${x+w+1} ${y+h} L${x+1} ${y+h+1}Z" fill="${lit?C.amb:'#2a1d12'}" ${S(2.4)}/>${lit?`<path d="M${x+w/2} ${y} V${y+h+1} M${x} ${y+h/2} H${x+w}" stroke="${K}" stroke-width="1.8"/>`:''}`;
@@ -339,7 +339,7 @@ aerie: ()=>`${halo(100,58,32)}${bsh(56)}<g filter="url(#ink)">
  <path d="M70 54 V34 L90 38 L84 44 L90 50 L70 46" fill="${C.red}" ${S(2)}/>
  ${cage(84,66,.6)}${cage(118,66,.6)}</g>`,
 foundry: ()=>`${halo(64,150,46)}${bsh()}<g filter="url(#ink)">
- <path d="M136 112 L138 24 L162 24 L164 112" fill="${C.stone}" ${S(3)}/>${[40,56,72,88].map(y=>`<path d="M139 ${y} H163" stroke="${K}" stroke-width="1.3"/>`).join('')}<path d="M134 24 H166" ${S(5)}/>${smoke(150,18)}${[[146,10],[156,4],[160,14]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="${C.amb}"/>`).join('')}
+ <path d="M136 112 L138 24 L162 24 L164 112" fill="${C.stone}" ${S(3)}/>${[40,56,72,88].map(y=>`<path d="M139 ${y} H163" stroke="${K}" stroke-width="1.3"/>`).join('')}<path d="M134 24 H166" ${S(5)}/>${smoke(150,18)}
  <path d="M12 180 L14 98 L64 70 L118 98 L120 180Z" fill="${C.stone}" ${S(3)}/>${[118,138,158].map(y=>`<path d="M15 ${y} H119" stroke="${K}" stroke-width="1.3"/>`).join('')}${hatchP('M64 70 L118 98 L120 180 L66 180Z',.6)}
  <path d="M4 104 L64 62 L128 102" fill="none" ${S(6)}/><path d="M4 104 L64 62 L128 102" fill="none" stroke="${C.roof}" stroke-width="2.5"/>
  <path d="M30 180 L32 136 Q64 108 96 134 L98 180Z" fill="#1b130c" ${S(3)}/><path d="M38 180 L40 140 Q64 120 88 138 L90 180Z" fill="${C.amb}" opacity=".85"/>${[48,58,68,78].map(x=>`<path d="M${x} 128 V180" stroke="${K}" stroke-width="3"/>`).join('')}
@@ -513,7 +513,6 @@ const BLD2 = {
   <path d="M92 90 V66" ${S(2.6)}/>${cage(92,66,.6)}</g>`,
  rendery: ()=>`${halo(100,120,30)}${bsh(88)}<g filter="url(#ink)">
   <path d="M146 182 L148 78 L172 76 L174 182Z" fill="${C.stone}" ${S(3)}/>${hatchP('M160 77 L172 76 L174 182 L162 182Z',.7)}<path d="M142 80 H178 L174 70 H146Z" fill="${C.stone}" ${S(2.6)}/>
-  <path d="M154 66 q-12 -12 2 -24 q12 -12 -2 -26 M164 60 q10 -10 2 -18" stroke="#2c2622" stroke-width="7" fill="none" opacity=".75" stroke-linecap="round"/>
   <path d="M26 182 L32 128 H128 L134 182Z" fill="${C.dark}" ${S(3)}/>${planks([46,62,78,94,110],130,180)}
   <path d="M22 128 Q22 100 80 98 Q138 100 138 128 Q80 142 22 128Z" fill="${C.iron2}" ${S(3.2)}/><ellipse cx="80" cy="110" rx="52" ry="11" fill="#17120e" ${S(2.6)}/>
   <path d="M40 108 Q60 104 80 108 Q100 112 118 108" stroke="#f2a541" stroke-width="2.6" fill="none" opacity=".8"/>${[52,84,108].map((x,i)=>`<circle cx="${x}" cy="${106+i%2}" r="3.5" fill="none" stroke="#f2a541" stroke-width="1.6"/>`).join('')}
@@ -777,10 +776,10 @@ const DST={
  // Foundry: soot-black forge with a huge smokestack and a molten mouth
  foundry:()=>`${halo(100,150,50)}<ellipse cx="100" cy="184" rx="90" ry="9" fill="url(#hatch)" opacity=".85"/><g filter="url(#ink)">
   <path d="M118 140 L124 14 L152 14 L158 140Z" fill="${D.brick}" ${S(3.2)}/>${[30,50,70,90,110,130].map(y=>`<path d="M${122+(y-14)*.04} ${y} H${154+(y-14)*.04}" stroke="${K}" stroke-width="1.2"/>`).join('')}<path d="M120 20 H156" stroke="${K}" stroke-width="6"/><path d="M122 44 H154" stroke="${K}" stroke-width="3"/>${hatchP('M138 14 L152 14 L158 140 L138 140Z',.5)}
-  <path d="M130 6 Q124 -14 138 -26 Q152 -40 140 -58 M144 4 Q154 -16 142 -34" stroke="#3a3430" stroke-width="12" fill="none" opacity=".55" stroke-linecap="round"/><circle cx="138" cy="14" r="8" fill="#ff7a22" opacity=".55"/>
+  <ellipse cx="138" cy="17" rx="13" ry="3" fill="#ff7a22" opacity=".7"/>
   <path d="M30 184 L32 134 H172 L176 184Z" fill="${D.soot}" ${S(3)}/>${hatchP('M102 134 H172 L176 184 H102Z',.4)}<path d="M22 138 L100 106 L180 138 L168 138 L100 118 L34 138Z" fill="#3a3430" ${S(3)}/>
   <path d="M52 184 V150 Q76 124 100 150 V184Z" fill="#ff7a22" ${S(3.2)}/><path d="M60 184 V156 Q76 138 92 156 V184Z" fill="#ffd060"/><path d="M52 150 Q76 124 100 150" fill="none" stroke="${C.iron2}" stroke-width="4"/>
-  <path d="M36 150 h6 M110 160 h14" stroke="${C.amb}" stroke-width="3"/>${[[40,120],[96,128],[108,116],[60,112]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#ffb347"/>`).join('')}
+  <path d="M36 150 h6 M110 160 h14" stroke="${C.amb}" stroke-width="3"/>
   />
   <path d="M8 184 Q14 160 30 156 Q44 170 48 184Z" fill="#3a3430" ${S(2.2)}/><path d="M158 184 l8 -10 l10 4 l6 6z" fill="#3a3430" ${S(2)}/></g>`,
  // Sunforge: a huge brass mirror dish aimed at the sky
@@ -789,13 +788,13 @@ const DST={
   <path d="M92 150 L96 100 M108 150 L104 100" stroke="${K}" stroke-width="7"/><path d="M92 150 L96 100 M108 150 L104 100" stroke="${D.brass}" stroke-width="3"/>
   <ellipse cx="100" cy="64" rx="74" ry="46" transform="rotate(-18 100 64)" fill="${D.brass}" ${S(3.4)}/><ellipse cx="100" cy="64" rx="58" ry="34" transform="rotate(-18 100 64)" fill="#e8c860" ${S(2)}/><ellipse cx="100" cy="64" rx="38" ry="20" transform="rotate(-18 100 64)" fill="#fff1c4" ${S(1.6)}/><ellipse cx="100" cy="64" rx="16" ry="8" transform="rotate(-18 100 64)" fill="#ffffff"/>
   ${[0,1,2,3,4,5,6,7].map(i=>{const a=i*.785-.31;return `<path d="M${100+Math.cos(a)*38} ${64+Math.sin(a)*22} L${100+Math.cos(a)*68} ${64+Math.sin(a)*40}" stroke="${K}" stroke-width="1.3" opacity=".6" transform="rotate(-18 100 64)"/>`}).join('')}
-  <path d="M100 64 L112 -40" stroke="#fff6c8" stroke-width="10" opacity=".55"/><path d="M100 64 L112 -40" stroke="#fff" stroke-width="3" opacity=".9"/><path d="M112 -40 l-6 -12 M112 -40 l10 -10 M112 -40 l-14 -2" stroke="#ffe08a" stroke-width="2.4"/>
+  
   <path d="M40 184 L44 158 H62 L64 184Z M138 184 L140 158 H158 L162 184Z" fill="${C.stone}" ${S(2.4)}/>${cage(53,148,.5)}${cage(149,148,.5)}</g>`,
 };
 
 const kite=(x,y,s=1,col=C.red,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><path d="M0 -26 L16 -6 L0 30 L-16 -6Z" fill="${col}" ${S(2.4)}/><path d="M0 -26 V30 M-16 -6 H16" stroke="${K}" stroke-width="1.4"/><path d="M0 -26 L16 -6 L0 -6Z" fill="${C.bone}" ${S(1)}/><path d="M0 30 q-6 10 2 16 q-6 8 0 14" stroke="${col}" stroke-width="2.6" fill="none"/></g>`;
 const cloth=(x,y,w,h,c,s=2)=>`<path d="M${x} ${y} H${x+w} V${y+h} q${-w/4} 6 ${-w/2} 0 q${-w/4} -6 ${-w/2} 0Z" fill="${c}" ${S(s)}/><path d="M${x+w*.25} ${y} V${y+h} M${x+w*.5} ${y} V${y+h} M${x+w*.75} ${y} V${y+h}" stroke="${K}" stroke-width=".8" opacity=".5"/>`;
-const vat=(x,c,r=12,h=30)=>`<path d="M${x-r} 184 V${184-h} H${x+r} V184Z" fill="${C.wood}" ${S(2.6)}/><path d="M${x-r-1} ${184-h+7} H${x+r+1} M${x-r-1} ${184-9} H${x+r+1}" stroke="${K}" stroke-width="2.6"/><ellipse cx="${x}" cy="${184-h}" rx="${r-1}" ry="4.4" fill="${c}" ${S(1.8)}/><path d="M${x-6} ${184-h-2} q-3 -10 2 -18 M${x+4} ${184-h-2} q4 -10 -1 -20" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>`;
+const vat=(x,c,r=12,h=30)=>`<path d="M${x-r} 184 V${184-h} H${x+r} V184Z" fill="${C.wood}" ${S(2.6)}/><path d="M${x-r-1} ${184-h+7} H${x+r+1} M${x-r-1} ${184-9} H${x+r+1}" stroke="${K}" stroke-width="2.6"/><ellipse cx="${x}" cy="${184-h}" rx="${r-1}" ry="4.4" fill="${c}" ${S(1.8)}/>`;
 const DYE={
  works:()=>`${halo(100,120,64)}${bsh(96)}<g filter="url(#ink)">
   <path d="M20 184 L24 90 H104 L108 184Z" fill="${C.stone}" ${S(3)}/>${[104,120,136,152,168].map(y=>`<path d="M22 ${y} H106" stroke="${K}" stroke-width="1"/>`).join('')}${hatchP('M64 90 H104 L108 184 H64Z',.4)}
@@ -832,7 +831,7 @@ const LP3={
   <path d="M100 66 L82 56 L79 61 L98 74Z" fill="${C.wood}" ${S(2.4)}/><ellipse cx="80.5" cy="58.5" rx="2.6" ry="3.6" transform="rotate(-30 80.5 58.5)" fill="${C.wood2}" ${S(1.4)}/>
   <path d="M113 48 Q131 50 127 68" stroke="${K}" stroke-width="2.6" fill="none"/><circle cx="113" cy="48" r="2.4" fill="${K}"/>
   <path d="M116 68 H136 V74 H116Z" fill="${K}"/><path d="M116 74 L118 104 H134 L136 74Z" fill="${C.amb}" ${S(2.4)}/><path d="M117 74 L135 104 M135 74 L117 104" stroke="${K}" stroke-width="1.3"/><path d="M116 104 H136" stroke="${K}" stroke-width="3"/>${flame(126,99,.45)}
-  ${[[142,76,156,72],[142,88,158,88],[142,100,156,104],[138,68,150,58]].map(([a,b,c,d])=>`<path d="M${a} ${b} L${c} ${d}" stroke="${C.amb}" stroke-width="1.8" opacity=".8"/>`).join('')}</g>`,
+</g>`,
  two:()=>`${halo(102,90,44)}${bsh(26)}<g filter="url(#ink)">
   <path d="M90 184 L91 74 H114 L115 184Z" fill="${C.wood}" ${S(3.2)}/><path d="M103 74 H114 L115 184 H103Z" fill="url(#hatch)" opacity=".55"/><path d="M96 80 V180" stroke="${K}" stroke-width="1" opacity=".4"/>
   ${lpPeg(91,120,-1)}${lpPeg(114,150,1)}
@@ -901,7 +900,7 @@ const S=(w=3)=>`stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke
 const flame2=(x,y,s=1)=>`<path d="M${x} ${y-14*s} C${x+7*s} ${y-5*s} ${x+6*s} ${y+4*s} ${x} ${y+5*s} C${x-6*s} ${y+4*s} ${x-7*s} ${y-5*s} ${x} ${y-14*s}Z" fill="${AMB}" ${S(1.4)}/>`;
 const hatch=(d,o=.5)=>`<path d="${d}" fill="url(#hatch)" opacity="${o}"/>`;
 const win=(x,y,w=12,h=16)=>`<path d="M${x} ${y+h} V${y+4} Q${x+w/2} ${y-4} ${x+w} ${y+4} V${y+h}Z" fill="${AMB}" ${S(2)}/><path d="M${x+w/2} ${y} V${y+h}" stroke="${K}" stroke-width="1.2"/>`;
-const smoke=(x,y)=>`<path d="M${x} ${y} q-8 -10 0 -20 q8 -10 0 -20" stroke="#3a3430" stroke-width="7" fill="none" opacity=".45" stroke-linecap="round"/>`;
+const smoke=(x,y)=>'';
 const planks=(xs,y0,y1)=>xs.map(x=>`<path d="M${x} ${y0} V${y1}" stroke="${K}" stroke-width="1.1" opacity=".6"/>`).join('');
 const crate=(x,y,w=16)=>`<path d="M${x} ${y} h${w} v-${w} h-${w}Z" fill="${WOOD2}" ${S(2)}/><path d="M${x} ${y} L${x+w} ${y-w} M${x+w} ${y} L${x} ${y-w}" stroke="${K}" stroke-width="1.2"/>`;
 const barrel=(x,y)=>`<path d="M${x} ${y} Q${x-3} ${y-9} ${x} ${y-18} H${x+14} Q${x+17} ${y-9} ${x+14} ${y}Z" fill="${WOOD2}" ${S(2)}/><path d="M${x-1} ${y-5} H${x+15} M${x-1} ${y-13} H${x+15}" stroke="${K}" stroke-width="1.6"/>`;

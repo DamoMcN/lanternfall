@@ -435,3 +435,8 @@ Template:
 - **Asked:** Damon: if I cancel a building, put the ground back to normal; any reason not to?
 - **Decided and why:** no reason not to. The cause was `kill` marking every removed building's tiles as ruins (`burnt=2`) and repainting them, cancels included, and trees cleared for the site never came back. A cancelled site now leaves no ruin scar and the trees return (remembered in `Ent.prevTrees`). Destroyed buildings still leave ruins. Only caveat: a cancelled site had its trees cut for free, so cancelling restores them rather than leaving the wood, which is fine as no wood was gained.
 - **Shipped:** `src/game.ts` (`placeBuilding`, `kill`), CODE-MAP.md. Headless check: tree tile 180 -> 0 on placing -> 180 after cancel, no burnt mark. Type check clean apart from pixi types missing in this container.
+
+## 2026-12-23: Remove drawn smoke and glow lines
+- **Asked:** Damon (screenshot of the rendery): remove drawn smoke trail lines and similar fake lines from all buildings and units (e.g. the amber lines off the level I lamp post lantern); line the animated smoke up properly.
+- **Decided and why:** all baked smoke wisps removed (`smoke()` now empty, rendery wisp, ember dots, lamp post rays) since they looked like scribbles and clashed with the animated version. Animated rendery smoke now starts at the sprite's chimney top (it used to start from a guessed footprint corner).
+- **Shipped:** PR on claude/project-thread-hm43q4 (`art/ink.js`, `render.ts` `drawWorkFx`, CODE-MAP.md). Headless screenshot confirms the drawn wisp is gone and the animated smoke rises from the chimney. Units had no drawn smoke lines.

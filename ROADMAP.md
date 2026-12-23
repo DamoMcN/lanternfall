@@ -7,6 +7,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - Cancelled building restores ground and trees (PR open, 2026-12-23)
+- Remove drawn smoke and glow lines from building art; rendery animated smoke aligned to its chimney
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
