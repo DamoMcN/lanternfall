@@ -809,7 +809,7 @@ export class Game {
   computeVis() {
     this.visVersion++;
     const vis = this.vis; vis.fill(0);
-    const h = this.human; const fac = this.players[h].faction;
+    const h = this.human;
     const reveal = (x: number, y: number, r: number) => {
       const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(N - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(N - 1, Math.ceil(y + r));
       const r2 = r * r;
@@ -817,7 +817,8 @@ export class Game {
     };
     const fogMult = this.event?.kind === 'fog' ? 0.6 : 1;
     for (const e of this.list) {
-      if (e.dead || e.owner !== h) continue;
+      if (e.dead || (e.owner !== h && !this.isAlly(h, e.owner))) continue; // allies share their sight with you (Teams)
+      const fac = this.players[e.owner].faction;
       if (e.kind === 'unit') {
         let s = e.u!.sight * fogMult; if (e.u!.domain === 'ground') s += 0.5 * this.surf.height(e.x, e.y); // see further from a hilltop
         if (fac === 'L' && e.u!.domain !== 'air' && this.eff[this.tileOf(e.x, e.y)] < 0.25 && !this.lightOf(e)) s = Math.max(3, s * 0.6);
@@ -829,9 +830,9 @@ export class Game {
     // enemies standing in the dark are only seen from close by
     const extHalls = this.list.filter(b => !b.dead && b.kind === 'bldg' && b.owner === h && b.built && this.hasUpg(b, 'extended')); // halls with the Extended Tower, looked up once
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'unit' || t.owner === h || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
+      if (t.dead || t.kind !== 'unit' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) { if (t.hid) t.hid = false; continue; }
       let hid = this.inDarkHidden(t);
-      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && o.owner === h && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
+      if (hid) this.near(t.x, t.y, 5, o => { if (hid && o.kind === 'unit' && (o.owner === h || this.isAlly(h, o.owner)) && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) <= this.spotRange(o)) hid = false; });
       t.hid = hid;
       // enemy lanterns glow through the dark: felt within senseBase of anything of yours, or senseExt of a hall with the Extended Tower
       t.glow = false;
@@ -843,7 +844,7 @@ export class Game {
     }
     // lit enemy buildings follow the same rule: their halo shows in unseen land only within senseBase of your stuff, or senseExt of an Extended Tower
     for (const t of this.list) {
-      if (t.dead || t.kind !== 'bldg' || t.owner === h || !isP(t.owner)) continue;
+      if (t.dead || t.kind !== 'bldg' || t.owner === h || this.isAlly(h, t.owner) || !isP(t.owner)) continue;
       t.glow = false;
       if (!t.built || !t.b!.light || vis[this.tileOf(t.x, t.y)]) continue;
       let g = false; this.near(t.x, t.y, this.tune.senseBase, o => { if (!g && o.owner === h && !o.dead && (o.kind === 'unit' || o.kind === 'bldg') && Math.hypot(o.x - t.x, o.y - t.y) <= this.tune.senseBase) g = true; });
