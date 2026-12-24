@@ -14,6 +14,11 @@ preload();
 
 export const TW = 64, TH = 32;
 const TEX = 8; // terrain texture px per tile
+/** cliff face rock colours (before light): bare stone on high hills, earth bluffs, chalk on low ground */
+/** floats per cliff ink line (see Renderer.buildCliffInk) */
+const CINK = 8;
+const chash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const CLIFF_STONE = [58, 58, 62], CLIFF_EARTH = [60, 56, 56], CLIFF_CHALK = [98, 96, 94];
 const ink = () => SETTINGS.style === 'ink'; // Ink & Ember look (Settings > Art style; applies to the next game)
 const LAMP_SC = [0.16, 0.25, 0.36]; // lamp post sprite scale per level I-III (was 0.36 for all; level I too big next to units, level III about half a building; v0.5.1)
 /** Ink & Ember: a thick near-black outline around everything drawn on a sprite canvas. */
@@ -29,7 +34,7 @@ export class Camera {
   /** the shape of the ground; set once the graphics card is drawing hills (the canvas fallback stays flat) */
   surf: Surface | null = null;
   /** Turn of the view in quarter turns (the target; can go past 0..3) and the animated angle in radians the drawing really uses. */
-  rot = 0; ang = 0; private co = 1; private si = 0;
+  rot = 0; ang = 0; co = 1; si = 0;
   /** Where the map point (wx,wy) lands once the view is turned about the middle of the map. */
   rotate(wx: number, wy: number): [number, number] {
     if (this.ang === 0) return [wx, wy];
@@ -127,7 +132,7 @@ export class Renderer {
     this.glow = document.createElement('canvas'); this.glow.width = this.glow.height = N; this.glowCtx = this.glow.getContext('2d')!; this.glowImg = this.glowCtx.createImageData(N, N);
     this.mini = miniCanvas; this.miniCtx = miniCanvas.getContext('2d')!;
     this.miniBase = document.createElement('canvas'); this.miniBase.width = this.miniBase.height = N;
-    this.buildTexture();
+    this.buildTexture(); this.buildCliffInk();
     for (let i = 0; i < 260; i++) this.rain.push({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.6 });
     for (let i = 0; i < 16; i++) this.fogBlobs.push({ x: Math.random() * N, y: Math.random() * N, r: 6 + Math.random() * 10, v: 0.2 + Math.random() * 0.4 });
     for (const k of ['amber', 'violet', 'white', 'red', 'teal', 'fire', 'lure']) this.glowSprites[k] = this.makeGlow(k);
@@ -148,6 +153,56 @@ export class Renderer {
     x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return c;
   }
 
+  // ---------------------------------------------------------------- cliff ink
+  /** Ink lines for the cliffs, worked out once in map space: the lip (thick, where the high ground ends) and the foot (thin).
+   *  Drawn every frame on top of the ground with the hills' lift, so they stay crisp at every zoom and camera angle; where the face
+   *  turns towards the camera, scratches hang straight down from the lip to the foot (see drawCliffInk). Stride CINK floats per line:
+   *  x1, y1, x2, y2, kind (0 lip, 1 foot), inward normal x, y, depth of the band (tiles). */
+  cliffInk = new Float32Array(0); cliffInkAt = new Int32Array(0);
+  buildCliffInk() {
+    const g = this.g, cm = g.cliffMask, sf = g.surf, segs: number[][] = [];
+    // tiny scraps of cliff (under 6 tiles) get no outline: drawn on their own they look like a hatch in the ground
+    const comp = new Int32Array(N * N).fill(-1), size: number[] = [];
+    for (let i = 0; i < N * N; i++) { if (!cm[i] || comp[i] >= 0) continue; const id = size.length, st = [i]; comp[i] = id; let n = 0;
+      while (st.length) { const k = st.pop()!; n++; const x = k % N, y = (k / N) | 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const j = yy * N + xx; if (cm[j] && comp[j] < 0) { comp[j] = id; st.push(j); } } }
+      size.push(n); }
+    const isC = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && cm[y * N + x] > 0;
+    const big = (x: number, y: number) => isC(x, y) && size[comp[y * N + x]] >= 6;
+    // marching squares over the tile centres: a line wherever cliff meets open ground, at the midpoint between the two tile centres
+    for (let y = -1; y < N; y++) for (let x = -1; x < N; x++) {
+      const a = isC(x, y), b = isC(x + 1, y), c = isC(x + 1, y + 1), d = isC(x, y + 1);
+      const code = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0); if (code === 0 || code === 15) continue;
+      if (!(big(x, y) || big(x + 1, y) || big(x + 1, y + 1) || big(x, y + 1))) continue;
+      const T: [number, number] = [x + 1, y + 0.5], R: [number, number] = [x + 1.5, y + 1], B: [number, number] = [x + 1, y + 1.5], L: [number, number] = [x + 0.5, y + 1];
+      const lines: [number, number][][] = ({ 1: [[L, T]], 2: [[T, R]], 3: [[L, R]], 4: [[R, B]], 5: [[L, T], [R, B]], 6: [[T, B]], 7: [[L, B]], 8: [[B, L]], 9: [[B, T]], 10: [[T, R], [B, L]], 11: [[B, R]], 12: [[R, L]], 13: [[R, T]], 14: [[T, L]] } as any)[code];
+      for (const [p, q] of lines) {
+        // which side is the cliff: step across the line and see which tile is cliff
+        const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; let nx = -(q[1] - p[1]), ny = q[0] - p[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        if (!isC(Math.floor(mx + nx * 0.45), Math.floor(my + ny * 0.45))) { nx = -nx; ny = -ny; }
+        // lip if the open ground on this side stands higher than the band, foot if lower; level with it = a ramp end, no line
+        const hOut = sf.height(mx - nx * 0.7, my - ny * 0.7), hIn = sf.height(mx + nx * 0.7, my + ny * 0.7);
+        if (Math.abs(hOut - hIn) < 0.12) continue;
+        let depth = 0.25; while (depth < 3 && isC(Math.floor(mx + nx * depth), Math.floor(my + ny * depth))) depth += 0.25;
+        segs.push([p[0], p[1], q[0], q[1], hOut > hIn ? 0 : 1, nx, ny, depth]);
+      }
+    }
+    // bucket by tile so a frame only touches the lines on screen
+    const cnt = new Int32Array(N * N + 1); const tileOf = (s: number[]) => Math.min(N - 1, Math.max(0, Math.floor(s[1]))) * N + Math.min(N - 1, Math.max(0, Math.floor(s[0])));
+    for (const sg of segs) cnt[tileOf(sg) + 1]++;
+    for (let i = 0; i < N * N; i++) cnt[i + 1] += cnt[i];
+    const out = new Float32Array(segs.length * CINK), fill = cnt.slice();
+    for (const sg of segs) { const k = fill[tileOf(sg)]++; out.set(sg, k * CINK); }
+    this.cliffInk = out; this.cliffInkAt = cnt;
+  }
+  drawCliffInk(minX: number, maxX: number, minY: number, maxY: number) {
+    const ink = this.cliffInk, at = this.cliffInkAt; if (!ink.length) return;
+    const c = this.ctx, cam = this.cam, z = cam.zoom; c.lineCap = 'round'; c.lineJoin = 'round';
+    // a slight hand wobble, the same every frame (seeded by position) and the same at shared ends, so the lines join up
+    const j = (x: number, y: number) => (chash(x * 12.9 + y * 78.2) - 0.5) * 0.14;
+    const sc = (x: number, y: number) => cam.toScreen(x + j(x, y), y + j(y, x));
+    // (the walls' cracks and ledges are in their own rock texture, art/rockwall.ts)
+    // no outline along the lip or the foot (Damon, 23 Dec: "get rid of the outline"); the dark face, its scratches and the shadow carry the wall
+  }
   // ---------------------------------------------------------------- terrain texture
   tileColor(i: number): [number, number, number] {
     const t = this.g.terrain[i]; const d = this.g.deco[i] / 255; const hgt = this.g.heightMap[i];
@@ -171,6 +226,16 @@ export class Renderer {
     { const rx = new Float32Array(N * N), ry = new Float32Array(N * N);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * V + x; rx[y * N + x] = (hv[k + 1] + hv[k + V + 1] - hv[k] - hv[k + V]) / 2; ry[y * N + x] = (hv[k + V] + hv[k + V + 1] - hv[k] - hv[k + 1]) / 2; }
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let ax = 0, ay = 0, w = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || !this.g.cliffMask[yy * N + xx]) continue; ax += rx[yy * N + xx]; ay += ry[yy * N + xx]; w++; } if (w) { cgx[y * N + x] = ax / w; cgy[y * N + x] = ay / w; } } }
+    // around each cliff band: how near a tile is to the band (cNear, for the foot shadow), the top and bottom of the face (cHi / cLo, so every
+    // pixel knows how far down the face it is) and the band's material (cMat)
+    const cNear = new Float32Array(N * N), cHi = new Float32Array(N * N), cLo = new Float32Array(N * N), cMat = new Uint8Array(N * N);
+    { const cm = this.g.cliffMask;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let best = 99, mat = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const m = cm[yy * N + xx]; if (!m) continue; const d = Math.hypot(dx, dy); if (d < best) { best = d; mat = m; } }
+        if (best > 2.9) continue; const i = y * N + x; cNear[i] = Math.max(0.05, 1 - best / 3); cMat[i] = mat;
+        let h1 = -9, h0 = 9; for (let yy = Math.max(0, y - 2); yy <= Math.min(N - 1, y + 2); yy++) for (let xx = Math.max(0, x - 2); xx <= Math.min(N - 1, x + 2); xx++) { if (!cm[yy * N + xx]) continue; for (const o of [0, 1, V, V + 1]) { const v = hv[yy * V + xx + o]; if (v > h1) h1 = v; if (v < h0) h0 = v; } }
+        cHi[i] = h1; cLo[i] = h0;
+      } }
     const tcol = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { const c3 = this.tileColor(i); tcol[i * 3] = c3[0]; tcol[i * 3 + 1] = c3[1]; tcol[i * 3 + 2] = c3[2]; }
     const wat = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const t = this.g.terrain[i]; wat[i] = t === T_WATER || t === T_SHALLOW || t === T_BRIDGE ? 1 : 0; }
     // per-tile water count over the 4x4 window (for the shore blend), and weight tables: tx/ty only take a few values (one per texel column), so cache them
@@ -206,23 +271,56 @@ export class Renderer {
       const sh = lit * (1 - ink);
       data[k] = Math.max(0, Math.min(255, (v0 + noise) * sh * pm)); data[k + 1] = Math.max(0, Math.min(255, (v1 + noise) * sh * pg)); data[k + 2] = Math.max(0, Math.min(255, (v2 + noise) * sh * pm));
       data[k + 3] = 255;
-      // cliff faces are the ground itself, darkened and tinted: no separate object to look pasted on. The colour is the terrain colour already
-      // worked out above, pulled towards stone / earth / chalk, lit from the upper left, shadowed at the foot, with one soft ink line on the lip.
-      // cw: how much of this pixel is cliff, blended between the four nearest tile centres so the band's edge is soft, not stair-stepped
+      // cliff faces are still painted into the ground (no separate object), but drawn as a WALL in the ink style: a black ink lip with a
+      // pale rim above it, a dark rock face with ink scratches hanging from the lip and a broken crack line, and a cast shadow at the foot.
+      // cwr: how much of this pixel is cliff (bilinear between the four nearest tile centres); rel: 0 at the top of the face, 1 at its foot
       const cm = this.g.cliffMask, m00 = cm[y0 * N + x0], m10 = cm[y0 * N + x1], m01 = cm[y1 * N + x0], m11 = cm[y1 * N + x1];
-      const cwr = ((m00 ? 1 : 0) * (1 - tx) + (m10 ? 1 : 0) * tx) * (1 - ty) + ((m01 ? 1 : 0) * (1 - tx) + (m11 ? 1 : 0) * tx) * ty, cw = cwr * cwr * (3 - 2 * cwr);
-      const cs = cm[iy * N + ix] || m00 || m10 || m01 || m11;
-      if (cw > 0.004 && cs) {
-        const top = Math.max(h00, h10, h01, h11), bot = Math.min(h00, h10, h01, h11);
-        const tgx = cgx[iy * N + ix], tgy = cgy[iy * N + ix], gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
-        const tint = cs === 1 ? [112, 104, 92] : cs === 2 ? [122, 90, 54] : [178, 168, 142];
-        let lt = 0.9 + 0.22 * dir;                       // shade side darker, sunny side lighter
-        const rel = top > bot ? (top - hh) / (top - bot) : 0.5; // 0 at the lip, 1 at the foot
-        lt *= 1 - 0.2 * Math.max(0, rel - 0.45);        // the foot sits in shadow
-        const mix = 0.5 + 0.12 * (rel > 0.3 ? 1 : 0);    // grassy near the lip, more rock lower down
-        let ink2 = 0; if (rel < 0.14) ink2 = 0.3 * (1 - rel / 0.14);
-        const band = hh * 3.2; if (band - Math.floor(band) < 0.05) lt *= 0.93;
-        for (let ch = 0; ch < 3; ch++) { const base = data[k + ch] / lit; const v = (base * (1 - mix) + tint[ch] * mix) * lt, cv = v * (1 - ink2) + 14 * ink2; data[k + ch] = Math.max(0, Math.min(255, data[k + ch] * (1 - cw) + cv * cw)); }
+      const ti = iy * N + ix, nearW = cNear[ti];
+      if (nearW > 0) {
+        const cwr = ((m00 ? 1 : 0) * (1 - tx) + (m10 ? 1 : 0) * tx) * (1 - ty) + ((m01 ? 1 : 0) * (1 - tx) + (m11 ? 1 : 0) * tx) * ty;
+        const i00 = y0 * N + x0, i10 = y0 * N + x1, i01 = y1 * N + x0, i11 = y1 * N + x1;
+        const hi = (cHi[i00] * (1 - tx) + cHi[i10] * tx) * (1 - ty) + (cHi[i01] * (1 - tx) + cHi[i11] * tx) * ty;
+        const lo = (cLo[i00] * (1 - tx) + cLo[i10] * tx) * (1 - ty) + (cLo[i01] * (1 - tx) + cLo[i11] * tx) * ty;
+        if (hi - lo > 0.25) {
+          const rel = Math.max(0, Math.min(1, (hi - hh) / (hi - lo)));
+          const cs = cm[ti] || m00 || m10 || m01 || m11 || cMat[ti];
+          // the face's downhill direction, blended between tile centres so the scratches don't zig-zag at tile edges
+          const tgx = (cgx[i00] * (1 - tx) + cgx[i10] * tx) * (1 - ty) + (cgx[i01] * (1 - tx) + cgx[i11] * tx) * ty;
+          const tgy = (cgy[i00] * (1 - tx) + cgy[i10] * tx) * (1 - ty) + (cgy[i01] * (1 - tx) + cgy[i11] * tx) * ty;
+          const gmm = Math.hypot(tgx, tgy) || 1, dir = Math.max(-1, Math.min(1, (0.9 * tgx + 0.45 * tgy) / gmm * 1.2));
+          const cw = cwr <= 0.4 ? 0 : cwr >= 0.6 ? 1 : (cwr - 0.4) * 5;
+          let r0 = data[k], g0 = data[k + 1], b0 = data[k + 2];
+          // the band's flat top (rel near 0: the brink of the cliff) keeps the high ground's own colour, with only a little stone showing;
+          // the rock face is painted where the ground drops (the vertical wall in gpu.ts takes its colours from here)
+          const faceW = rel < 0.3 ? 0 : rel > 0.48 ? 1 : (rel - 0.3) / 0.18;
+          if (cw > 0 && faceW < 1) { const q = cw * (1 - faceW) * 0.18; r0 = r0 * (1 - q) + 120 * q; g0 = g0 * (1 - q) + 112 * q; b0 = b0 * (1 - q) + 98 * q; }
+          if (cw > 0 && faceW > 0) {
+            const cwF = cw * faceW;
+            // the face, shaded like a drawn rock wall: light from the upper left (sunny faces bright, shaded faces dark), a lit top edge
+            // fading to a deep foot, soft blotches and columns of rock along the band, and a ledge (a lit step with a dark crack under it)
+            const tint = cs === 1 ? CLIFF_STONE : cs === 2 ? CLIFF_EARTH : CLIFF_CHALK;
+            const along = (px * -tgy + py * tgx) / gmm;
+            const rf = Math.max(0, Math.min(1, (rel - 0.3) / 0.7)); let lt = 0.66 + 0.4 * dir;           // which way the face turns to the light (rf: 0 top of the face, 1 foot)
+            lt *= rf < 0.18 ? 1.25 - rf * 0.6 : 1.14 - 0.8 * Math.pow((rf - 0.18) / 0.82, 1.1); // lit top, deepening to the foot
+            const ua = along / 4.2, ia = Math.floor(ua), fa = ua - ia, sa = fa * fa * (3 - 2 * fa);
+            lt *= 0.78 + 0.42 * (chash(ia) * (1 - sa) + chash(ia + 1) * sa);            // blotches of lighter and darker rock
+            lt *= 0.92 + 0.1 * Math.sin(along * 1.3 + chash(ia + 40) * 3);               // soft vertical columns
+            const ledge = 0.4 + 0.12 * (chash(Math.floor(along / 9) + 21) - 0.5);
+            if (rf > ledge - 0.07 && rf < ledge) lt *= 1.18; else if (rf >= ledge && rf < ledge + 0.06 && chash(Math.floor(along / 5) + 9) > 0.3) lt *= 0.62;
+            const fr = tint[0] * lt, fg = tint[1] * lt, fb = tint[2] * lt;
+            // the outer strip of the band (in front of the wall) is scree that fades into the ground, so the tile steps at the band's edge don't show
+            const scree = rel > 0.68 ? Math.min(1, (rel - 0.68) / 0.26) * (0.75 + 0.25 * chash(px * 0.37 + py * 0.71)) : 0;
+            const cwS = cwF * (1 - scree * 0.85);
+            r0 = r0 * (1 - cwS) + fr * cwS; g0 = g0 * (1 - cwS) + fg * cwS; b0 = b0 * (1 - cwS) + fb * cwS;
+            if (scree > 0 && chash(px * 1.31 + py * 2.17) > 0.82) { r0 *= 0.6; g0 *= 0.6; b0 *= 0.6; } // pebbles
+          }
+          // a pale rim on the high ground just above the lip, a cast shadow on the low ground below the foot
+          if (cwr < 0.5) {
+            if (rel < 0.5) { const q = Math.max(0, 1 - Math.abs(cwr - 0.32) / 0.14) * 0.22; r0 += (238 - r0) * q; g0 += (226 - g0) * q; b0 += (186 - b0) * q; }
+            else { const nw = (cNear[i00] * (1 - tx) + cNear[i10] * tx) * (1 - ty) + (cNear[i01] * (1 - tx) + cNear[i11] * tx) * ty, sh = Math.max(0, Math.min(1, (nw - 0.15) * 1.6)), q = sh * sh * 0.5 + Math.max(0, cwr - 0.3) * 1.2; r0 *= 1 - Math.min(0.75, q); g0 *= 1 - Math.min(0.75, q); b0 *= 1 - Math.min(0.72, q); } // cast shadow on the low ground, darkest tight against the foot
+          }
+          data[k] = Math.max(0, Math.min(255, r0)); data[k + 1] = Math.max(0, Math.min(255, g0)); data[k + 2] = Math.max(0, Math.min(255, b0));
+        }
       }
     }
     c.putImageData(img, 0, 0);
@@ -334,6 +432,7 @@ export class Renderer {
     ctx.globalCompositeOperation = 'source-over';
     // territory border hint and placement grid
     if (this.placing) this.drawPlacementGrid(minX, maxX, minY, maxY);
+    this.drawCliffInk(minX, maxX, minY, maxY);
     // collect drawables
     const draws: { d: number; f: () => void; tx?: number; ty?: number }[] = []; this.hiddenIds.clear(); const bldgs: { e: Ent; bd: number }[] = [];
     for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
@@ -454,7 +553,7 @@ export class Renderer {
     this.drawWeather(dt);
     if (this.dragBox) { const [x0, y0, x1, y1] = this.dragBox; ctx.strokeStyle = '#9fffa0'; ctx.lineWidth = 1; ctx.fillStyle = 'rgba(120,255,140,0.08)'; ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
     this.drawMinimap();
-    if (gpu) { this.atmos(gpu, dt); gpu.render(tileM, groundDirty, overlaysDirty, this.t); }
+    if (gpu) { this.atmos(gpu, dt); gpu.turn(cam.co, cam.si); gpu.render(tileM, groundDirty, overlaysDirty, this.t); }
   }
 
   /** Weather on the graphics card: rolling fog banks, rain, lightning flashes. */

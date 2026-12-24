@@ -532,3 +532,12 @@ Template:
 - **Shipped:** PR from branch claude/project-thread-pfs53h; before/after in /mnt/project-files/dark-scale/. Numbers are a first guess: Damon to say if still too big or too small.
 
 - **Update 15:20:** Damon: Watcher goes back to the original size (0.7). Only Mauler and Crawler stay shrunk.
+## 2026-12-23: Make cliffs look impassable
+- **Asked:** Damon (v0.5.3 screenshot): some cliffs don't look impassable at all; they read as a soft path.
+- **Decided:** The real cause was the shape, not only the paint: the ground kept sloping on both sides of the rock line, so a "cliff" was a gentle hill with a brown stripe. Now the ground either side settles onto flat shelves so the whole rise happens at the rock, and the cliff is inked each frame (thick black lip, thin foot line, uneven scratches down faces turned to the camera) over a dark rock face with a cast shadow. Stayed with "painted onto the ground" (no separate wall objects) because Damon rejected boxy wall sprites/meshes on 22 Dec. Tried and dropped: filled dark polygons over faces turned away (looked boxy). Tiny cliff scraps (under 6 tiles) became open ground, since they could only ever draw as a smudge. While checking all camera angles, found that after Q/E the hills were lifted in the wrong screen direction (the mesh lift was baked for angle 0), so ground and units didn't line up; fixed by re-lifting the mesh when the view turns.
+- **Shipped:** PR on branch claude/project-thread-0uxtio (not merged). Before/after shots in project files maps/cliff-walls/.
+
+## 2026-12-23: Cliffs: no outline, shading, then truly vertical walls
+- **Asked:** Damon: get rid of the outline; add shading; "it isn't actually fully vertical is it?" then "let's do that" but "no sharp edges, it has to look natural".
+- **Decided:** Removed the lip/foot outline. Shaded the face (lit top, dark foot, blotches, ledge). For true vertical faces added a separate wall mesh along each band's foot (one height per corner can't make a vertical drop): the line is rounded (Chaikin) so it doesn't follow the tile grid, the top is ragged, ends taper, and the strip in front of the wall is painted as scree so the band edge blends in. Kept it on the ground texture so it stays part of the terrain (Damon rejected separate boxy wall objects on 22 Dec).
+- **Shipped:** more commits on PR 64.
