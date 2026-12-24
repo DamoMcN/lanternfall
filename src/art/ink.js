@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Ink & Ember art (2026-12-20): hand-inked versions of some Watch and Taken drawings, same concept space as watch.js
 // (200x200, feet at 100,180). Generated from /mnt/project-files/concept-art/ink-ember/ (newart.mjs, modular.mjs).
+import { CAPTAIN, W3 } from './watch3.js';
 const K = '#15100c';
 const DEFS = `
 <filter id="ink" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
@@ -1012,6 +1013,9 @@ function art(L, mods) {
 }
 return { art };
 })();
+INK_L.wick = () => CAPTAIN();
+// take-three Watch art (Damon, 2026-12-23): improved current units + new ones
+for (const [k, w] of [['lampguard', 'spear'], ['glassbow', 'glassbow'], ['pitchthrower', 'pitchthrower'], ['lightbearer', 'lightbearer'], ['wickling', 'wickling'], ['warden', 'warden'], ['bowman', 'bowman'], ['firearrow', 'firearrow'], ['rifleman', 'rifleman'], ['watchman', 'hatchet'], ['trapper', 'chain']]) INK_L[k] = () => W3[w](); // Watch Captain (hero, take three art, 2026-12-23)
 INK_L.beacon = (c, k, l = 1, m = '') => `<g transform="translate(100 182) scale(0.48) translate(-151 -263)">${HQART.art(l, m)}</g>`;
 
 // No hatch scribble on the ground under buildings (Damon 2026-12-22): strip the ground-shadow ellipses from every building drawing.

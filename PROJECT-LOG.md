@@ -516,3 +516,13 @@ Template:
 - **Asked:** Damon said "Go" on PR 60 (Smotherer darkness) after its Tester pass.
 - **Decided and why:** PR 60 was stacked on the PR 59 branch, so merging it also brings in the rest of the dark roster art (drawn, not spawned), which is the "prepare the mocked up enemies for the game" ask. The arms art for the patch was tried and removed (Damon: not a fan), so patches stay a plain darkness field. Tester fixes on the way: warnings use the human player, AI sends a small detachment instead of stopping its other work.
 - **Shipped:** main = v0.5.3. Type check and build clean. Exports lanternfall-v0.5.3.html and Lanternfall-v0.5.3-win64.zip; play link updated.
+
+## 2026-12-23 12:57: Watch Captain replaces Sister Cinder (thread: Improve Watch art and add ranged units)
+- **Asked:** Damon rejected the take-two Watch look, wants the current Ink & Ember style kept and improved, plus new ranged units; then asked for the hero to become the newer (Captain) version, name and all.
+- **Decided and why:** only the hero goes into the game now (Damon's explicit ask); the unit mockups (https://claude.ai/artifact/1hh9vuv8PTweREKtmXRGaF) wait for his picks. Hero key stays `wick` so saves, AI and abilities keep working; only name and art change.
+- **Shipped:** PR: `src/art/watch3.js` (Captain drawing, banner with pierced-eye mark, orange eyes), `INK_L.wick` uses it, name "Watch Captain" in data.ts/menu.ts/main.ts. Stats and Solar Flare unchanged.
+
+## 2026-12-23 13:30: take-three Watch units added to the game (same thread)
+- **Asked:** Damon: "great you can add them" after seeing the take-three mockup (improved units, bowmen, fire-arrow men, flintlock riflemen, hatchet/buckler, Warden shield, chain harpoon Trapper that drags enemies into the light).
+- **Decided and why:** stacked on PR 62 (hero). Stats are placeholders in line with existing units; Trapper pull is a simple 0.4 s drag (not a full CC system). AI left alone so the tested AI behaviour does not change.
+- **Shipped:** art swaps, 5 new units, Lodge/Barracks training lists, harpoon pull and fire-arrow ignite. Type check and build clean; headless check that units draw and a pull moves a target; not balanced or playtested.

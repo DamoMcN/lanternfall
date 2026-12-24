@@ -325,7 +325,7 @@ export class AI {
       const role = b.b!.role;
       if (role === 'prod') {
         const [inf, arch, hv] = opts.concat(opts, opts);
-        if (air / tot > 0.25) pick = arch;
+        if (air / tot > 0.25) pick = opts.find(k => UNITS[k].attack?.targets.includes('air')) || inf; // melee Watchman/Trapper can't hit air
         else if (heavy / tot > 0.35 && opts.length > 2) pick = Math.random() < 0.5 ? hv : inf;
         else if (light / tot > 0.5) pick = Math.random() < 0.6 ? inf : (opts[2] || arch);
         else pick = [inf, inf, arch, opts[2] || arch][Math.floor(Math.random() * 4)];

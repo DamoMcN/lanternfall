@@ -7,7 +7,7 @@ export type AtkType = 'blade' | 'pierce' | 'siege' | 'magic';
 export interface Cost { t: number; o: number; m?: number } // timber, oil, metal
 export interface AttackDef {
   type: AtkType; dmg: number; range: number; cd: number;
-  targets: Domain[]; splash?: number; proj?: string; minRange?: number; ignite?: number;
+  targets: Domain[]; splash?: number; proj?: string; minRange?: number; ignite?: number; pull?: number;
 }
 export interface UnitDef {
   key: string; name: string; faction: Faction | 'N'; domain: Domain; armor: Armor;
@@ -56,6 +56,16 @@ addU(U({ key: 'glassbow', upTo: 'lensbow', upLine: 2, upCost: { t: 40, o: 30, m:
   attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 1.3, targets: ALL, proj: 'arrow' }, desc: 'Pierce ranged. Shreds air.' }));
 addU(U({ key: 'pitchthrower', name: 'Pitchthrower', faction: 'L', hp: 80, speed: 2.0, cost: { t: 60, o: 70 }, time: 18, shape: 'archer', size: 0.3,
   attack: { type: 'siege', dmg: 16, range: 5.5, minRange: 1.5, cd: 3.2, targets: G, splash: 1.3, proj: 'flask', ignite: 0.9 }, desc: 'Hurls clay flasks of burning pitch. Splash damage to packs, melts buildings, sets forests alight (B: burn a chosen spot). Fire does not care whose trees they are. Ground targets only.' }));
+addU(U({ key: 'bowman', name: 'Longbowman', faction: 'L', hp: 65, speed: 2.1, cost: { t: 55, o: 20 }, time: 15, shape: 'archer',
+  attack: { type: 'pierce', dmg: 8, range: 6.8, cd: 1.5, targets: ALL, proj: 'arrow' }, desc: 'Long range pierce archer. Hits ground and air from far back. Fragile.' }));
+addU(U({ key: 'firearrow', name: 'Fire-arrow Man', faction: 'L', hp: 70, speed: 2.1, cost: { t: 55, o: 45 }, time: 17, shape: 'archer',
+  attack: { type: 'pierce', dmg: 7, range: 6, cd: 1.5, targets: G, proj: 'arrow', ignite: 0.3 }, desc: 'Archer with oil-soaked arrows. Sometimes sets the target ground and forests alight. Ground targets only.' }));
+addU(U({ key: 'rifleman', name: 'Flintlock Rifleman', faction: 'L', hp: 75, speed: 2.0, cost: { t: 70, o: 40 }, time: 20, shape: 'archer',
+  attack: { type: 'pierce', dmg: 24, range: 6.5, cd: 3.4, targets: ALL, proj: 'bolt' }, desc: 'Slow, heavy-hitting long rifle. One hard shot every few seconds. Ground and air.' }));
+addU(U({ key: 'watchman', name: 'Watchman', faction: 'L', hp: 100, speed: 2.3, cost: { t: 60, o: 25 }, time: 14, shape: 'infantry',
+  attack: { type: 'blade', dmg: 10, range: 0.9, cd: 0.9, targets: G }, desc: 'Hatchet and buckler. Quick, hard-hitting blade infantry, but frailer and a little dearer than a Lampguard.' }));
+addU(U({ key: 'trapper', name: 'Trapper', faction: 'L', hp: 100, speed: 2.1, cost: { t: 70, o: 40 }, time: 18, shape: 'infantry',
+  attack: { type: 'pierce', dmg: 9, range: 5.5, cd: 4.0, targets: G, proj: 'harpoon', pull: 3.5 }, desc: 'Chain harpoon. Hooks an enemy and drags them towards the Trapper, so dark things get pulled into the light. Ground targets only.' }));
 addU(U({ key: 'brazier', name: 'Brazier Knight', faction: 'L', armor: 'heavy', hp: 300, speed: 2.5, cost: { t: 100, o: 80 }, time: 22, tier: 2, shape: 'knight', supply: 2, size: 0.4,
   attack: { type: 'blade', dmg: 22, range: 1, cd: 1.4, targets: G }, light: 3, desc: 'Heavy cavalry carrying a burning brazier. Lights the way.' }));
 addU(U({ key: 'sunmortar', name: 'Sunmortar', faction: 'L', armor: 'heavy', hp: 150, speed: 1.4, cost: { t: 150, o: 120 }, time: 26, tier: 2, shape: 'siege', supply: 2, size: 0.45,
@@ -72,8 +82,8 @@ addU(U({ key: 'flarewing', name: 'Flarewing', faction: 'L', domain: 'air', armor
   attack: { type: 'pierce', dmg: 15, range: 4, cd: 1.0, targets: ALL, proj: 'bolt' }, desc: 'Gyro-fighter. Air superiority.' }));
 addU(U({ key: 'dawnbringer', name: 'Dawnbringer', faction: 'L', domain: 'air', armor: 'air', hp: 1000, speed: 1.6, cost: { t: 350, o: 450 }, time: 55, tier: 3, shape: 'airship', supply: 6, size: 0.9,
   attack: { type: 'siege', dmg: 50, range: 2.5, cd: 2.3, targets: G, splash: 1.8, proj: 'bomb', ignite: 0.6 }, light: 8, sight: 10, desc: 'Sun-zeppelin bomber. A moving dawn.' }));
-addU(U({ key: 'wick', name: 'Sister Cinder, the Last Flame', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
-  attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the swarm, the Taken and other dark things, and lights the area. Other light factions are only lit up. Leads formations: right-click her with units selected and they follow inside her light.' }));
+addU(U({ key: 'wick', name: 'Watch Captain', faction: 'L', armor: 'hero', hp: 950, speed: 2.6, cost: { t: 200, o: 200 }, time: 30, shape: 'hero', supply: 0, size: 0.4, hero: true, bearer: true,
+  attack: { type: 'magic', dmg: 20, range: 4.5, cd: 1.1, targets: ALL, proj: 'firebolt' }, light: 6, sight: 10, ability: 'flare', desc: 'Hero. [F] Solar Flare: blinding nova that burns the swarm, the Taken and other dark things, and lights the area. Other light factions are only lit up. Leads formations: right-click them with units selected and they follow inside their light.' }));
 
 addU(U({ key: 'porter', upTo: 'wickrunner', upLine: 2, upCost: { t: 30, o: 30, m: 20 }, name: 'Lantern Porter', faction: 'L', hp: 85, speed: 2.2, cost: { t: 40, o: 35 }, time: 13, shape: 'porter', bearer: true,
   attack: { type: 'blade', dmg: 3, range: 0.8, cd: 1.4, targets: G }, light: 4.5, sight: 8, desc: 'Carries a big lantern. Barely fights. Leads a formation: right-click it with units selected and they follow inside its light.' }));
@@ -165,8 +175,8 @@ addB(B({ key: 'beacon', name: 'Beacon Hall', faction: 'L', size: 5, hp: 3000, co
 addB(B({ key: 'lamppost', name: 'Lamp Post', faction: 'L', size: 1, hp: 260, cost: { t: 30, o: 15 }, time: 1.5, light: 6.5, role: 'light', sight: 6, desc: 'Spreads light. Build only in light, so chain them outward.' }));
 addB(B({ key: 'cottage', name: 'Cottage', faction: 'L', size: 2, hp: 600, cost: { t: 100, o: 0 }, time: 20, supply: 5, light: 2.5, role: 'supply', desc: '+5 supply.' }));
 addB(B({ key: 'cistern', name: 'Storehouse', faction: 'L', size: 2, hp: 700, cost: { t: 100, o: 0 }, time: 22, dropoff: true, light: 3, role: 'storage', desc: 'Raises the most timber, oil and metal you can hold by 1000 each (everyone starts with room for 1000). Workers can also drop resources here.' }));
-addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'porter', 'lightbearer'], desc: 'Trains infantry and bearers. Archers and Pitchthrowers now come from the Hunters\' Lodge, knights from the Stables.' }));
-addB(B({ key: 'lodge', name: 'Hunters\' Lodge', faction: 'L', size: 3, hp: 1100, cost: { t: 140, o: 30 }, time: 34, light: 3, role: 'range', trains: ['glassbow', 'pitchthrower'], desc: 'Shooting range of the witch hunters. Trains Glassbow archers (and their upgrades) and Pitchthrowers, who burn forests, towns and packs of enemies. Archers no longer come from the Barracks.' }));
+addB(B({ key: 'barracks', name: 'Ember Barracks', faction: 'L', size: 3, hp: 1400, cost: { t: 160, o: 0 }, time: 40, light: 3, role: 'prod', trains: ['lampguard', 'watchman', 'trapper', 'porter', 'lightbearer'], desc: 'Trains infantry and bearers. Archers and Pitchthrowers now come from the Hunters\' Lodge, knights from the Stables.' }));
+addB(B({ key: 'lodge', name: 'Hunters\' Lodge', faction: 'L', size: 3, hp: 1100, cost: { t: 140, o: 30 }, time: 34, light: 3, role: 'range', trains: ['glassbow', 'bowman', 'firearrow', 'rifleman', 'pitchthrower'], desc: 'Shooting range of the witch hunters. Trains Glassbow archers (and their upgrades) and Pitchthrowers, who burn forests, towns and packs of enemies. Archers no longer come from the Barracks.' }));
 addB(B({ key: 'stables', name: 'Stables', faction: 'L', size: 3, hp: 1300, cost: { t: 180, o: 40 }, time: 40, tier: 2, light: 3, role: 'stable', trains: ['brazier'], desc: 'Trains Brazier Knights, the heavy cavalry that carry a burning brazier.' }));
 addB(B({ key: 'infirmary', folk: 1, name: 'Infirmary', faction: 'L', size: 3, hp: 1000, cost: { t: 140, o: 40 }, time: 35, light: 3.5, role: 'infirmary', trains: ['medic'], desc: 'Soldiers who go down are carried here by Medics and healed. Without an Infirmary the fallen die where they drop.' }));
 addB(B({ key: 'farm', name: 'Lantern Farm', faction: 'L', size: 2, hp: 500, cost: { t: 80, o: 0 }, time: 18, light: 2.5, role: 'farm', desc: 'Grows food (+0.45 per second). People eat 0.03 each per second; a hungry base loses sanity fast.' }));

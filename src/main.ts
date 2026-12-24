@@ -726,7 +726,7 @@ function setupInput() {
     if (R.targeting === 'follow') {
       const t = pickAt(e.clientX, e.clientY);
       if (t && t.kind === 'unit' && t.owner === game.human && (t.u!.bearer || t.officer)) joinFormation(selected().filter(u => u.kind === 'unit' && u.owner === game.human).map(u => u.id), t, e.shiftKey);
-      else { announce('Click one of your bearers (Sister Cinder, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
+      else { announce('Click one of your bearers (Watch Captain, Lantern Porter, Lightbearer, Gloom Carrier, Shroudbearer)', false, 'err'); sound.play('error'); }
       R.targeting = null; refreshCard(true); return;
     }
     if (R.targeting === 'burn') { game.cmdBurn(selected().filter(u => u.kind === 'unit').map(u => u.id), wx, wy, e.shiftKey); R.pings.push({ x: wx, y: wy, t: 0, c: '#f84' }); sound.play('ui_attack'); if (!e.shiftKey) R.targeting = null; refreshCard(true); return; }

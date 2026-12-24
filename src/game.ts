@@ -2112,7 +2112,28 @@ export class Game {
   }
 
   // projectiles -------------------------------------------------------
+  /** Trapper harpoon: drags the target up to `dist` tiles towards the thrower over 0.4 s, stopping on passable ground and 1.2 tiles short. */
+  pulls: { id: number; src: number; sx: number; sy: number; tx: number; ty: number; t: number }[] = [];
+  startPull(t: Ent, srcId: number, dist: number) {
+    const s = this.get(srcId); if (!s || s.dead || (t as any).untouchable || t.u?.domain === 'air' || t.u?.domain === 'sea') return;
+    if (t.u?.hero || (t.u?.size ?? 0) >= 0.7) return; // heroes and huge things (Colossi, the Tall One, Brass Colossus) can't be dragged
+    const dx = s.x - t.x, dy = s.y - t.y, d = Math.hypot(dx, dy); if (d < 1.6) return;
+    let go = Math.min(dist, d - 1.2), tx = t.x, ty = t.y;
+    for (let k = 1; k <= 8; k++) { const f = go * k / 8, nx = t.x + dx / d * f, ny = t.y + dy / d * f; if (!this.passGround(this.tileOf(nx, ny))) break; tx = nx; ty = ny; }
+    if (Math.hypot(tx - t.x, ty - t.y) < 0.3) return;
+    t.path = []; t.order = { type: 'idle' } as any; t.queue = [];
+    this.pulls.push({ id: t.id, src: srcId, sx: t.x, sy: t.y, tx, ty, t: 0 });
+  }
+  updatePulls(dt: number) {
+    for (let i = this.pulls.length - 1; i >= 0; i--) {
+      const p = this.pulls[i]; p.t += dt; const t = this.get(p.id);
+      if (!t || t.dead) { this.pulls.splice(i, 1); continue; }
+      const k = Math.min(1, p.t / 0.4); t.x = p.sx + (p.tx - p.sx) * k; t.y = p.sy + (p.ty - p.sy) * k;
+      if (k >= 1) this.pulls.splice(i, 1);
+    }
+  }
   updateProjs(dt: number) {
+    this.updatePulls(dt);
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i]; p.t += dt;
       const t = this.get(p.tgt);
@@ -2126,7 +2147,7 @@ export class Game {
       if (k >= 1) {
         this.projs.splice(i, 1);
         if (p.atk.splash) this.splash(p.tx, p.ty, p.atk, p.owner, p.mult, p.src);
-        else if (t) { this.damage(t, p.atk.dmg * p.mult, p.atk.type, p.owner, p.src); this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.25, c: p.kind === 'spit' || p.kind === 'voidbolt' ? '#7dffb0' : '#ffd27a', z: t.z }); }
+        else if (t) { this.damage(t, p.atk.dmg * p.mult, p.atk.type, p.owner, p.src); if (p.atk.ignite && this.rng.next() < p.atk.ignite) this.igniteNear(t.x, t.y, 0.9); if (p.atk.pull && t.kind === 'unit' && !t.dead) this.startPull(t, p.src, p.atk.pull); this.fx.push({ kind: 'spark', x: t.x, y: t.y, t: 0, life: 0.25, c: p.kind === 'spit' || p.kind === 'voidbolt' ? '#7dffb0' : '#ffd27a', z: t.z }); }
         if (p.kind === 'firebolt' && this.rng.next() < 0.05) this.igniteNear(p.tx, p.ty, 0.8);
       }
     }
