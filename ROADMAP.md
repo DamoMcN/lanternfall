@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Terrain groundwork: one Terrain record (level, kind, ramp direction, floor) that every game rule reads; rules use whole terrace levels (plan https://claude.ai/artifact/8aUaNHitDdWCMuBecWDVYW)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -28,6 +29,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - Pixel-art effects pass and Blender MCP setup for 3D assets
 
 ## Next
+- Caves (idea): seamless, walk straight in, big dark nests you can watch emptying; may go underground (needs floors, Step 3 of the terrain plan)
 - Systems build steps 2-7 (people basics, morale, lantern modes, wounded/medics, economy, sanity) [[systems-build]]
 - Ink & Ember: Watch buildings redrawn distinct and lamp poles from Damon's sketches (merged, PR 37); HQ tower modules art + sockets built (PR open); module effects pending Damon's numbers; cistern/storehouse storage-limit gameplay still to do. Redraw the rest of the Taken roster and buildings; modular add-ons for every building (pick add-ons and effects with Damon)
 - Ink & Ember: hand-draw the Taken roster and the Candle Saints; modular add-ons for every building (pick add-ons and effects with Damon)

@@ -550,3 +550,8 @@ Template:
 - **Asked:** Damon said "Go" after the last PR 64 pass; read as go for all four PRs then waiting for him (62, 63, 64, 65).
 - **Decided and why:** merged in order onto main; all four merged cleanly (docs auto-joined). Combined checks: type check and build clean, 15-min 4-player Teams match on Large with no errors, new Watch art draws in game, 20-min 4-player raid run: the human got no raid pings or messages and had a Watcher at the edge before the raid. Known: some AI players' raids landed with no Watcher left at their edge (their soldiers scare it off first), not visible to the human.
 - **Shipped:** main = v0.5.4. Exports lanternfall-v0.5.4.html and Lanternfall-v0.5.4-win64.zip; play link updated.
+
+## 2026-12-24: Terrain groundwork (Steps 1 and 2)
+- **Asked:** Damon: terrain looks good but is restrictive; wants caves later (seamless, walk straight in, lots of dark creatures, maybe underground). "Make the plan and show me first", then "let's do it, go all out".
+- **Decided:** Plan doc https://claude.ai/artifact/8aUaNHitDdWCMuBecWDVYW. Split what the terrain IS for the rules from how it is DRAWN, so a new look (paper layers, drawn cliffs, 3D) can't change gameplay. New src/terrain.ts record; every rule moved off Surface onto it, using whole terrace levels. Floors (Step 3) left for when caves are a firm plan; the record already has a floor field (all 0) and a reserved cave kind. Build flatness threshold 0.3 (closest match to the old corner-height check).
+- **Shipped:** PR (see ROADMAP), Tester to check.
