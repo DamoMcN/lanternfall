@@ -6,8 +6,6 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
-- Watch Captain hero replaces Sister Cinder (art + name); more take-three Watch units await Damon's picks
-- Cliffs read as walls: real steps, inked lip/face/foot, camera-turn lift fix (PR, Tester then Damon)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
@@ -84,5 +82,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 - v0.5.3 (2026-12-23, PR 60 incl. PR 59): Smotherer darkness: creeping patches from late raids that dim lamps; units standing in them and flares burn them back; AI sends up to 8 idle fighters; HQs only dim to half
 - v0.5.3: rest of dark roster art and units in the code (Mauler B/C, Crawler C, Smotherer flyer, Colossus A/B/C, Imitator), NOT spawned yet; spawn rules after Damon tests them
+- v0.5.4 (2026-12-24, PRs 62-65): Watch Captain hero (replaces Sister Cinder) and take-three Watch units: Longbowman, Fire-arrow Man, Flintlock Rifleman (Lodge), Watchman, Trapper with harpoon pull (Barracks)
+- v0.5.4: Maulers and Crawlers drawn smaller (Watcher unchanged)
+- v0.5.4: cliffs are real vertical rock walls (shelves either side, rock texture, shading, no outline); ground mesh lifts correctly when the camera turns
+- v0.5.4: no raid warnings at all; a Watcher standing at your edge is the only clue, and every Watcher brings a pack (from minute 5); Watchers never on the minimap; mood follows threat only
 
-- Watchers from the start as raid warning (raids only warn if you have spotted a Watcher): built, awaiting Tester and Damon.

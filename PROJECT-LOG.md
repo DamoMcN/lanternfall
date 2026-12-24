@@ -545,3 +545,8 @@ Template:
 - **Asked:** Damon: Watchers should spawn from the start and also act as a warning once attacks start coming, only if the player spots one.
 - **Decided and why:** Watchers appear from 25 s (one per player, two after 15 min), but only relay a pack after minute 5 so they are a sight early on. A raid's warning (ping, message, 'hunted' mood) now only comes if the player has spotted a Watcher standing at their edge; otherwise the pack arrives unannounced. Workers no longer scare Watchers away.
 - **Shipped:** changes in `watcher.ts`, `dark.ts` (`PendingRaid.warned`), a `watcherwarn` message in `main.ts`. Headless 20 min run: first Watcher at 0.9 min, reports from 5 min, unwarned raids seen, no errors.
+
+## 2026-12-24 00:10: v0.5.4 merged (PRs 62, 63, 64, 65)
+- **Asked:** Damon said "Go" after the last PR 64 pass; read as go for all four PRs then waiting for him (62, 63, 64, 65).
+- **Decided and why:** merged in order onto main; all four merged cleanly (docs auto-joined). Combined checks: type check and build clean, 15-min 4-player Teams match on Large with no errors, new Watch art draws in game, 20-min 4-player raid run: the human got no raid pings or messages and had a Watcher at the edge before the raid. Known: some AI players' raids landed with no Watcher left at their edge (their soldiers scare it off first), not visible to the human.
+- **Shipped:** main = v0.5.4. Exports lanternfall-v0.5.4.html and Lanternfall-v0.5.4-win64.zip; play link updated.
