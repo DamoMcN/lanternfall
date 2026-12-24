@@ -1498,7 +1498,7 @@ export class Renderer {
     for (const e of g.ghosts) { m.fillStyle = '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); } // destroyed out of sight: still shown as last seen
     for (const e of g.list) {
       if (e.dead) continue; const ti = g.tileOf(e.x, e.y);
-      if (e.kind === 'unit') { if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : g.isAlly(g.human, e.owner) ? '#5bf' : isP(e.owner) ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
+      if (e.kind === 'unit') { if (e.key === 'watcher') continue; /* Watchers never show on the minimap */ if (e.owner !== g.human && !g.vis[ti]) continue; m.fillStyle = e.owner === g.human ? '#7f7' : g.isAlly(g.human, e.owner) ? '#5bf' : isP(e.owner) ? '#f55' : '#dd8'; m.fillRect(e.x - 0.7, e.y - 0.7, 1.6, 1.6); }
       else if (e.kind === 'bldg') { if (!g.explored[ti] || (g.fogged(e) && !g.vis[ti] && !e.seen)) continue; m.fillStyle = e.owner === g.human ? '#3f3' : g.isAlly(g.human, e.owner) ? '#39f' : '#f22'; m.fillRect(e.tx!, e.ty!, e.size!, e.size!); }
       else if (e.kind === 'obj') { if (!g.explored[ti]) continue; m.fillStyle = e.capOwner === g.human ? '#7f7' : e.capOwner! >= 0 ? '#f55' : '#ff0'; m.fillRect(e.x - 1.5, e.y - 1.5, 3, 3); }
       else if (e.kind === 'res') { if (!g.explored[ti]) continue; m.fillStyle = e.key === 'ore' ? '#b8c2d8' : '#3be8b0'; m.fillRect(e.x - 1, e.y - 1, 2, 2); }

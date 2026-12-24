@@ -6,11 +6,13 @@ import { isP } from './game';
 import { N, T_WATER } from './map';
 
 type Phase = 'come' | 'watch' | 'flee';
-interface W { id: number; owner: number; town: Ent; px: number; py: number; ph: Phase; t: number; reports: number; tries: number }
+interface W { id: number; owner: number; town: Ent; px: number; py: number; ph: Phase; t: number; reports: number; tries: number; spotted?: boolean }
 
 export const WATCHER = {
-  firstAt: 4 * 60,        // earliest match time a Watcher shows up
-  gapMin: 100, gapMax: 180, // seconds between new Watchers
+  firstAt: 5 * 60,        // earliest match time a Watcher shows up on its own: every Watcher is followed by a raid, none just stand there
+  gapMin: 60, gapMax: 120, // seconds between new Watchers (until every player has one)
+  perPlayer: 1, perPlayerLate: 2, lateAt: 15 * 60, // Watchers per player at once, and when the second is allowed
+  reportFrom: 5 * 60,     // a Watcher always relays a pack once it has watched long enough
   reportAfter: 40,        // seconds of watching before it relays
   maxReports: 2,          // then it slips away on its own
   scare: 7,               // tiles: anything of a player's this close sends it running
@@ -18,7 +20,7 @@ export const WATCHER = {
 };
 
 export class Watchers {
-  list: W[] = []; spawnT = WATCHER.firstAt + Math.random() * 60;
+  list: W[] = []; spawnT = WATCHER.firstAt + Math.random() * 20;
   constructor(public g: Game) {}
 
   update(dt: number) {
@@ -26,7 +28,7 @@ export class Watchers {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = WATCHER.gapMin + Math.random() * (WATCHER.gapMax - WATCHER.gapMin);
-      if (g.time >= WATCHER.firstAt && this.list.length < Math.min(3, 1 + Math.floor(g.time / 900))) this.spawn();
+      if (g.time >= WATCHER.firstAt) this.spawn();
     }
     for (const w of this.list) this.step(w, dt);
     this.list = this.list.filter(w => { const e = g.get(w.id); return !!e && !e.dead; });
@@ -52,12 +54,14 @@ export class Watchers {
     return null;
   }
 
-  spawn() {
+  spawn(only?: number) {
     const g = this.g;
-    const towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && e.b!.role === 'hq' && g.players[e.owner].alive);
+    const towns = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && isP(e.owner) && (only === undefined || e.owner === only) && e.b!.role === 'hq' && g.players[e.owner].alive);
     if (!towns.length) return;
-    // lean towards towns not yet watched
-    const fresh = towns.filter(t => !this.list.some(w => w.town === t)); const pool = fresh.length ? fresh : towns;
+    // each player has one Watcher at a time (two late in the match); lean towards towns not yet watched
+    const cap = only !== undefined ? 99 : g.time >= WATCHER.lateAt ? WATCHER.perPlayerLate : WATCHER.perPlayer;
+    const open = towns.filter(t => this.list.filter(w => w.owner === t.owner).length < cap); if (!open.length) return;
+    const fresh = open.filter(t => !this.list.some(w => w.town === t)); const pool = fresh.length ? fresh : open;
     const town = pool[Math.floor(Math.random() * pool.length)];
     const p = this.post(town); if (!p) return;
     const e = g.spawnUnit(2, 'watcher', p.ox, p.oy); (e as any).untouchable = true;
@@ -65,11 +69,14 @@ export class Watchers {
     this.list.push({ id: e.id, owner: town.owner, town, px: p.px, py: p.py, ph: 'come', t: 0, reports: 0, tries: 0 });
   }
 
+  /** A raid is about to land on this player: make sure a Watcher is standing at their edge (it is the only clue they get). */
+  lure(owner: number) { if (!this.list.some(w => w.owner === owner && w.ph !== 'flee')) this.spawn(owner); }
+
   /** Anything of a player's close enough to scare it. */
   scared(e: Ent): boolean {
     const g = this.g, r2 = WATCHER.scare * WATCHER.scare;
     for (const o of g.list) {
-      if (o.dead || !isP(o.owner) || o.kind !== 'unit') continue;
+      if (o.dead || !isP(o.owner) || o.kind !== 'unit' || o.u!.worker) continue; // workers going about their day do not scare it
       const dx = o.x - e.x, dy = o.y - e.y; if (dx * dx + dy * dy < r2) return true;
     }
     return false;
@@ -97,8 +104,9 @@ export class Watchers {
       else if (e.order?.type === 'idle' || (!e.path?.length && w.t > 4)) { if (++w.tries > 4) { this.flee(w, e); return; } e.order = { type: 'move', x: w.px, y: w.py }; e.path = undefined; w.t = 0; }
     } else if (w.ph === 'watch') {
       e.order = { type: 'idle' }; e.facing = Math.atan2(w.town.y - e.y, w.town.x - e.x);
+      if (g.vis[g.tileOf(e.x, e.y)]) w.spotted = true; // the player has laid eyes on it (and so would get its warning)
       if (this.scared(e)) { this.flee(w, e); return; }
-      if (w.t >= WATCHER.reportAfter) { w.t = 0; w.reports++; this.report(w, e); if (w.reports >= WATCHER.maxReports) this.flee(w, e); }
+      if (w.t >= WATCHER.reportAfter && g.time >= WATCHER.reportFrom) { w.t = 0; w.reports++; this.report(w, e); if (w.reports >= WATCHER.maxReports) this.flee(w, e); }
     } else {
       // running: gone once it is far from every player's unit and out of the light, or after a while
       let near = 1e9; for (const o of g.list) if (!o.dead && isP(o.owner) && o.kind === 'unit') near = Math.min(near, Math.hypot(o.x - e.x, o.y - e.y));
@@ -126,6 +134,7 @@ export class Watchers {
       a.order = { type: 'amove', x: tgt.x + (Math.random() - 0.5) * 3, y: tgt.y + (Math.random() - 0.5) * 3 };
     }
     h.open = 2.5;
-    g.onEvent('watcherreport', { owner: w.owner, x: tgt.x, y: tgt.y, wx: e.x, wy: e.y });
+    if (g.vis[g.tileOf(e.x, e.y)]) w.spotted = true;
+    if (w.spotted) g.onEvent('watcherreport', { owner: w.owner, x: tgt.x, y: tgt.y, wx: e.x, wy: e.y }); // no message about a Watcher the player never saw
   }
 }

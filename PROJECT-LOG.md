@@ -541,3 +541,7 @@ Template:
 - **Asked:** Damon: get rid of the outline; add shading; "it isn't actually fully vertical is it?" then "let's do that" but "no sharp edges, it has to look natural".
 - **Decided:** Removed the lip/foot outline. Shaded the face (lit top, dark foot, blotches, ledge). For true vertical faces added a separate wall mesh along each band's foot (one height per corner can't make a vertical drop): the line is rounded (Chaikin) so it doesn't follow the tile grid, the top is ragged, ends taper, and the strip in front of the wall is painted as scree so the band edge blends in. Kept it on the ground texture so it stays part of the terrain (Damon rejected separate boxy wall objects on 22 Dec).
 - **Shipped:** more commits on PR 64.
+## 2026-12-23 14:00: Watchers from the start, as raid warning (thread: Make the darkness a real threat)
+- **Asked:** Damon: Watchers should spawn from the start and also act as a warning once attacks start coming, only if the player spots one.
+- **Decided and why:** Watchers appear from 25 s (one per player, two after 15 min), but only relay a pack after minute 5 so they are a sight early on. A raid's warning (ping, message, 'hunted' mood) now only comes if the player has spotted a Watcher standing at their edge; otherwise the pack arrives unannounced. Workers no longer scare Watchers away.
+- **Shipped:** changes in `watcher.ts`, `dark.ts` (`PendingRaid.warned`), a `watcherwarn` message in `main.ts`. Headless 20 min run: first Watcher at 0.9 min, reports from 5 min, unwarned raids seen, no errors.
