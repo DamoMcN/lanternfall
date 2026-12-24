@@ -526,3 +526,9 @@ Template:
 - **Asked:** Damon: "great you can add them" after seeing the take-three mockup (improved units, bowmen, fire-arrow men, flintlock riflemen, hatchet/buckler, Warden shield, chain harpoon Trapper that drags enemies into the light).
 - **Decided and why:** stacked on PR 62 (hero). Stats are placeholders in line with existing units; Trapper pull is a simple 0.4 s drag (not a full CC system). AI left alone so the tested AI behaviour does not change.
 - **Shipped:** art swaps, 5 new units, Lodge/Barracks training lists, harpoon pull and fire-arrow ignite. Type check and build clean; headless check that units draw and a pull moves a target; not balanced or playtested.
+## 2026-12-23 13:10: Shrink the dark creatures
+- **Asked:** Damon's v0.5.3 screenshot: Maulers several times the size of a Watch unit, looks strange. Check Watcher and Crawler too.
+- **Decided and why:** only draw scales changed (hit sizes untouched). Mauler A 0.3 to 0.15 (114 px wide to ~57), Mauler B 0.3 to 0.17, Mauler C 0.3 to 0.25, Crawler A 0.3 to 0.2, Crawler C 0.28 to 0.17, Watcher 0.7 to 0.5 (still the tallest thing, by design). Colossus left huge on purpose.
+- **Shipped:** PR from branch claude/project-thread-pfs53h; before/after in /mnt/project-files/dark-scale/. Numbers are a first guess: Damon to say if still too big or too small.
+
+- **Update 15:20:** Damon: Watcher goes back to the original size (0.7). Only Mauler and Crawler stay shrunk.

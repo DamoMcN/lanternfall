@@ -7,7 +7,7 @@ export const ATL2 = { img, frames: DARK2_FRAMES, K: DARK2_K, ready: () => ready 
 
 /** unit key -> [clip id, draw scale, ground lift]. Colossus picks A/B/C from e.cvar (default: by id). */
 const MAP: Record<string, [string, number, number]> = {
-  maulerb: ['mb', 0.3, 0], maulerc: ['mc', 0.3, 0], crawlerc: ['cc', 0.28, 0], smotherer: ['sm', 0.3, 34],
+  maulerb: ['mb', 0.17, 0], maulerc: ['mc', 0.25, 0], crawlerc: ['cc', 0.17, 0], smotherer: ['sm', 0.3, 34],
 };
 const COLOSSUS = ['ca', 'cb', 'cr'];
 export const DARK2_KEYS = new Set([...Object.keys(MAP), 'colossus', 'imitator']);
