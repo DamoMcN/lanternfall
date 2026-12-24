@@ -184,7 +184,7 @@ export class AI {
       for (let y = ty - 1; y <= ty + b.size && !crowd; y++) for (let x = tx - 1; x <= tx + b.size; x++) { if (!g.inMap(x, y)) continue; const o = g.occ[y * N + x]; if (o && g.get(o)?.kind === 'bldg') { crowd = true; break; } }
       if (crowd && b.size > 1) continue;
       // towers and lamps go on high ground: it sees further, shoots harder and its light carries
-      const hi = b.role === 'tower' || b.role === 'light' ? 5 * g.surf.height(tx + b.size / 2, ty + b.size / 2) : 0;
+      const hi = b.role === 'tower' || b.role === 'light' ? 5 * g.terra.levelAt(tx + b.size / 2, ty + b.size / 2) : 0;
       const d = r + (b.role === 'super' ? -r * 0.5 : 0) - hi;
       if (d < bd) { bd = d; best = { x: tx, y: ty }; }
       if (k > (b.role === 'tower' || b.role === 'light' ? 140 : 60) && best) break;
