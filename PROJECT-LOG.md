@@ -579,3 +579,7 @@ Template:
 - **Asked:** Damon: once the current tasks are finished and tested, merge and export.
 - **Decided and why:** merged PRs 67 (Workers tab, job crews), 68 (slower dark pacing), 69 (Watcher on the raid's side), 70 (townsfolk errands) plus PR 71 (resource hover breakdown, Damon's late add) as v0.5.5; no attack-alarm fix PR had arrived, so none included. Tester fixed stuck townsfolk on PR 70 (14 of 14 stuck on main in the test, 0 after).
 - **Shipped:** main = v0.5.5. Combined test: type check, build, 12-min 4-player Teams match with no errors, worker crews (0 idle, 10/10 clicks during refresh), townsfolk (0 stuck after their errand buildings die), resource hover ledger matched the real change on every tick of a 30-min run (Tester added storage-full waste and the timber safety net), second 14-min match clean. Exports lanternfall-v0.5.5.html + Lanternfall-v0.5.5-win64.zip; play link updated.
+## 2026-12-25: Right-click the idle circle to cycle idle workers (thread: Fix how the UI works)
+- **Asked:** Damon: right-clicking the idle circle jumps to a random idle worker; clicking again goes to the next so you can cycle through them.
+- **Decided and why:** first right-click picks a random idle worker, then each click moves to the next by id (stable order, wraps), and it starts random again once nobody is idle. It only moves the camera; left click on the list still selects.
+- **Shipped:** PR from branch claude/project-thread-empod2 (restarted from main v0.5.5). Headless: 7 right-clicks cycled through all 5 idle workers and wrapped.
