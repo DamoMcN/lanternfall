@@ -70,7 +70,11 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 .pmbox a:hover{color:#ffd27a;text-shadow:0 0 14px rgba(240,170,90,.5)}.pmbox a.on{color:#f0dcb6}
 .pmbox .opts a{display:inline-block;font-size:17px;margin:4px 14px}.pmbox .lbl{font:12px 'Segoe UI',sans-serif;letter-spacing:.3em;color:#7d7a86;text-transform:uppercase;margin:16px 0 4px}
 .pmbox a.pmsm{margin-top:22px}.pmbox small,.pmbox p{color:#7d7a86;font-size:13px}.pmbox #pm-yes{color:#e0583a}
-#pm-set,#pm-confirm{display:none}
+#pm-set,#pm-confirm,#pm-saves{display:none}
+.svlist{font-family:Georgia,serif;min-width:420px}.pmbox .svlist{min-width:0;width:440px}.sv{box-sizing:border-box;display:flex;align-items:center;gap:14px;margin:10px 0;padding:10px 14px;border:1px solid #3a2e22;background:rgba(20,16,12,.7);text-align:left}
+.sv .si{flex:1;color:#a89c88;font-size:15px}.sv .si b{display:block;color:#f0dcb6;font-weight:normal;font-size:18px;letter-spacing:.05em}.sv .si i{font-style:normal;font-size:12px;color:#7d7a86}
+.sv a.sb,.pmbox .sv a.sb{display:inline-block;margin:0;font-size:16px;color:#d9b36a;cursor:pointer;padding:2px 8px}.sv a.sb:hover{color:#ffd27a}.sv a.sx,.pmbox .sv a.sx{display:inline-block;margin:0;font-size:15px;color:#6a5f55}.sv.empty .si{color:#5a524a}
+.svmsg{font:13px 'Segoe UI',sans-serif;color:#d9b36a;margin-top:8px;min-height:16px}
 #pausebanner{display:none;position:fixed;top:28%;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:28px;letter-spacing:6px;text-shadow:0 0 8px #000,0 0 14px #c8791e;z-index:6;pointer-events:none;text-align:center}#pausebanner small{display:block;font-size:12px;letter-spacing:1px;margin-top:4px}
 #modehint{position:fixed;bottom:208px;left:50%;transform:translateX(-50%);color:#ffe9a0;font-size:14px;text-shadow:0 0 4px #000;z-index:6;pointer-events:none}
 #idlebtn{position:fixed;left:8px;top:110px;background:rgba(0,0,0,.6);border:1px solid #886;padding:3px 7px;font-size:12px;cursor:pointer;z-index:6;border-radius:4px;display:none}
@@ -284,7 +288,7 @@ body.sandbox #outl{top:62px}
   <canvas id="mistcv"></canvas><div class="mvig"></div>
   <section id="m-main" class="scr on">
     <div class="mtitle">LANTERNFALL<small>The dark is rising</small></div>
-    <nav class="mnav"><a class="soon">Campaign<em>coming soon</em></a><a data-go="skirmish">Skirmish</a><a data-go="settings">Settings</a><a class="q" id="m-quit">Quit</a></nav>
+    <nav class="mnav"><a class="soon">Campaign<em>coming soon</em></a><a data-go="skirmish">Skirmish</a><a data-go="load" id="m-loadbtn">Load game</a><a data-go="settings">Settings</a><a class="q" id="m-quit">Quit</a></nav>
     <div class="ver">v0.1</div>
   </section>
   <section id="m-skirmish" class="scr">
@@ -303,6 +307,11 @@ body.sandbox #outl{top:62px}
     <select id="layout" hidden><option value="random">Random</option><option value="strait">The Strait</option><option value="rivers">Crossed Rivers</option><option value="lakes">Lakelands</option><option value="isles">Shattered Isles</option><option value="highlands">Dry Highlands</option></select>
     <div hidden><div id="lp-icon"></div><div id="gl-icon"></div></div>
     <a class="back" data-go="main">Back</a><button id="start">Begin</button>
+  </section>
+  <section id="m-load" class="scr">
+    <div class="mh">LOAD GAME<small>Pick up where you left off</small></div>
+    <div class="sk-left"><div id="ml-list" class="svlist"></div></div>
+    <a class="back" data-go="main">Back</a>
   </section>
   <section id="m-settings" class="scr">
     <div class="mh">SETTINGS<small>How the night looks and sounds</small></div>
@@ -355,7 +364,8 @@ body.sandbox #outl{top:62px}
   </div>
 </div>
 <div id="pausemenu"><div class="pmbox">
-  <div id="pm-main"><h2>PAUSED</h2><a id="pm-resume">Resume</a><a id="pm-settings">Settings</a><a id="pm-quit">Quit to main menu</a><small>Esc to resume</small></div>
+  <div id="pm-main"><h2>PAUSED</h2><a id="pm-resume">Resume</a><a id="pm-save">Save game</a><a id="pm-load">Load game</a><a id="pm-settings">Settings</a><a id="pm-quit">Quit to main menu</a><small>Esc to resume</small></div>
+  <div id="pm-saves"><h2 id="pm-sv-h">SAVE GAME</h2><div id="pm-sv-list" class="svlist"></div><a id="pm-sv-back" class="pmsm">Back</a></div>
   <div id="pm-set"><h2>SETTINGS</h2>
     <div class="lbl">Sound</div><div class="opts"><a data-set="sound=true">On</a><a data-set="sound=false">Off</a></div>
     <div class="lbl">Announcer voice</div><div class="opts"><a data-set="voice=true">On</a><a data-set="voice=false">Off</a></div>

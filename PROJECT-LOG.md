@@ -583,3 +583,8 @@ Template:
 - **Asked:** Damon: right-clicking the idle circle jumps to a random idle worker; clicking again goes to the next so you can cycle through them.
 - **Decided and why:** first right-click picks a random idle worker, then each click moves to the next by id (stable order, wraps), and it starts random again once nobody is idle. It only moves the camera; left click on the list still selects.
 - **Shipped:** PR from branch claude/project-thread-empod2 (restarted from main v0.5.5). Headless: 7 right-clicks cycled through all 5 idle workers and wrapped.
+
+## 2026-12-25: Save and load games (thread: Add save and load games)
+- **Asked:** Damon: "Let's add a save game too please".
+- **Decided and why:** save the whole running match (not just seed and orders) as a generic object graph so new game fields are saved automatically with no per-field code; the map is rebuilt from its seed and the saved fields copied over it. Stored in IndexedDB (works in the browser and the Windows Electron app, no 5 MB localStorage cap), gzipped (~0.5 MB a save). 3 manual slots plus an autosave every 5 game minutes. Loading applies the state before the Renderer is built because the renderer reads ground and trees at construction.
+- **Shipped:** PR (see GitHub): `src/save.ts`, pause menu Save/Load, main menu Load game, `tools/savetest.mjs`. Round trip checked: loaded state is byte-identical to the saved state (4 players, 4 min with AIs, meteors), then 120 s more ran with no errors.
