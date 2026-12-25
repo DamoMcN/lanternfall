@@ -11,8 +11,8 @@ const SWARM_CAP = 360;
 const BLOOD_PACK_EVERY = 40; // seconds between Blood Moon surges
 /** Threat clock numbers (one place to tune). Each player is raided on their own clock, from a dark tile near their town. */
 export const THREAT = {
-  fullAt: 35 * 60,                // match time when the clock alone reaches 1.0
-  gapA: 8 * 60, gapB: 3.5 * 60,   // seconds between raids at threat 0 and 1
+  fullAt: 50 * 60,                // match time when the clock alone reaches 1.0
+  gapA: 10 * 60, gapB: 5 * 60,   // seconds between raids at threat 0 and 1
   sizeA: 15, sizeB: 80,           // raid size at threat 0 and 1
   warn: 22,                       // seconds between the warning ping and the pack arriving
   spawnMin: 15, spawnMax: 25,     // spawn distance from the target, in tiles
@@ -149,7 +149,7 @@ export class Dark {
     const n = Math.round(THREAT.sizeA + (THREAT.sizeB - THREAT.sizeA) * Math.min(1, th));
     this.pending.push({ t: THREAT.warn, sx: sp.x, sy: sp.y, tx: tgt.x, ty: tgt.y, n, owner: tgt.owner });
     // no ping and no message: the only clue is a Watcher standing at the edge of their light, which we make sure is there before the pack lands
-    g.watchers.lure(tgt.owner);
+    g.watchers.lure(tgt.owner, tgt.x, tgt.y, sp.x, sp.y);
   }
   spawnRaid(r: PendingRaid) {
     const th = this.threat(), cap = Math.max(0, SWARM_CAP - this.swarmCount());
@@ -227,7 +227,7 @@ export class Dark {
       const th = this.threat();
       for (const o of g.pids) {
         if (!g.players[o].alive) continue;
-        if (this.raidT[o] === undefined) this.raidT[o] = 8 * 60 + Math.random() * 120;
+        if (this.raidT[o] === undefined) this.raidT[o] = 10 * 60 + Math.random() * 120;
         this.raidT[o] -= dt;
         if (this.raidT[o] <= 0) { this.raidT[o] = (THREAT.gapA + (THREAT.gapB - THREAT.gapA) * Math.min(1, th)) * (0.85 + Math.random() * 0.3); this.planRaid(th, o); }
       }

@@ -58,7 +58,7 @@ export const PROMOTE_RANK = 3, DOWN_CHANCE = 0.7, DOWN_TIME = 90, HEAL_TIME = 20
 export const OFFICER_LIGHT = 4; // officers always carry a torch of at least this radius
 export const REGROW_TIME = 360; // seconds before a felled tree grows back
 export const FOLK_RESPAWN = 90, FOLK_FIRST = 6; // seconds before a townsperson replaces one who died / first arrives after a building opens
-export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'enter' | 'in'; phase: number }
+export interface Folk { id: number; owner: number; bldg: number; kind: string; x: number; y: number; tx: number; ty: number; wait: number; face: number; state: 'walk' | 'work' | 'flee' | 'enter' | 'in'; phase: number; go?: number; stuck?: number }
 export const BURN_TIME = 14, BURN_RATE = 0.025; // building fire: seconds it burns, and fraction of max HP lost per second (before resistance)
 export const MELEE_CAP = 4, FLANK_SIDE = 1.25, FLANK_BACK = 1.5;
 
@@ -83,7 +83,7 @@ export class Game {
   pids: number[] = [0, 1];
   players: Player[] = []; human = 0; starts: { x: number; y: number }[];
   buckets: Ent[][] = []; BN = 16; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
-  event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 300; eventIdx = 0; eventOrder: string[];
+  event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 420; eventIdx = 0; eventOrder: string[];
   lightMult = 1; leviathanSpawned = false; winner = -1; meteorT = 40; lightningT = 0;
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
@@ -1935,7 +1935,7 @@ export class Game {
     }
   }
   /** Townsfolk: uncontrolled people who make a town look lived in. Work and comfort buildings keep a few; they die to raiders and are replaced slowly from the HQ if there is housing and food. */
-  folkKind(key: string) { return ({ lumbercamp: 'jack', rendery: 'tar', mine: 'miner', tavern: 'patron', chapel: 'priest', hearthhall: 'patron', infirmary: 'nurse' } as Record<string, string>)[key] || 'patron'; }
+  folkKind(key: string) { return ({ lumbercamp: 'jack', rendery: 'tar', mine: 'miner', tavern: 'patron', chapel: 'priest', hearthhall: 'patron', infirmary: 'nurse', farm: 'farmer', cistern: 'porter' } as Record<string, string>)[key] || 'patron'; }
   folkSpawnTick() {
     for (const e of this.list) {
       if (e.dead || e.kind !== 'bldg' || !e.built || !e.b!.folk || !isP(e.owner)) continue;
@@ -1957,7 +1957,7 @@ export class Game {
       const f = this.folk[k]; const b = this.get(f.bldg);
       if (!b || b.dead || b.kind !== 'bldg') { this.folk.splice(k, 1); continue; }
       if (f.state === 'in') { // inside a comfort building: safe, out of sight, then steps back out of the door
-        f.wait -= dt; if (f.wait <= 0) { f.state = 'walk'; f.x = b.x + (Math.random() - 0.5); f.y = b.y + b.size! / 2 + 0.7; this.folkPick(f, b); }
+        f.wait -= dt; if (f.wait <= 0) { let o = f.go ? this.get(f.go) : b; if (!o || o.dead || o.kind !== 'bldg') o = b; f.go = undefined; f.state = 'walk'; f.x = o.x + (Math.random() - 0.5); f.y = o.y + o.size! / 2 + 0.7; this.folkPick(f, b); }
         continue;
       }
       // danger: raiders close by kill them or send them running for the HQ
@@ -1968,18 +1968,29 @@ export class Game {
       const hq = danger > 0 || f.state === 'flee' ? this.nearestOwnBldg(f as any, h => h.b!.role === 'hq') : undefined;
       if (danger > 0 && hq) { f.state = 'flee'; f.tx = hq.x; f.ty = hq.y; f.wait = 0; }
       else if (f.state === 'flee') { f.state = 'walk'; f.wait = 0; this.folkPick(f, b); }
+      if (f.state === 'enter' && f.go) { const o = this.get(f.go); if (!o || o.dead) { f.state = 'walk'; this.folkPick(f, b, true); } } // errand target gone mid-walk
       let sp = f.state === 'flee' ? 3.2 : 1.1;
       if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { f.state = 'walk'; this.folkPick(f, b); } continue; }
       const ddx = f.tx - f.x, ddy = f.ty - f.y, d = Math.hypot(ddx, ddy);
       if (d < 0.35) { if (f.state === 'enter') { f.state = 'in'; f.wait = 6 + Math.random() * 10; continue; } if (f.state === 'flee') { if (hq && Math.hypot(hq.x - f.x, hq.y - f.y) < hq.size! / 2 + 1.5) { f.state = 'walk'; f.wait = 3; } continue; } f.state = 'work'; f.wait = 2 + Math.random() * 4; continue; }
       sp *= Math.min(1, d + 0.3); f.face = Math.atan2(ddy, ddx);
       const nx = f.x + ddx / d * sp * dt, ny = f.y + ddy / d * sp * dt;
-      const free = (x: number, y: number) => { const i = this.tileOf(x, y); return this.terrain[i] !== T_WATER && this.terrain[i] !== T_ROCK && this.terrain[i] !== T_SHALLOW && this.trees[i] <= 0 && (!this.occ[i] || f.state === 'flee' || (f.state === 'enter' && this.occ[i] === f.bldg)); };
-      if (free(nx, ny)) { f.x = nx; f.y = ny; } else if (free(nx, f.y)) f.x = nx; else if (free(f.x, ny)) f.y = ny; else { f.wait = 0.3; f.state = 'walk'; this.folkPick(f, b); }
+      const free = (x: number, y: number) => { const i = this.tileOf(x, y); return this.terrain[i] !== T_WATER && this.terrain[i] !== T_ROCK && this.terrain[i] !== T_SHALLOW && this.trees[i] <= 0 && (!this.occ[i] || f.state === 'flee' || (f.state === 'enter' && this.occ[i] === (f.go || f.bldg))); };
+      const slideX = Math.abs(nx - f.x) > 0.002 && free(nx, f.y), slideY = !slideX && Math.abs(ny - f.y) > 0.002 && free(f.x, ny); // a slide only counts if it gets somewhere
+      if (free(nx, ny)) { f.x = nx; f.y = ny; f.stuck = 0; } else if (slideX) f.x = nx; else if (slideY) f.y = ny; else { // blocked: a plain stroll this time, not another trip; after a few blocked tries in a row, step back out of their own door
+        f.stuck = (f.stuck || 0) + 1; if (f.stuck > 3) { f.stuck = 0; f.x = b.x + (Math.random() - 0.5); f.y = b.y + b.size! / 2 + 0.7; }
+        f.wait = 0.3; f.state = 'walk'; this.folkPick(f, b, true); }
     }
   }
+  /** Own built comfort buildings, infirmaries and HQs within 16 tiles of a building: errand targets, cached per building for 10 s (keeps folkPick cheap). */
+  folkVisits(b: Ent): number[] {
+    const c = (b as any)._visit as { t: number; ids: number[] } | undefined; if (c && this.time < c.t) return c.ids;
+    const ids: number[] = [];
+    for (const o of this.list) if (!o.dead && o.kind === 'bldg' && o.built && o.owner === b.owner && o !== b && /^(hq|comfort\d?|infirmary)$/.test(o.b!.role || '') && Math.hypot(o.x - b.x, o.y - b.y) <= 16) ids.push(o.id);
+    (b as any)._visit = { t: this.time + 10, ids }; return ids;
+  }
   /** Where a townsperson goes next: a lumberjack to a tree, a miner to the ore, a barkeep around the door. */
-  folkPick(f: Folk, b: Ent) {
+  folkPick(f: Folk, b: Ent, noTrip = false) {
     const s = b.size!; const a = Math.random() * 6.28; const r = s / 2 + 0.7 + Math.random() * 1.6;
     let tx = b.x + Math.cos(a) * r, ty = b.y + Math.sin(a) * r;
     const gk = b.b!.gather;
@@ -1987,8 +1998,10 @@ export class Game {
       if (gk === 't') { const reach = Math.min(b.b!.reach || 6, 6); for (let n = 0; n < 12; n++) { const x = Math.floor(b.x + (Math.random() * 2 - 1) * reach), y = Math.floor(b.y + (Math.random() * 2 - 1) * reach); if (this.inMap(x, y) && this.trees[y * N + x] > 0) { tx = x + 0.5 + (b.x < x ? -0.9 : 0.9); ty = y + 0.5; break; } } }
       else { let best: Ent | undefined, bd = 1e9; for (const r2 of this.list) if (!r2.dead && r2.kind === 'res' && r2.key === (gk === 'm' ? 'ore' : 'seep') && (r2.amount || 0) > 0) { const d = Math.hypot(r2.x - b.x, r2.y - b.y); if (d <= (b.b!.reach || 6) && d < bd) { bd = d; best = r2; } } if (best) { tx = best.x + (Math.random() - 0.5) * 2; ty = best.y + 1.2; } }
     }
-    f.tx = tx; f.ty = ty;
-    if (b.b!.folk && (b.b!.role === 'comfort' || b.b!.role === 'comfort2' || b.b!.role === 'comfort3' || b.b!.role === 'infirmary') && Math.random() < 0.45) { f.state = 'enter'; f.tx = b.x; f.ty = b.y; } // step through the door
+    f.tx = tx; f.ty = ty; f.go = undefined;
+    // errands: now and then walk to a comfort building or the HQ nearby and step inside for a while
+    if (!noTrip && b.b!.role !== 'hq' && Math.random() < 0.3) { const v = this.folkVisits(b); if (v.length) { const o = this.get(v[(Math.random() * v.length) | 0]); if (o && !o.dead) { f.go = o.id; f.state = 'enter'; f.tx = o.x; f.ty = o.y; return; } } }
+    if (!noTrip && b.b!.folk && (b.b!.role === 'comfort' || b.b!.role === 'comfort2' || b.b!.role === 'comfort3' || b.b!.role === 'infirmary') && Math.random() < 0.45) { f.state = 'enter'; f.tx = b.x; f.ty = b.y; } // step through the door
   }
   /** Felled trees slowly grow back where nothing stands. */
   regrowTick() {
@@ -2368,7 +2381,7 @@ export class Game {
           this.fx.push({ kind: 'bolt', x, y, t: 0, life: 0.35 });
         }
       }
-      if (this.event.t >= this.event.life) { this.onEvent('eventend', this.event); this.event = null; this.nextEventT = this.time + (this.mut.chaosWeather ? 60 : 150) + Math.random() * 60; }
+      if (this.event.t >= this.event.life) { this.onEvent('eventend', this.event); this.event = null; this.nextEventT = this.time + (this.mut.chaosWeather ? 60 : 240) + Math.random() * 120; }
     } else if (this.time >= this.nextEventT - 10 && !(this as any)._warned) {
       (this as any)._warned = true; this.onEvent('eventwarn', { kind: this.eventOrder[this.eventIdx % this.eventOrder.length] });
     } else if (this.time >= this.nextEventT) {

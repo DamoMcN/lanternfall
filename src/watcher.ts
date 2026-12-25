@@ -69,8 +69,24 @@ export class Watchers {
     this.list.push({ id: e.id, owner: town.owner, town, px: p.px, py: p.py, ph: 'come', t: 0, reports: 0, tries: 0 });
   }
 
-  /** A raid is about to land on this player: make sure a Watcher is standing at their edge (it is the only clue they get). */
-  lure(owner: number) { if (!this.list.some(w => w.owner === owner && w.ph !== 'flee')) this.spawn(owner); }
+  /** A raid is about to land on this player: put a Watcher where they will see it, on the side the pack comes from, at the dark edge near the building it is aimed at (it is the only clue they get). */
+  lure(owner: number, tx: number, ty: number, sx: number, sy: number) {
+    const g = this.g;
+    const town = g.list.filter(e => !e.dead && e.kind === 'bldg' && e.built && e.owner === owner && e.b!.role === 'hq')
+      .sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0]; if (!town) return;
+    if (this.list.filter(w => w.owner === owner && w.ph !== 'flee').length >= 3) return;
+    const base = Math.atan2(sy - ty, sx - tx);
+    for (const da of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+      const a = base + da; let r = 2.5;
+      for (; r < 16; r += 0.5) if (g.eff[g.tileOf(tx + Math.cos(a) * r, ty + Math.sin(a) * r)] < 0.2) break;
+      r = Math.min(9, Math.max(3, r - 1.2)); // just inside the edge, close enough to the building to be in its sight
+      const px = tx + Math.cos(a) * r, py = ty + Math.sin(a) * r; if (px < 3 || py < 3 || px >= N - 3 || py >= N - 3 || !g.passGround(g.tileOf(px, py)) || g.terrain[g.tileOf(px, py)] === T_WATER) continue;
+      if (this.list.some(o => o.owner === owner && Math.hypot(o.px - px, o.py - py) < 6)) return; // one is already standing there
+      let ox = px, oy = py; for (let d = 12; d >= 6; d -= 2) { const x = px + Math.cos(a) * d, y = py + Math.sin(a) * d; if (x >= 3 && y >= 3 && x < N - 3 && y < N - 3 && g.passGround(g.tileOf(x, y))) { ox = x; oy = y; break; } }
+      const e = g.spawnUnit(2, 'watcher', ox, oy); (e as any).untouchable = true; e.order = { type: 'move', x: px, y: py };
+      this.list.push({ id: e.id, owner, town, px, py, ph: 'come', t: 0, reports: 0, tries: 0 }); return;
+    }
+  }
 
   /** Anything of a player's close enough to scare it. */
   scared(e: Ent): boolean {
