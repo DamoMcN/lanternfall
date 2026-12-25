@@ -92,4 +92,5 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - v0.5.5: slower dark pacing (raid gap 10 -> 5 min, first raid at minute 10-12, events from minute 7 and 4-6 min apart)
 - v0.5.5: the Watcher clue stands on the raid's side, in sight of the building the pack is heading for
 - v0.5.5: townsfolk for farms and storehouses, more at comfort buildings, errands into comfort buildings and the HQ; stuck townsfolk fixed
+- v0.5.5 (PR 71): hover a resource to see where it comes from and goes, per second (gathering, camps, lighthouses, spending, repairs, rewards, waste at full storage; food: farms vs who eats)
 
