@@ -94,4 +94,5 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - v0.5.5: the Watcher clue stands on the raid's side, in sight of the building the pack is heading for
 - v0.5.5: townsfolk for farms and storehouses, more at comfort buildings, errands into comfort buildings and the HQ; stuck townsfolk fixed
 - v0.5.5 (PR 71): hover a resource to see where it comes from and goes, per second (gathering, camps, lighthouses, spending, repairs, rewards, waste at full storage; food: farms vs who eats)
+- v0.5.6 (2026-12-25, PRs 72-73): save and load games (3 slots + autosave every 5 min, pause menu and main menu; saves from another build warn first); right-click the idle-worker circle to cycle through idle workers
 

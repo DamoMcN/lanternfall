@@ -11,7 +11,7 @@ import { initOutliner, updateOutliner, outlNoteAttack, outlState, outlRestore } 
 import { N, setMapSize, MAP_SIZES } from './map';
 import { SLOTS, AUTOSAVE, AUTOSAVE_SECS, SaveMeta, SaveInfo, apply, encode, capture, writeSave, listSaves, readSave, deleteSave } from './save';
 
-const GAME_VERSION = 'v0.5.5'; // bump with each release; stored in saves for reference
+const GAME_VERSION = 'v0.5.6'; // bump with each release; stored in saves for reference
 
 const $ = (id: string) => document.getElementById(id)!;
 const sound = new Sound();

@@ -588,3 +588,8 @@ Template:
 - **Asked:** Damon: "Let's add a save game too please".
 - **Decided and why:** save the whole running match (not just seed and orders) as a generic object graph so new game fields are saved automatically with no per-field code; the map is rebuilt from its seed and the saved fields copied over it. Stored in IndexedDB (works in the browser and the Windows Electron app, no 5 MB localStorage cap), gzipped (~0.5 MB a save). 3 manual slots plus an autosave every 5 game minutes. Loading applies the state before the Renderer is built because the renderer reads ground and trees at construction.
 - **Shipped:** PR (see GitHub): `src/save.ts`, pause menu Save/Load, main menu Load game, `tools/savetest.mjs`. Round trip checked: loaded state is byte-identical to the saved state (4 players, 4 min with AIs, meteors), then 120 s more ran with no errors.
+
+## 2026-12-25 22:10: v0.5.6 merged (thread: Tester)
+- **Asked:** Damon: "Go" on PRs 72 (right-click the idle circle cycles idle workers) and 73 (save and load).
+- **Decided and why:** merged both as v0.5.6 and bumped `GAME_VERSION` to v0.5.6, since the save version warning depends on it being bumped every release.
+- **Shipped:** main = v0.5.6. Combined test: type check, build, idle cycle with real right-clicks, save at minute 20 of a 4-player Large Teams match then load and 3 more minutes (no errors, no NaN), save from the pause menu, reload the page and load from the main menu, 12-min 4-player match. Exports lanternfall-v0.5.6.html + Lanternfall-v0.5.6-win64.zip; play link updated.
