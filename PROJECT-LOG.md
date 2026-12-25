@@ -554,3 +554,8 @@ Template:
 - **Asked:** Damon: an easy way to see idle workers (circle with a number under the squads, expands to names + sanity, click selects, right-click jumps), plus a Workers tab in the outliner for automating workers. Picked mockups 1 and 2B (job crews with wanted counts, per-worker override drop-down).
 - **Decided and why:** crews are per-player headcounts (timber / oil / metal / repair) that the game fills from free workers and tops up when someone dies, so the player sets a plan once instead of 30 drop-downs. Per-worker pin overrides the crews. Leftover workers default to the old nearest-forest behaviour so nothing changes until the player sets crews. Food is left out because workers cannot farm yet. The AI does not use crews.
 - **Shipped:** PR from branch claude/project-thread-empod2 (see PR). Headless check: crews fill 2/1/1, shrink, pins and UI clicks work.
+
+## 2026-12-25 20:30: Slower dark pacing (thread: Make the darkness a real threat)
+- **Asked:** Damon found the raids too strong and wants longer games, so bigger gaps between attacks.
+- **Decided and why:** threat clock full at 50 min (was 35), raid gap 10 -> 5 min (was 8 -> 3.5), first raid at minute 10-12, events (and so the Blood Moon) start at 7 min and come 4-6 min apart (was 5 min, 2.5-3.5). Blood Moon size and length left alone.
+- **Shipped:** number changes in `dark.ts` and `game.ts`; PR below.

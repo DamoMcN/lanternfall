@@ -80,7 +80,7 @@ export class Game {
   pids: number[] = [0, 1];
   players: Player[] = []; human = 0; starts: { x: number; y: number }[];
   buckets: Ent[][] = []; BN = 16; lightTimer = 0; visTimer = 0; slowTimer = 0; statTimer = 0;
-  event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 300; eventIdx = 0; eventOrder: string[];
+  event: { name: string; kind: string; t: number; life: number } | null = null; nextEventT = 420; eventIdx = 0; eventOrder: string[];
   lightMult = 1; leviathanSpawned = false; winner = -1; meteorT = 40; lightningT = 0;
   mut: Mutators; difficulty: string;
   onEvent: (type: string, data?: any) => void = () => { };
@@ -2351,7 +2351,7 @@ export class Game {
           this.fx.push({ kind: 'bolt', x, y, t: 0, life: 0.35 });
         }
       }
-      if (this.event.t >= this.event.life) { this.onEvent('eventend', this.event); this.event = null; this.nextEventT = this.time + (this.mut.chaosWeather ? 60 : 150) + Math.random() * 60; }
+      if (this.event.t >= this.event.life) { this.onEvent('eventend', this.event); this.event = null; this.nextEventT = this.time + (this.mut.chaosWeather ? 60 : 240) + Math.random() * 120; }
     } else if (this.time >= this.nextEventT - 10 && !(this as any)._warned) {
       (this as any)._warned = true; this.onEvent('eventwarn', { kind: this.eventOrder[this.eventIdx % this.eventOrder.length] });
     } else if (this.time >= this.nextEventT) {
