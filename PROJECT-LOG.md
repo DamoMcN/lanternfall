@@ -554,3 +554,7 @@ Template:
 - **Asked:** Damon: an easy way to see idle workers (circle with a number under the squads, expands to names + sanity, click selects, right-click jumps), plus a Workers tab in the outliner for automating workers. Picked mockups 1 and 2B (job crews with wanted counts, per-worker override drop-down).
 - **Decided and why:** crews are per-player headcounts (timber / oil / metal / repair) that the game fills from free workers and tops up when someone dies, so the player sets a plan once instead of 30 drop-downs. Per-worker pin overrides the crews. Leftover workers default to the old nearest-forest behaviour so nothing changes until the player sets crews. Food is left out because workers cannot farm yet. The AI does not use crews.
 - **Shipped:** PR from branch claude/project-thread-empod2 (see PR). Headless check: crews fill 2/1/1, shrink, pins and UI clicks work.
+## 2026-12-25: Resource hover breakdown (thread: Fix how the UI works)
+- **Asked:** Damon: hovering a resource should show where it comes from and goes (upkeep, per-second income from passive buildings or workers chopping).
+- **Decided and why:** timber/oil/metal show a 20 s average per source (workers, each gather building, lighthouses, repairs, spending, rewards) so bursty drop-offs read steadily; food is computed exactly (farms vs workers, soldiers and townsfolk eating). Only food has upkeep today; unit upkeep for other resources would need new mechanics.
+- **Shipped:** added to PR 67 (same branch).

@@ -1,7 +1,7 @@
 // Lanternfall — entry point, UI and input
 import { LAYOUTS } from './map';
 import { setupScreens, SETTINGS, startMist } from './menu';
-import { Game, Ent, Mutators, isP } from './game';
+import { Game, Ent, Mutators, isP, FLOW_WINDOW } from './game';
 import { Renderer, unitPic, bldgPic, portraitCount } from './render';
 import { AI } from './ai';
 import { Sound } from './audio';
@@ -196,7 +196,34 @@ function updateHud() {
   $('event').className = ev ? 'ev-' + ev.kind : ''; }
   const hero = game.get(p.heroId);
   updateSquads(); updateOutliner();
-  updateIdle();
+  updateIdle(); updateResTip();
+}
+// ------------------------------------------------------------ resource hover (income and upkeep breakdown)
+let resHover = '';
+function resTipHtml(k: string): string {
+  const p = game.players[game.human], nm: Record<string, string> = { t: RES_NAMES[p.faction][0], o: RES_NAMES[p.faction][1], m: 'Metal', f: 'Food' };
+  const sg = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(Math.abs(v) < 0.1 && v !== 0 ? 2 : 1) + '/s';
+  const line = (label: string, v: number) => `<div class="rl ${v >= 0 ? 'up' : 'dn'}"><span>${label}</span><b>${sg(v)}</b></div>`;
+  let lines: [string, number][], net: number, foot = '';
+  if (k === 'f') {
+    const b = game.foodBreakdown(game.human);
+    lines = [[`Farms ×${b.farmN}`, b.farms], [`Workers ×${b.workerN} eat`, b.workers], [`Soldiers and others ×${b.soldierN} eat`, b.soldiers], [`Townsfolk ×${b.folkN} eat`, b.folk]];
+    net = p.foodRate; foot = p.food <= 0 ? 'Out of food: people are starving.' : net < 0 ? 'Runs out in ' + Math.ceil(p.food / -net) + 's at this rate.' : '';
+  } else {
+    lines = []; for (const f of game.flow.values()) if (f.res === k) lines.push([f.label, f.rate]);
+    net = lines.reduce((a, l) => a + l[1], 0); foot = 'Average of the last ' + FLOW_WINDOW + 's.';
+  }
+  lines = lines.filter(l => Math.abs(l[1]) >= 0.005 || k === 'f').sort((a, b) => b[1] - a[1]);
+  const cap = game.storeCap[game.human], stock = k === 'f' ? Math.floor(p.food) : Math.floor((p.res as any)[k]) + ' / ' + cap;
+  return `<h4><span>${nm[k]}</span><span>${stock}</span></h4>` + (lines.map(l => line(l[0], l[1])).join('') || '<div class="rl"><span>Nothing coming in or going out</span></div>') + `<div class="rl net ${net >= 0 ? 'up' : 'dn'}"><span>Net</span><b>${sg(net)}</b></div>` + (foot ? `<div class="rfoot">${foot}</div>` : '');
+}
+function updateResTip() {
+  const tip = $('restip'); if (!resHover) { tip.style.display = 'none'; return; }
+  const anchor = $('r-' + resHover).parentElement as HTMLElement, r = anchor.getBoundingClientRect();
+  tip.innerHTML = resTipHtml(resHover); tip.style.display = 'block'; tip.style.left = Math.max(8, r.left) + 'px'; tip.style.top = r.bottom + 6 + 'px';
+}
+function bindResTip() {
+  for (const k of ['t', 'o', 'm', 'f']) { const el = $('r-' + k).parentElement as HTMLElement; if ((el as any)._tip) continue; (el as any)._tip = true; el.addEventListener('mouseenter', () => { resHover = k; updateResTip(); }); el.addEventListener('mouseleave', () => { resHover = ''; updateResTip(); }); }
 }
 // ------------------------------------------------------------ idle workers (circle under the squads)
 let idleOpen = false, idleSig = '';
@@ -872,7 +899,7 @@ function setupInput() {
   $('squads').addEventListener('mousedown', squadClick);
   setupQueueDrag();
   $('squads').addEventListener('contextmenu', e => e.preventDefault());
-  bindIdle();
+  bindIdle(); bindResTip();
   $('again').onclick = () => { $('end').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; running = false; };
 }
 function toggleBehaviour() {

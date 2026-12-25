@@ -153,6 +153,11 @@ body.sandbox #squads{left:280px}
 #squads .ar:hover{background:var(--acc);color:#120a04;box-shadow:0 0 10px var(--glow)}
 #squads .ar.up{top:-19px}#squads .ar.dn{bottom:-19px}
 #squads .more{align-self:center;color:var(--soft);font:12px Georgia;padding:0 4px}
+#top .res{pointer-events:auto;cursor:default}
+#restip{position:fixed;display:none;z-index:9;min-width:250px;max-width:340px;padding:8px 10px;background:linear-gradient(var(--pl1),var(--pl2));border:1.5px solid var(--edge);border-radius:7px;box-shadow:0 4px 14px #000;color:var(--ink);font:13px Georgia;pointer-events:none;text-shadow:none}
+#restip h4{margin:0 0 6px;font-size:14px;color:var(--gold);display:flex;justify-content:space-between;border-bottom:1px dashed #4a3220;padding-bottom:4px}
+#restip .rl{display:flex;justify-content:space-between;gap:14px;padding:1px 0}#restip .rl.up b{color:#8fd070}#restip .rl.dn b{color:#e0705a}
+#restip .net{border-top:1px dashed #4a3220;margin-top:4px;padding-top:4px;font-weight:bold}#restip .rfoot{color:var(--soft);font-size:11.5px;margin-top:5px}
 #idlebtn{left:22px;top:300px;bottom:auto;background:none;border:0;padding:0;z-index:7;user-select:none}
 #idlebtn .icirc{position:relative;width:52px;height:52px;border-radius:50%;border:2px solid var(--acc);background:radial-gradient(#3a2412,#150d07);color:var(--gold);font:bold 22px Georgia;display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px var(--glow),0 4px 14px #000;cursor:pointer}
 #idlebtn .icirc small{position:absolute;bottom:-16px;font:10px Georgia;color:var(--soft)}
@@ -325,7 +330,7 @@ body.sandbox #outl{top:62px}
     <button class="tb" id="btn-pause" title="Pause menu (Esc). Pause key or F10 just freezes the game">⏸</button><button class="tb" id="btn-speed" title="Game speed">×1</button><button class="tb" id="btn-mute">🔊</button><button class="tb" id="btn-voice" title="Announcer voice">🗣</button><button class="tb" id="btn-behav" title="Behaviour: what units do on their own (B)">⚙</button><button class="tb" id="btn-help">?</button><button class="tb" id="btn-quit" title="Surrender">⚑</button>
   </div>
   <div id="wins"></div>
-  <div id="squads"></div><div id="idlebtn"></div><div id="outl"></div>
+  <div id="restip"></div><div id="squads"></div><div id="idlebtn"></div><div id="outl"></div>
   <div id="msgs"></div><div id="banner"></div><div id="modehint"></div><div id="pausebanner">⏸ PAUSED<small>Pause key, F10 or Ctrl+P to resume · you can still look around</small></div>
   <div id="bottom"><div id="miniwrap"><canvas id="mini" width="520" height="368"></canvas></div><div id="selinfo"></div><div id="card"></div></div>
   <div id="tip"></div>

@@ -13,6 +13,7 @@ export type CrewKey = 't' | 'o' | 'm' | 'rep';
 export type Job = CrewKey | 'least' | 'free';
 export interface Crew { t: number; o: number; m: number; rep: number; rest: 'forest' | 'least' }
 export const CREW_KEYS: CrewKey[] = ['t', 'o', 'm', 'rep'];
+const SPEND = 'Spending (build, train, research)', REWARD = 'Rewards and events';
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
@@ -38,6 +39,8 @@ export interface Ent {
 export const DARK = 2;
 /** seconds a player has to finish a new HQ after losing their last one */
 export const HQ_GRACE = 120;
+/** seconds the resource hover averages income and spending over */
+export const FLOW_WINDOW = 20;
 export const isP = (o: number) => o >= 0 && o !== DARK;
 export interface Player {
   team: number;
@@ -392,8 +395,8 @@ export class Game {
     return { ok: true };
   }
   afford(p: Player, c: Cost) { return p.res.t >= c.t && p.res.o >= c.o && p.res.m >= (c.m || 0); }
-  pay(p: Player, c: Cost) { p.res.t -= c.t; p.res.o -= c.o; p.res.m -= c.m || 0; }
-  refund(p: Player, c: Cost, f = 1) { p.res.t += c.t * f; p.res.o += c.o * f; p.res.m += (c.m || 0) * f; }
+  pay(p: Player, c: Cost) { this.noteFlow(p.id, 't', SPEND, -c.t); this.noteFlow(p.id, 'o', SPEND, -c.o); this.noteFlow(p.id, 'm', SPEND, -(c.m || 0)); p.res.t -= c.t; p.res.o -= c.o; p.res.m -= c.m || 0; }
+  refund(p: Player, c: Cost, f = 1) { this.noteFlow(p.id, 't', SPEND, c.t * f); this.noteFlow(p.id, 'o', SPEND, c.o * f); this.noteFlow(p.id, 'm', SPEND, (c.m || 0) * f); p.res.t += c.t * f; p.res.o += c.o * f; p.res.m += (c.m || 0) * f; }
 
   // ------------------------------------------------------------ commands
   /** A unit that carries light (Lamplighters) or darkness (Choir) and can lead a squad. Workers never lead. */
@@ -894,7 +897,7 @@ export class Game {
     this.formationTick();
     this.ruleTick(dt);
     this.refreshMods();
-    this.moraleTick(dt); this.sanityTick(dt); this.crewTick();
+    this.moraleTick(dt); this.sanityTick(dt); this.crewTick(); this.flowTick(dt);
     this.gatherTick(dt); this.regrowTick(); this.folkSpawnTick();
     for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
@@ -925,7 +928,7 @@ export class Game {
       }
     }
     // lighthouse income
-    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && isP(e.capOwner!)) this.players[e.capOwner!].res.o += 1.5 * dt;
+    for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'lighthouse' && isP(e.capOwner!)) { this.players[e.capOwner!].res.o += 1.5 * dt; this.noteFlow(e.capOwner!, 'o', 'Lighthouses', 1.5 * dt); }
     // shrine bonus
     for (const p of this.players) p.dmgBonus = 0;
     for (const e of this.list) if (!e.dead && e.kind === 'obj' && e.objKind === 'shrine' && isP(e.capOwner!)) this.players[e.capOwner!].dmgBonus += 0.15;
@@ -1052,7 +1055,7 @@ export class Game {
       if (taker >= 0) {
         const p = this.players[taker]; const roll = this.rng.next();
         let msg = '';
-        if (roll < 0.45) { p.res.t += 300; p.res.o += 250; msg = 'Relic cache: +300 / +250 resources'; }
+        if (roll < 0.45) { p.res.t += 300; p.res.o += 250; this.noteFlow(p.id, 't', REWARD, 300); this.noteFlow(p.id, 'o', REWARD, 250); msg = 'Relic cache: +300 / +250 resources'; }
         else if (roll < 0.8) {
           const key = p.faction === 'L' ? (p.tier >= 2 ? 'brazier' : 'lampguard') : (p.tier >= 2 ? 'brute' : 'shade');
           for (let n = 0; n < 2; n++) { const u = this.spawnUnit(taker, key, o.x + n * 0.6, o.y + 0.5); u.rank = 3; u.maxHp *= 1.36; u.hp = u.maxHp; u.summoned = true; this.players[taker].supply -= u.u!.supply; }
@@ -1066,7 +1069,7 @@ export class Game {
       let taker = -1;
       this.near(o.x, o.y, 2.5, e => { if (e.kind === 'unit' && isP(e.owner) && e.u!.domain === 'sea' && Math.hypot(e.x - o.x, e.y - o.y) < 2.2) taker = e.owner; });
       if (taker >= 0) {
-        this.players[taker].res.o += 350; this.players[taker].res.t += 150;
+        this.players[taker].res.o += 350; this.players[taker].res.t += 150; this.noteFlow(taker, 'o', REWARD, 350); this.noteFlow(taker, 't', REWARD, 150);
         this.onEvent('relic', { owner: taker, msg: 'Sunken treasure salvaged: +150 / +350', x: o.x, y: o.y });
         this.fx.push({ kind: 'nova', x: o.x, y: o.y, t: 0, life: 1, r: 2.5, c: '#66e0ff' });
         o.dead = true; this.ents.delete(o.id);
@@ -1461,6 +1464,20 @@ export class Game {
     extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
   /** The most timber, oil and metal each player can hold: a base amount plus Storehouses and the HQ Storage Module. */
   storeCap = [1000, 1000, 1000, 1000, 1000];
+  /** resource flow ledger for the human (resource hover): key 'res|label' -> amount since the last slow tick and a smoothed per-second rate (about 20 s) */
+  flow = new Map<string, { res: 't' | 'o' | 'm'; label: string; acc: number; rate: number }>();
+  noteFlow(owner: number, res: 't' | 'o' | 'm', label: string, amt: number) {
+    if (owner !== this.human || !amt) return;
+    const k = res + '|' + label; let f = this.flow.get(k); if (!f) { f = { res, label, acc: 0, rate: 0 }; this.flow.set(k, f); } f.acc += amt;
+  }
+  private flowTick(dt: number) { for (const [k, f] of this.flow) { f.rate += (f.acc / dt - f.rate) * (dt / FLOW_WINDOW); f.acc = 0; if (Math.abs(f.rate) < 0.005) this.flow.delete(k); } }
+  /** food income and upkeep, exact (same numbers as the foodRate line in slowTick) */
+  foodBreakdown(owner: number): { farms: number; farmN: number; workers: number; workerN: number; soldiers: number; soldierN: number; folk: number; folkN: number } {
+    let workerN = 0, folkN = 0; for (const e of this.list) if (!e.dead && e.kind === 'unit' && e.owner === owner && e.u!.worker) workerN++;
+    for (const f of this.folk) if (f.owner === owner) folkN++;
+    const soldierN = Math.max(0, this.players[owner].supply - workerN);
+    return { farmN: this.farmN[owner], farms: this.farmN[owner] * 0.45, workerN, workers: -workerN * 0.03, soldierN, soldiers: -soldierN * 0.03, folkN, folk: -folkN * 0.03 };
+  }
   /** per-owner worker crews: wanted headcount per job and what the rest do when idle (only the human sets these) */
   crews: Crew[] = [0, 1, 2, 3, 4].map(() => ({ t: 0, o: 0, m: 0, rep: 0, rest: 'forest' as const }));
   /** Which HQ modules each player has finished (refreshed every slow tick and when an upgrade completes). */
@@ -1694,7 +1711,7 @@ export class Game {
         }
       }
       if (t.key === 'leviathan' && isP(killerOwner)) {
-        const p = this.players[killerOwner]; p.res.o += 1000; p.res.t += 600; p.dmgBonus += 0;
+        const p = this.players[killerOwner]; p.res.o += 1000; p.res.t += 600; p.dmgBonus += 0; this.noteFlow(killerOwner, 'o', REWARD, 1000); this.noteFlow(killerOwner, 't', REWARD, 600);
         this.onEvent('leviathan_slain', { owner: killerOwner });
         this.fx.push({ kind: 'nova', x: t.x, y: t.y, t: 0, life: 2, r: 8, c: '#66e0ff' }); this.shake = 12;
       }
@@ -1914,7 +1931,7 @@ export class Game {
       const p = this.players[e.owner];
       if (kind === 't') { this.trees[tile] -= whole; if (this.trees[tile] <= 0) { this.trees[tile] = 0; this.burnt[tile] = 1; this.regrow.set(tile, this.time + REGROW_TIME); this.onEvent('treefell', tile); } p.res.t += whole; }
       else { src!.amount! -= whole; if (src!.amount! <= 0) { this.occ[this.tileOf(src!.x, src!.y)] = 0; src!.dead = true; this.ents.delete(src!.id); } if (kind === 'm') p.res.m += whole; else p.res.o += whole; }
-      p.stats.gathered += whole;
+      this.noteFlow(e.owner, kind, b.name + ' crews', whole); p.stats.gathered += whole;
     }
   }
   /** Townsfolk: uncontrolled people who make a town look lived in. Work and comfort buildings keep a few; they die to raiders and are replaced slowly from the HQ if there is housing and food. */
@@ -1996,7 +2013,7 @@ export class Game {
     if (this.distTo(e, drop) < 1.0) {
       const p = this.players[e.owner]; const amt = e.carry! * p.gatherMult * (e.carryType === 'o' && this.hasUpg(drop, 'refinery') ? 1.2 : 1);
       if (e.carryType === 't') p.res.t += amt; else if (e.carryType === 'm') p.res.m += amt; else p.res.o += amt;
-      p.stats.gathered += amt; e.carry = 0; e.path = undefined;
+      this.noteFlow(e.owner, e.carryType || 'o', 'Workers gathering', amt); p.stats.gathered += amt; e.carry = 0; e.path = undefined;
       this.nextOrder(e);
       if (e.order!.type === 'idle' && e.lastGather) e.order = e.lastGather.kind === 'tree' ? { type: 'gather', tile: e.lastGather.tile } : { type: 'gather', target: e.lastGather.id };
       return;
@@ -2025,7 +2042,7 @@ export class Game {
     } else {
       // repair: costs a trickle
       const p = this.players[e.owner];
-      if (p.res.t > 1) { b.hp = Math.min(b.maxHp, b.hp + b.maxHp * dt / b.b!.time * 0.5 * share); p.res.t -= dt * 0.5; }
+      if (p.res.t > 1) { b.hp = Math.min(b.maxHp, b.hp + b.maxHp * dt / b.b!.time * 0.5 * share); p.res.t -= dt * 0.5; this.noteFlow(e.owner, 't', 'Repairs', -dt * 0.5); }
     }
   }
   /** Workers tab automation, every 0.5 s: fills each job crew to its wanted size from the free pool, releases extras, and
