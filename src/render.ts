@@ -711,8 +711,8 @@ export class Renderer {
   drawFolk(f: Folk) {
     const c = this.ctx, z = this.cam.zoom, t = this.t; const [px, py] = this.cam.toScreen(f.x, f.y);
     const moving = f.wait <= 0, ph = t * (f.state === 'flee' ? 14 : 7) + f.phase, bob = moving ? Math.abs(Math.sin(ph)) * 1.6 * z : 0, dir = Math.cos(f.face) >= 0 ? 1 : -1;
-    const coat = ({ jack: '#6a4a2a', tar: '#2e2a26', miner: '#5a5a58', patron: '#7a3a2e', priest: '#d8cba8', nurse: '#cfc6b4' } as Record<string, string>)[f.kind] || '#6a4a2a';
-    const hat = ({ jack: '#3a2a1a', tar: '#15100c', miner: '#8a7a50', patron: '#2f3340', priest: '#cfc6b4', nurse: '#e6dccb' } as Record<string, string>)[f.kind] || '#2f3340';
+    const coat = ({ jack: '#6a4a2a', tar: '#2e2a26', miner: '#5a5a58', patron: '#7a3a2e', priest: '#d8cba8', nurse: '#cfc6b4', farmer: '#8a7a3a', porter: '#5a4a3a' } as Record<string, string>)[f.kind] || '#6a4a2a';
+    const hat = ({ jack: '#3a2a1a', tar: '#15100c', miner: '#8a7a50', patron: '#2f3340', priest: '#cfc6b4', nurse: '#e6dccb', farmer: '#c9b46a', porter: '#2a2420' } as Record<string, string>)[f.kind] || '#2f3340';
     c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(px, py + 1 * z, 6 * z, 2.6 * z, 0, 0, Math.PI * 2); c.fill();
     c.strokeStyle = '#15100c'; c.lineWidth = 1.3 * z; c.lineJoin = 'round';
     const top = py - 17 * z - bob;
@@ -723,9 +723,9 @@ export class Renderer {
     // tool, swung when working
     const swing = f.state === 'work' ? Math.sin(t * 9 + f.phase) * 0.7 : 0.25; const hx = px + dir * 3.5 * z, hy = top + 8 * z;
     c.strokeStyle = '#15100c'; c.lineWidth = 1.6 * z; c.beginPath(); c.moveTo(hx, hy);
-    const tl = f.kind === 'jack' ? 9 : f.kind === 'miner' ? 9 : f.kind === 'tar' ? 12 : f.kind === 'priest' ? 8 : 5;
+    const tl = f.kind === 'jack' || f.kind === 'farmer' ? 9 : f.kind === 'miner' ? 9 : f.kind === 'tar' ? 12 : f.kind === 'priest' ? 8 : 5;
     const ex = hx + dir * Math.cos(-1.1 + swing * dir) * tl * z, ey = hy + Math.sin(-1.1 + swing * dir) * tl * z; c.lineTo(ex, ey); c.stroke();
-    if (f.kind === 'jack' || f.kind === 'miner') { c.fillStyle = '#9aa0a8'; c.fillRect(ex - 2 * z, ey - 1.5 * z, 4 * z, 2.4 * z); }
+    if (f.kind === 'farmer') { c.fillStyle = '#6a4a2a'; c.fillRect(ex - 2.5 * z, ey - 1 * z, 5 * z, 1.6 * z); } else if (f.kind === 'porter') { c.fillStyle = '#7a5a30'; c.fillRect(ex - 2 * z, ey - 2 * z, 4 * z, 4 * z); } else if (f.kind === 'jack' || f.kind === 'miner') { c.fillStyle = '#9aa0a8'; c.fillRect(ex - 2 * z, ey - 1.5 * z, 4 * z, 2.4 * z); }
     else if (f.kind === 'priest' || f.kind === 'nurse') { c.fillStyle = '#f2a541'; c.beginPath(); c.arc(ex, ey, 1.8 * z, 0, Math.PI * 2); c.fill(); }
     else if (f.kind === 'patron') { c.fillStyle = '#c9a34a'; c.fillRect(ex - 1.5 * z, ey - 2 * z, 3 * z, 3.4 * z); }
   }
