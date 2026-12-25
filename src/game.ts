@@ -2046,8 +2046,9 @@ export class Game {
     }
     for (const e of ws) {
       if (e.order!.type !== 'idle' || (e.crewT || 0) > this.time) continue;
-      const k = eff(e) || (e.job === 'least' || (!e.job && cr.rest === 'least') ? this.leastStocked(o) : undefined);
-      if (k && !this.crewOrder(e, k)) e.crewT = this.time + 3;
+      const k = eff(e), least = !k && (e.job === 'least' || (!e.job && cr.rest === 'least'));
+      if (k) { if (!this.crewOrder(e, k)) e.crewT = this.time + 3; }
+      else if (least && !this.stockOrder(e)) e.crewT = this.time + 3;
     }
   }
   /** the crew job a worker is on: its pin if that is a crew job, nothing if pinned to least/free, else the crew it was drafted into */
@@ -2056,6 +2057,11 @@ export class Game {
   leastStocked(owner: number): CrewKey {
     const r = this.players[owner].res, ks: CrewKey[] = this.players[owner].faction === 'L' ? ['t', 'o', 'm'] : ['t', 'o'];
     return ks.reduce((a, b) => (r[b] < r[a] ? b : a));
+  }
+  /** 'Least stockpiled': try the resources from least to most held, so a worker isn't left idle when the scarcest one (often metal) has no source in reach */
+  stockOrder(e: Ent): boolean {
+    const r = this.players[e.owner].res, ks: CrewKey[] = this.players[e.owner].faction === 'L' ? ['t', 'o', 'm'] : ['t', 'o'];
+    return ks.sort((a, b) => r[a] - r[b]).some(k => this.crewOrder(e, k));
   }
   /** give one worker an order for a crew job; false when there is nothing to do (no tree, seep, ore or damaged building) */
   crewOrder(e: Ent, k: CrewKey): boolean {
