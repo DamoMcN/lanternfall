@@ -151,6 +151,9 @@ function rename(span: HTMLElement) {
   inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); };
   inp.onblur = () => done(true);
 }
+/** Town names and the enemy HQs you have seen, for saving. */
+export function outlState() { return { names: [...townNames], known: [...known] }; }
+export function outlRestore(s: any) { if (!s) return; townNames.clear(); known.clear(); for (const [k, v] of s.names || []) townNames.set(k, v); for (const [k, v] of s.known || []) known.set(k, v); sig = ''; }
 export function initOutliner(c: OutlCtx) {
   ctx = c; root = document.getElementById('outl')!; open = 'towns'; sig = ''; lastT = -1; editing = false; townNames.clear(); expanded.clear(); attackedAt.clear(); known.clear();
   if ((root as any)._bound) return; (root as any)._bound = true;

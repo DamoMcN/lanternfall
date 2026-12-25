@@ -7,8 +7,11 @@ import { AI } from './ai';
 import { Sound } from './audio';
 import { UNITS, BLDGS, BUILD_LIST, RES_NAMES, TIER_NAMES, TIER_COST, Faction, SUPER_CHARGE, PAL, BLDG_UPGS, RESEARCH } from './data';
 import { CATS } from './behaviour';
-import { initOutliner, updateOutliner, outlNoteAttack } from './outliner';
+import { initOutliner, updateOutliner, outlNoteAttack, outlState, outlRestore } from './outliner';
 import { N, setMapSize, MAP_SIZES } from './map';
+import { SLOTS, AUTOSAVE, AUTOSAVE_SECS, SaveMeta, SaveInfo, apply, encode, capture, writeSave, listSaves, readSave, deleteSave } from './save';
+
+const GAME_VERSION = 'v0.5.5'; // bump with each release; stored in saves for reference
 
 const $ = (id: string) => document.getElementById(id)!;
 const sound = new Sound();
@@ -93,24 +96,27 @@ function setupSandbox() {
   };
   setupSandboxDraw = draw; draw();
 }
-function startGame() {
+function startGame(load?: { info: SaveInfo; state: any }) {
+  if (load) { const m = load.info.meta; Object.assign(menuState, { seed: m.seed, layout: m.layout, size: m.size, ais: m.ais, teams: m.teams, difficulty: m.difficulty, mut: m.mut }); }
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
   menuState.faction = 'L';
   setMapSize(MAP_SIZES[menuState.size] || 384);
   game = new Game({ seed: menuState.seed, faction: menuState.faction, difficulty: menuState.difficulty, mutators: menuState.mut, layout: menuState.layout, ais: menuState.size === 'small' ? 1 : menuState.ais, teams: menuState.teams && menuState.size !== 'small' && menuState.ais === 3 });
-  R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
   ais = game.pids.filter(q => q !== game.human).map(q => new AI(game, q)); ai = ais[0];
-  loadRules(); $('behav').style.display = 'none'; closeAllBWins();
+  if (load) apply(game, ais, load.state); // before the renderer, which reads the ground and trees when it is built
+  R = new Renderer($('game') as HTMLCanvasElement, game, $('mini') as HTMLCanvasElement);
+  if (!load) loadRules(); $('behav').style.display = 'none'; closeAllBWins();
   const s = game.starts[0]; R.cam.centerOn(s.x + 2, s.y + 2);
   sound.faction = menuState.faction; sound.mood = 'calm';
   game.onEvent = onGameEvent;
   initOutliner({ game, select: l => selectEnts(l, false), jump: (x, y) => R.cam.centerOn(x, y), squads: squadRowsNow });
   setupSandbox();
-  speed = menuState.mut.turbo ? 1.5 : 1; paused = false; $('pausebanner').style.display = 'none'; $('pausemenu').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
+  speed = menuState.mut.turbo ? 1.5 : 1; nextAuto = game.time + AUTOSAVE_SECS; paused = false; $('pausebanner').style.display = 'none'; $('pausemenu').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = true; tipIdx = 0; slowmo = 0;
   resize(); refreshCard();
   const f = menuState.faction;
-  announce(f === 'L' ? 'Light the lanterns. Hold back the dark.' : 'Smother the light. The night is ours.', true);
-  announce('Map: ' + (LAYOUTS[game.layout] || game.layout) + ' · seed ' + menuState.seed, false, 'tip');
+  if (load) restoreView(load.info.meta);
+  else { announce(f === 'L' ? 'Light the lanterns. Hold back the dark.' : 'Smother the light. The night is ours.', true);
+  announce('Map: ' + (LAYOUTS[game.layout] || game.layout) + ' · seed ' + menuState.seed, false, 'tip'); }
   document.body.dataset.faction = f;
 }
 
@@ -886,6 +892,10 @@ function setupInput() {
   $('pm-resume').onclick = closePauseMenu;
   $('pm-settings').onclick = () => { $('pm-main').style.display = 'none'; $('pm-set').style.display = 'block'; };
   $('pm-setback').onclick = () => { $('pm-set').style.display = 'none'; $('pm-main').style.display = 'block'; };
+  const pmShow = (id: string) => { for (const k of ['pm-main', 'pm-set', 'pm-confirm', 'pm-saves']) $(k).style.display = k === id ? 'block' : 'none'; };
+  const pmSlots = (mode: 'save' | 'load') => { $('pm-sv-h').textContent = mode === 'save' ? 'SAVE GAME' : 'LOAD GAME'; pmShow('pm-saves'); renderSlots($('pm-sv-list'), mode); };
+  $('pm-save').onclick = () => pmSlots('save'); $('pm-load').onclick = () => pmSlots('load'); $('pm-sv-back').onclick = () => pmShow('pm-main');
+  $('m-loadbtn').addEventListener('click', () => renderSlots($('ml-list'), 'load'));
   $('pm-quit').onclick = () => { $('pm-main').style.display = 'none'; $('pm-confirm').style.display = 'block'; };
   $('pm-no').onclick = () => { $('pm-confirm').style.display = 'none'; $('pm-main').style.display = 'block'; };
   $('pm-yes').onclick = () => { $('pausemenu').style.display = 'none'; paused = false; $('pausebanner').style.display = 'none'; $('btn-pause').textContent = '⏸'; running = false; $('hud').style.display = 'none'; $('menu').style.display = 'flex'; };
@@ -917,13 +927,58 @@ function renderBehaviour() {
   $('bh-reset').onclick = () => { for (const c of CATS) for (const r of c.rules) (rules as any)[c.key][r.key] = r.def; saveRules(); renderBehaviour(); };
 }
 function saveRules() { try { localStorage.setItem('lanternfall.rules', JSON.stringify(game.players[game.human].rules)); } catch { /* storage blocked */ } }
+// ======================================================================= save and load
+let nextAuto = 0, saveBusy = false;
+function gatherMeta(): SaveMeta {
+  const c = R.cam;
+  return { seed: menuState.seed, layout: menuState.layout, size: menuState.size, mapN: N, ais: menuState.ais, teams: menuState.teams, difficulty: menuState.difficulty, mut: { ...menuState.mut },
+    cam: { x: c.x, y: c.y, zoom: c.zoom, rot: c.rot }, speed, tipIdx, groups: JSON.parse(JSON.stringify(groups)), outl: outlState() };
+}
+function restoreView(m: SaveMeta) {
+  const c = R.cam; c.x = m.cam.x; c.y = m.cam.y; c.zoom = m.cam.zoom; c.rot = m.cam.rot; c.ang = c.rot * Math.PI / 2; c.co = Math.cos(c.ang); c.si = Math.sin(c.ang); c.clamp();
+  speed = m.speed; tipIdx = m.tipIdx; for (const k of Object.keys(groups)) delete groups[k]; Object.assign(groups, m.groups); outlRestore(m.outl);
+  announce('Game loaded', false, 'tip');
+}
+async function saveTo(slot: string, quiet = false): Promise<boolean> {
+  if (!running || saveBusy || game.winner >= 0) return false;
+  saveBusy = true;
+  try { await writeSave(slot, game, ais, gatherMeta(), GAME_VERSION); if (!quiet) announce('Game saved', false, 'tip'); return true; }
+  catch (err) { console.warn('save failed', err); announce('Could not save the game', false, 'err'); return false; }
+  finally { saveBusy = false; }
+}
+async function loadFrom(slot: string) {
+  try {
+    const r = await readSave(slot); if (!r) return;
+    sound.init(); startGame(r);
+  } catch (err) { console.warn('load failed', err); announce('Could not load that save', false, 'err'); }
+}
+const slotName = (s: string) => s === AUTOSAVE ? 'Autosave' : 'Slot ' + s.replace('slot', '');
+const fmtDate = (t: number) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** Fills a list element with one row per slot. mode 'save' shows Save buttons; 'load' shows Load. */
+async function renderSlots(el: HTMLElement, mode: 'save' | 'load', msg?: string) {
+  let saves: Record<string, SaveInfo> = {};
+  try { saves = await listSaves(); } catch { el.innerHTML = '<p>Saving is not available here.</p>'; return; }
+  const slots = mode === 'save' ? SLOTS : [AUTOSAVE, ...SLOTS];
+  el.innerHTML = slots.map(s => {
+    const i = saves[s];
+    const info = i ? `<b>${slotName(s)}</b><i>${fmtDate(i.saved)} · ${fmtTime(i.time)} in · ${i.meta.difficulty} · seed ${i.meta.seed}</i>` : `<b>${slotName(s)}</b><i>Empty</i>`;
+    const act = mode === 'save' ? `<a class="sb" data-act="save" data-slot="${s}">${i ? 'Overwrite' : 'Save'}</a>` : i ? `<a class="sb" data-act="load" data-slot="${s}">Load</a>` : '';
+    return `<div class="sv${i ? '' : ' empty'}"><span class="si">${info}</span>${act}${i && s !== AUTOSAVE ? `<a class="sx" data-act="del" data-slot="${s}" title="Delete">✕</a>` : ''}</div>`;
+  }).join('') + `<div class="svmsg">${msg || ''}</div>`;
+  el.querySelectorAll<HTMLElement>('[data-act]').forEach(a => a.onclick = async () => {
+    const slot = a.dataset.slot!, act = a.dataset.act;
+    if (act === 'save') { const ok = await saveTo(slot, true); renderSlots(el, mode, ok ? 'Saved.' : 'Could not save.'); }
+    else if (act === 'load') loadFrom(slot);
+    else if (act === 'del') { await deleteSave(slot); renderSlots(el, mode); }
+  });
+}
 function loadRules() {
   try { const s = localStorage.getItem('lanternfall.rules'); if (!s) return; const saved = JSON.parse(s); const rules = game.players[game.human].rules as any;
     for (const c of CATS) for (const r of c.rules) { const v = saved?.[c.key]?.[r.key]; if (r.opts.some(o => o[0] === v)) rules[c.key][r.key] = v; } } catch { /* ignore */ }
 }
 let pmWasPaused = false;
 function pmOpen() { return $('pausemenu').style.display === 'flex'; }
-function openPauseMenu() { if (!running || game.winner >= 0) return; pmWasPaused = paused; paused = true; $('btn-pause').textContent = '▶'; $('pm-main').style.display = 'block'; $('pm-set').style.display = 'none'; $('pm-confirm').style.display = 'none'; $('pausemenu').style.display = 'flex'; }
+function openPauseMenu() { if (!running || game.winner >= 0) return; pmWasPaused = paused; paused = true; $('btn-pause').textContent = '▶'; $('pm-main').style.display = 'block'; $('pm-set').style.display = 'none'; $('pm-confirm').style.display = 'none'; $('pm-saves').style.display = 'none'; $('pausemenu').style.display = 'flex'; }
 function closePauseMenu() { $('pausemenu').style.display = 'none'; paused = pmWasPaused; $('btn-pause').textContent = paused ? '▶' : '⏸'; }
 function togglePause() { paused = !paused; $('btn-pause').textContent = paused ? '▶' : '⏸'; $('pausebanner').style.display = paused ? 'block' : 'none'; }
 function resize() { document.documentElement.style.setProperty('--ui', String(Math.max(0.55, Math.min(1, window.innerHeight / 780, window.innerWidth / 1280)).toFixed(2))); const cv = $('game') as HTMLCanvasElement; cv.width = window.innerWidth; cv.height = window.innerHeight; if (R) { R.cam.W = cv.width; R.cam.H = cv.height; } }
@@ -960,6 +1015,7 @@ function frame(now: number) {
       acc += dt * speed * (slowmo > 0 ? 0.3 : 1); const step = 1 / 30; let n = 0;
       while (acc >= step && n < 8) { for (const e of game.list) if (e.kind === 'unit') { e.px = e.x; e.py = e.y; } game.update(step); for (const a of ais) a.update(step); acc -= step; n++; }
       if (game.winner >= 0) game.updateFx(0);
+      else if (game.time >= nextAuto) { nextAuto = game.time + AUTOSAVE_SECS; saveTo(AUTOSAVE, true); }
       if (n >= 8) acc = 0;
     }
     // placement preview
@@ -981,5 +1037,5 @@ function frame(now: number) {
 }
 
 setupMenu(); setupInput(); resize(); requestAnimationFrame(frame);
-(window as any).__lw = { unitPic, get game() { return game; }, get R() { return R; }, get ai() { return ai; }, get ais() { return ais; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v };
+(window as any).__lw = { unitPic, get game() { return game; }, get R() { return R; }, get ai() { return ai; }, get ais() { return ais; }, AI, startGame, menuState, sound, setRunning: (v: boolean) => running = v, saveTo, loadFrom, listSaves, snap: () => encode(capture(game, ais)) };
 void N;
