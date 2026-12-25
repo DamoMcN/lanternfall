@@ -149,7 +149,7 @@ export class Dark {
     const n = Math.round(THREAT.sizeA + (THREAT.sizeB - THREAT.sizeA) * Math.min(1, th));
     this.pending.push({ t: THREAT.warn, sx: sp.x, sy: sp.y, tx: tgt.x, ty: tgt.y, n, owner: tgt.owner });
     // no ping and no message: the only clue is a Watcher standing at the edge of their light, which we make sure is there before the pack lands
-    g.watchers.lure(tgt.owner);
+    g.watchers.lure(tgt.owner, tgt.x, tgt.y, sp.x, sp.y);
   }
   spawnRaid(r: PendingRaid) {
     const th = this.threat(), cap = Math.max(0, SWARM_CAP - this.swarmCount());

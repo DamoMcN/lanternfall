@@ -550,3 +550,8 @@ Template:
 - **Asked:** Damon said "Go" after the last PR 64 pass; read as go for all four PRs then waiting for him (62, 63, 64, 65).
 - **Decided and why:** merged in order onto main; all four merged cleanly (docs auto-joined). Combined checks: type check and build clean, 15-min 4-player Teams match on Large with no errors, new Watch art draws in game, 20-min 4-player raid run: the human got no raid pings or messages and had a Watcher at the edge before the raid. Known: some AI players' raids landed with no Watcher left at their edge (their soldiers scare it off first), not visible to the human.
 - **Shipped:** main = v0.5.4. Exports lanternfall-v0.5.4.html and Lanternfall-v0.5.4-win64.zip; play link updated.
+
+## 2026-12-25 21:00: Watcher clue placed where you can see it (thread: Make the darkness a real threat)
+- **Asked:** Damon saw no Watchers before attacks (asked if they spawn at the edge of the town's light).
+- **Decided and why:** the old lure put a Watcher on a random side of the HQ, so it was usually out of sight. Now it is placed on the side the pack comes from, at the dark edge 3-9 tiles from the building the raid is aimed at, inside that building's sight; up to 3 per player.
+- **Shipped:** `Watchers.lure(owner, target, spawn)`. Headless: both of the human's lured Watchers in a 22 min run were inside the player's vision.
