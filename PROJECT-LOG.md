@@ -559,3 +559,8 @@ Template:
 - **Asked:** Damon found the raids too strong and wants longer games, so bigger gaps between attacks.
 - **Decided and why:** threat clock full at 50 min (was 35), raid gap 10 -> 5 min (was 8 -> 3.5), first raid at minute 10-12, events (and so the Blood Moon) start at 7 min and come 4-6 min apart (was 5 min, 2.5-3.5). Blood Moon size and length left alone.
 - **Shipped:** number changes in `dark.ts` and `game.ts`; PR below.
+
+## 2026-12-25 21:00: Watcher clue placed where you can see it (thread: Make the darkness a real threat)
+- **Asked:** Damon saw no Watchers before attacks (asked if they spawn at the edge of the town's light).
+- **Decided and why:** the old lure put a Watcher on a random side of the HQ, so it was usually out of sight. Now it is placed on the side the pack comes from, at the dark edge 3-9 tiles from the building the raid is aimed at, inside that building's sight; up to 3 per player.
+- **Shipped:** `Watchers.lure(owner, target, spawn)`. Headless: both of the human's lured Watchers in a 22 min run were inside the player's vision.
