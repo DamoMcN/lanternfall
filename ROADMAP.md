@@ -88,4 +88,8 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 - v0.5.4: Maulers and Crawlers drawn smaller (Watcher unchanged)
 - v0.5.4: cliffs are real vertical rock walls (shelves either side, rock texture, shading, no outline); ground mesh lifts correctly when the camera turns
 - v0.5.4: no raid warnings at all; a Watcher standing at your edge is the only clue, and every Watcher brings a pack (from minute 5); Watchers never on the minimap; mood follows threat only
+- v0.5.5 (2026-12-25, PRs 67-70): idle workers circle under the squads and a Workers tab with job crews (set counts per job, auto-refill, 'least stockpiled' default)
+- v0.5.5: slower dark pacing (raid gap 10 -> 5 min, first raid at minute 10-12, events from minute 7 and 4-6 min apart)
+- v0.5.5: the Watcher clue stands on the raid's side, in sight of the building the pack is heading for
+- v0.5.5: townsfolk for farms and storehouses, more at comfort buildings, errands into comfort buildings and the HQ; stuck townsfolk fixed
 

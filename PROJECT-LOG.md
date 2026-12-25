@@ -569,3 +569,8 @@ Template:
 - **Asked:** Damon: the little workers of farms, refineries and other passive buildings are not around; they should walk about, use their buildings and go into comfort buildings or the HQ; wants to see more, the Infirmary has workers too.
 - **Decided and why:** the townsfolk system already existed for camps, mine, rendery and comfort buildings, so extended it: farms (2 farmers), Storehouse (1 porter), more at tavern 3, chapel 2, hearth hall 3, infirmary 3. Added errands: 30% of the time a person walks to a comfort building, infirmary or HQ within 16 tiles and goes inside. Farm output is not crew-gated so the food economy is unchanged.
 - **Shipped:** `data.ts` folk counts, `game.ts` `Folk.go` + `folkVisits`, `render.ts` farmer/porter look. 12-min headless AI match: 16 folk, errand visits seen, no errors.
+
+## 2026-12-25 21:30: v0.5.5 merged (thread: Tester)
+- **Asked:** Damon: once the current tasks are finished and tested, merge and export.
+- **Decided and why:** merged PRs 67 (Workers tab, job crews), 68 (slower dark pacing), 69 (Watcher on the raid's side), 70 (townsfolk errands) as v0.5.5; no attack-alarm fix PR had arrived, so none included. Tester fixed stuck townsfolk on PR 70 (14 of 14 stuck on main in the test, 0 after).
+- **Shipped:** main = v0.5.5. Combined test: type check, build, 12-min 4-player Teams match with no errors, worker crews (0 idle, 10/10 clicks during refresh), townsfolk (0 stuck after their errand buildings die). Exports lanternfall-v0.5.5.html + Lanternfall-v0.5.5-win64.zip; play link updated.
