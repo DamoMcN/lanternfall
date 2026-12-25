@@ -1492,7 +1492,7 @@ export class Game {
     this.storeCap = extra.map(x => this.tune.storeBase + x);
   }
   /** Anything over the storage limit is lost (gathering, kill rewards, refunds). Sandbox has no limit. */
-  private clampRes() { for (const p of this.players) { if (!isP(p.id) || (this.mut.sandbox && p.id === this.human)) continue; const r = p.res, c = this.storeCap[p.id] ?? this.tune.storeBase; if (r.t > c) r.t = c; if (r.o > c) r.o = c; if (r.m > c) r.m = c; } }
+  private clampRes() { for (const p of this.players) { if (!isP(p.id) || (this.mut.sandbox && p.id === this.human)) continue; const r = p.res, c = this.storeCap[p.id] ?? this.tune.storeBase; for (const k of ['t', 'o', 'm'] as const) if (r[k] > c) { this.noteFlow(p.id, k, 'Wasted: storage full', c - r[k]); r[k] = c; } } }
   hqMod(owner: number, k: string) { return isP(owner) && !!this.hqMods[owner]?.has(k); }
   hasTrait(e: Ent, t: string) { return !!e.traits && e.traits.includes(t); }
   /** Inside the Infirmary Module's reach: within wardR of a built hall that has it. */
@@ -1516,7 +1516,7 @@ export class Game {
     for (const p of this.players) {
       if (!p.ai || !p.alive) continue;
       const hq = this.list.find(b => !b.dead && b.kind === 'bldg' && b.owner === p.id && b.built && b.b!.role === 'hq');
-      if (hq && p.res.t < 50 && !hq.prod!.length && !this.list.some(e => !e.dead && e.kind === 'unit' && e.owner === p.id && e.u!.worker)) p.res.t = 50;
+      if (hq && p.res.t < 50 && !hq.prod!.length && !this.list.some(e => !e.dead && e.kind === 'unit' && e.owner === p.id && e.u!.worker)) { this.noteFlow(p.id, 't', REWARD, 50 - p.res.t); p.res.t = 50; }
     }
     this.comfortB.length = 0; this.farmN.fill(0);
     for (const b of this.list) {
