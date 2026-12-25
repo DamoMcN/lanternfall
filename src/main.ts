@@ -196,8 +196,31 @@ function updateHud() {
   $('event').className = ev ? 'ev-' + ev.kind : ''; }
   const hero = game.get(p.heroId);
   updateSquads(); updateOutliner();
-  const idle = game.list.filter(e => !e.dead && e.owner === game.human && e.u?.worker && e.order!.type === 'idle').length;
-  $('idlebtn').textContent = idle ? idle + ' idle' : ''; $('idlebtn').style.display = idle ? 'block' : 'none';
+  updateIdle();
+}
+// ------------------------------------------------------------ idle workers (circle under the squads)
+let idleOpen = false, idleSig = '';
+const idleWorkers = () => game.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === game.human && e.u?.worker && e.order!.type === 'idle' && !e.down && !e.carriedBy && !e.inInfirmary).sort((a, b) => (a.san ?? 100) - (b.san ?? 100));
+function updateIdle() {
+  const el = $('idlebtn'), ws = idleWorkers(), sq = $('squads');
+  el.style.display = ws.length ? 'block' : 'none'; if (!ws.length) { idleOpen = false; idleSig = ''; return; }
+  const top = Math.min(sq.getBoundingClientRect().bottom + 14, innerHeight - 330); // sits under the squad column
+  if (el.style.top !== top + 'px') el.style.top = top + 'px';
+  const sig = ws.length + '|' + idleOpen + '|' + ws.map(w => w.id + ':' + Math.round((w.san ?? 100) / 5)).join(',');
+  if (sig === idleSig) return; idleSig = sig;
+  const row = (w: Ent) => { const sn = Math.round(w.san ?? 100); return `<div class="irow" data-id="${w.id}"><span class="inm">${w.name || w.u!.name}</span><span class="isan"><i style="width:${sn}%;background:${sn < 15 ? '#d44' : sn < 35 ? '#d84' : sn < 60 ? '#cb5' : '#7c5'}"></i></span></div>`; };
+  el.innerHTML = `<div class="icirc" title="Idle workers">${ws.length}<small>idle</small></div>` + (idleOpen ? `<div class="ilist"><h4><span>Idle workers · ${ws.length}</span><span class="ibtn" data-all="1">Select all</span></h4>${ws.slice(0, 30).map(row).join('')}<div class="ihint">Click selects · right-click goes there</div></div>` : '');
+}
+function bindIdle() {
+  const el = $('idlebtn'); if ((el as any)._bound) return; (el as any)._bound = true;
+  for (const ev of ['mousedown', 'mouseup', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation());
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); const r = (e.target as HTMLElement).closest('.irow') as HTMLElement | null, w = r && game.get(+r.dataset.id!); if (w) R.cam.centerOn(w.x, w.y); });
+  el.addEventListener('click', e => {
+    e.stopPropagation(); const t = e.target as HTMLElement;
+    if (t.closest('.icirc')) { idleOpen = !idleOpen; idleSig = ''; updateIdle(); return; }
+    if (t.closest('[data-all]')) { selectEnts(idleWorkers(), false); return; }
+    const r = t.closest('.irow') as HTMLElement | null, w = r && game.get(+r.dataset.id!); if (w) selectEnts([w], false);
+  });
 }
 // ------------------------------------------------------------ squad panel
 // One square per squad (a bearer and the units with it) in a column at the top left, the hero's square first.
@@ -849,7 +872,7 @@ function setupInput() {
   $('squads').addEventListener('mousedown', squadClick);
   setupQueueDrag();
   $('squads').addEventListener('contextmenu', e => e.preventDefault());
-  $('idlebtn').onclick = () => { const idle = game.list.filter(u => !u.dead && u.owner === game.human && u.u?.worker && u.order!.type === 'idle'); if (idle.length) { selectEnts([idle[0]], false); R.cam.centerOn(idle[0].x, idle[0].y); } };
+  bindIdle();
   $('again').onclick = () => { $('end').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; running = false; };
 }
 function toggleBehaviour() {

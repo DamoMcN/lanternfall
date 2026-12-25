@@ -1,8 +1,8 @@
 // Outliner (right side): an icon rail with badges; clicking an icon opens that list in a flyout beside it.
 // Sections: towns, squads, needs attention, production, heroes and officers, alerts, known enemy towns.
 // Left click selects, right click jumps the camera there. Town names can be changed (double-click).
-import type { Game, Ent } from './game';
-import { isP } from './game';
+import type { Game, Ent, Job, CrewKey } from './game';
+import { isP, CREW_KEYS } from './game';
 import { UNITS, BLDGS } from './data';
 
 export interface OutlCtx {
@@ -11,9 +11,9 @@ export interface OutlCtx {
   jump(x: number, y: number): void;
   squads(): { leader: Ent | null; units: Ent[]; hero?: boolean }[];
 }
-type Sec = 'towns' | 'squads' | 'attn' | 'prod' | 'heroes' | 'alerts' | 'enemy';
+type Sec = 'towns' | 'workers' | 'squads' | 'attn' | 'prod' | 'heroes' | 'alerts' | 'enemy';
 const SECS: { k: Sec; ic: string; name: string }[] = [
-  { k: 'towns', ic: '⌂', name: 'Towns' }, { k: 'squads', ic: '⚔', name: 'Squads' }, { k: 'attn', ic: '☾', name: 'Needs attention' },
+  { k: 'towns', ic: '⌂', name: 'Towns' }, { k: 'workers', ic: '⛏', name: 'Workers' }, { k: 'squads', ic: '⚔', name: 'Squads' }, { k: 'attn', ic: '☾', name: 'Needs attention' },
   { k: 'prod', ic: '⚒', name: 'Production' }, { k: 'heroes', ic: '★', name: 'Heroes & officers' }, { k: 'alerts', ic: '!', name: 'Alerts' }, { k: 'enemy', ic: '☠', name: 'Known enemy towns' }];
 export const OUTL = { sanLow: 35, sanUrgent: 15, attackedSecs: 20, townR: 25, tickSecs: 0.25 }; // tuning numbers
 const NAMES = ['Ashgate', 'Cinderwatch', 'Tallow Rest', 'Lanternhold', 'Emberfall', 'Wickham', 'Gloamwick', 'Hollowmere', 'Candlecross', 'Saltmarrow'];
@@ -57,6 +57,18 @@ function gather(): Data {
     return `<div class="otw">` + row(`data-t="${t.id}"`, `<span class="ocar" data-exp="${t.id}">${open ? '▾' : '▸'}</span>`, `<span class="tn" data-ren="${t.id}">${esc(townName(t))}</span>`, `HQ ${ROMAN[t.level || 1] || t.level} · ${ppl} people · ${mineB.length} bldgs`, underAttack(t) ? tag('attack', 'r') : '') + kids + '</div>';
   }).join('') || '<div class="oemp">No town standing.</div>';
   n.towns = towns.length; hot.towns = towns.filter(underAttack).length;
+  // workers: job crews (how many on each job) and a per-worker job pin
+  const wk = folk.filter(e => e.u!.worker), cr = g.crews[g.human], jobs: [CrewKey, string][] = [['t', 'Timber'], ['o', 'Oil'], ...(p.faction === 'L' ? [['m', 'Metal'] as [CrewKey, string]] : []), ['rep', 'Repair']];
+  const optJ = (cur: string) => ([['', 'Auto (crews)'], ...jobs, ['least', 'Least stockpiled'], ['free', 'No automation']] as [string, string][]).map(([v, l]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${l}</option>`).join('');
+  const nowOf = (e: Ent) => { const t = e.order!.type; if (t === 'idle') return 'Idle'; if (t === 'build') return 'Building'; if (t === 'gather' || t === 'return') { const r = e.order!.target ? g.get(e.order!.target) : undefined; return r ? (r.key === 'ore' ? 'Metal' : 'Oil') : 'Timber'; } return 'Busy'; };
+  const crewHtml = jobs.map(([k, nm]) => { const have = wk.filter(e => g.crewOf(e) === k).length, want = cr[k];
+    return `<div class="ocrew"><span class="ocn">${nm}</span><span class="ostep" data-cs="${k}" data-d="-1">−</span><b>${want}</b><span class="ostep" data-cs="${k}" data-d="1">+</span>${bar(want ? have / want : 1, want && have < want ? '' : 'g')}<span class="ocnt">${have}/${want}</span></div>`; }).join('');
+  const idleN = wk.filter(e => e.order!.type === 'idle').length;
+  html.workers = wk.length ? `<div class="ocrews"><div class="ocap">Crews: how many on each job</div>${crewHtml}<div class="ocrest">Everyone else: <select data-rest="1"><option value="forest"${cr.rest === 'forest' ? ' selected' : ''}>Nearest forest</option><option value="least"${cr.rest === 'least' ? ' selected' : ''}>Least stockpiled</option></select></div><div class="ocap">${idleN} idle now</div></div>`
+    + wk.slice().sort((a, b) => (a.order!.type === 'idle' ? 0 : 1) - (b.order!.type === 'idle' ? 0 : 1) || (a.san ?? 100) - (b.san ?? 100)).slice(0, 60).map(e => { const sn = Math.round(e.san ?? 100);
+      return `<div class="orow owk" data-u="${e.id}"><span class="onm"><span class="on1">${esc(e.name || e.u!.name)}</span><div class="osub">${nowOf(e)}</div>${bar(sn / 100, sn < OUTL.sanUrgent ? 'r' : sn < OUTL.sanLow ? 'a' : 'g')}</span><select data-job="${e.id}">${optJ(e.job || '')}</select></div>`; }).join('')
+    : '<div class="oemp">No workers.</div>';
+  n.workers = idleN; hot.workers = 0;
   // squads
   const sq = ctx.squads().filter(r => r.leader || r.units.length);
   html.squads = sq.map((r, i) => {
@@ -110,12 +122,12 @@ function gather(): Data {
 const fmt = (s: number) => { s = Math.floor(s); return s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; };
 
 export function updateOutliner(force = false) {
-  if (!ctx || editing || (!force && performance.now() < holdUntil)) return;
+  if (!ctx || editing || (!force && document.activeElement instanceof HTMLSelectElement && root.contains(document.activeElement)) || (!force && performance.now() < holdUntil)) return;
   const t = ctx.game.time; if (!force && Math.abs(t - lastT) < OUTL.tickSecs) return; lastT = t;
   const d = gather();
   const s = open + '|' + SECS.map(x => d.n[x.k] + ':' + d.hot[x.k]).join(',') + '|' + (open ? d.html[open] : '');
   if (s === sig) return; sig = s;
-  const rail = SECS.map(x => `<div class="orb${open === x.k ? ' on' : ''}" data-k="${x.k}" title="${x.name}">${x.ic}${(x.k === 'attn' || x.k === 'alerts' || x.k === 'towns') && d.n[x.k] && (x.k !== 'towns' || d.hot.towns) ? `<span class="obadge${d.hot[x.k] ? '' : ' a'}">${x.k === 'towns' ? d.hot.towns : d.n[x.k]}</span>` : ''}</div>`).join('');
+  const rail = SECS.map(x => `<div class="orb${open === x.k ? ' on' : ''}" data-k="${x.k}" title="${x.name}">${x.ic}${(x.k === 'attn' || x.k === 'alerts' || x.k === 'towns' || x.k === 'workers') && d.n[x.k] && (x.k !== 'towns' || d.hot.towns) ? `<span class="obadge${d.hot[x.k] ? '' : ' a'}">${x.k === 'towns' ? d.hot.towns : d.n[x.k]}</span>` : ''}</div>`).join('');
   const fly = open ? `<div class="ofly pn"><div class="osh">${SECS.find(x => x.k === open)!.name}<span>${d.n[open]}</span></div><div class="olist">${d.html[open]}</div>${open === 'towns' ? '<div class="ohint">Arrow lists a town’s buildings · left-click selects · right-click jumps · double-click a name renames</div>' : '<div class="ohint">Left-click selects · right-click jumps there</div>'}</div>` : '';
   const scroll = (root.querySelector('.olist') as HTMLElement | null)?.scrollTop || 0;
   root.innerHTML = fly + `<div class="orail pn">${rail}</div>`;
@@ -147,11 +159,20 @@ export function initOutliner(c: OutlCtx) {
   root.addEventListener('click', e => {
     holdUntil = performance.now() + 450;
     const el = e.target as HTMLElement, rb = el.closest('.orb') as HTMLElement | null;
+    const st = el.closest('[data-cs]') as HTMLElement | null;
+    if (st) { const k = st.dataset.cs as CrewKey, g = ctx.game; g.setCrew(k, g.crews[g.human][k] + +st.dataset.d!); sig = ''; updateOutliner(true); return; }
+    if (el.closest('select')) return;
     const ex = el.closest('[data-exp]') as HTMLElement | null;
     if (ex) { const id = +ex.dataset.exp!; if (expanded.has(id)) expanded.delete(id); else expanded.add(id); sig = ''; updateOutliner(true); return; }
     if (rb) { const k = rb.dataset.k as Sec; open = open === k ? null : k; sig = ''; updateOutliner(true); return; }
     if (el.classList.contains('oren')) return;
     const t = target(el); if (t) { if (t.ents.length) ctx.select(t.ents); else ctx.jump(t.x, t.y); }
+  });
+  root.addEventListener('change', e => {
+    const s = e.target as HTMLSelectElement, g = ctx.game;
+    if (s.dataset.job) g.setJob(+s.dataset.job, (s.value || undefined) as Job | undefined);
+    else if (s.dataset.rest) g.crews[g.human].rest = s.value as 'forest' | 'least';
+    s.blur(); sig = ''; updateOutliner(true);
   });
   root.addEventListener('dblclick', e => { const s = (e.target as HTMLElement).closest('[data-ren]') as HTMLElement | null; if (s) rename(s); });
 }

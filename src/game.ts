@@ -8,6 +8,11 @@ import { Watchers } from './watcher';
 import { Surface } from './surface';
 
 export interface Order { type: 'idle' | 'move' | 'amove' | 'attack' | 'gather' | 'build' | 'return' | 'hold' | 'patrol' | 'follow' | 'explore' | 'burn'; x?: number; y?: number; target?: number; tile?: number; x2?: number; y2?: number; box?: number[]; t?: number; wp?: number[]; wi?: number; lap?: number; skip?: number[] }
+/** Worker automation (Workers tab): crew jobs, plus per-worker pins. t/o/m = timber/oil/metal, rep = repair buildings. */
+export type CrewKey = 't' | 'o' | 'm' | 'rep';
+export type Job = CrewKey | 'least' | 'free';
+export interface Crew { t: number; o: number; m: number; rep: number; rest: 'forest' | 'least' }
+export const CREW_KEYS: CrewKey[] = ['t', 'o', 'm', 'rep'];
 export interface Ent {
   id: number; kind: 'unit' | 'bldg' | 'res' | 'obj'; owner: number; key: string;
   x: number; y: number; hp: number; maxHp: number; dead?: boolean;
@@ -18,7 +23,7 @@ export interface Ent {
   home?: { x: number; y: number }; leash?: boolean; blind?: number; z?: number; acquireT?: number; focus?: number; regenT?: number; slowT?: number; summoned?: boolean;
   // formations / bearers
   fmode?: 'hold' | 'engage'; nFollow?: number; fSpeed?: number; fslot?: number; fGoal?: [number, number]; shieldCd?: number; anchor?: { x: number; y: number }; spdMult?: number; fleeT?: number; haltT?: number;
-  glow?: boolean; squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number; noRoom?: boolean;
+  glow?: boolean; squad?: number; squadSpd?: number; contactT?: number; name?: string; officer?: boolean; morale?: number; nerve?: number; routT?: number; rallyCd?: number; routKind?: string; lmode?: 'open' | 'hooded' | 'out'; revealT?: number; hid?: boolean; san?: number; traits?: string[]; brokeT?: number; brokeKind?: string; brokeOrder?: Order; brokeQueue?: Order[]; down?: boolean; downT?: number; carriedBy?: number; carrying?: number; healT?: number; inInfirmary?: number; mstate?: string; mtgt?: number; mcd?: number; flankedT?: number; flankMorale?: number; working?: boolean; workAcc?: number; folkT?: number; noRoom?: boolean; job?: Job; crew?: CrewKey; crewT?: number;
   px?: number; py?: number; flipS?: number; // last sim position (for smooth drawing) and the drawn left-right facing
   snatchT?: number; // being dragged into the dark by a snatcher // squad: id of the light (or dark) bearer this unit marches with
   // building
@@ -889,7 +894,7 @@ export class Game {
     this.formationTick();
     this.ruleTick(dt);
     this.refreshMods();
-    this.moraleTick(dt); this.sanityTick(dt);
+    this.moraleTick(dt); this.sanityTick(dt); this.crewTick();
     this.gatherTick(dt); this.regrowTick(); this.folkSpawnTick();
     for (const u of this.list) if (u.revealT! > 0) u.revealT! -= dt;
     for (const i of this.fbTiles) { this.firebreak[i] -= dt; if (this.firebreak[i] <= 0) { this.firebreak[i] = 0; this.fbTiles.delete(i); } }
@@ -1456,6 +1461,8 @@ export class Game {
     extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
   /** The most timber, oil and metal each player can hold: a base amount plus Storehouses and the HQ Storage Module. */
   storeCap = [1000, 1000, 1000, 1000, 1000];
+  /** per-owner worker crews: wanted headcount per job and what the rest do when idle (only the human sets these) */
+  crews: Crew[] = [0, 1, 2, 3, 4].map(() => ({ t: 0, o: 0, m: 0, rep: 0, rest: 'forest' as const }));
   /** Which HQ modules each player has finished (refreshed every slow tick and when an upgrade completes). */
   hqMods: Set<string>[] = [0, 1, 2, 3, 4].map(() => new Set<string>()); // indexed by owner id (AIs can be 1, 3 and 4)
   refreshMods() {
@@ -2021,6 +2028,54 @@ export class Game {
       if (p.res.t > 1) { b.hp = Math.min(b.maxHp, b.hp + b.maxHp * dt / b.b!.time * 0.5 * share); p.res.t -= dt * 0.5; }
     }
   }
+  /** Workers tab automation, every 0.5 s: fills each job crew to its wanted size from the free pool, releases extras, and
+   *  gives idle crew / pinned workers an order for their job. Does nothing while every crew is 0 and nobody is pinned. */
+  crewTick() {
+    const o = this.human, cr = this.crews[o]; if (!cr) return;
+    const ws = this.list.filter(e => !e.dead && e.kind === 'unit' && e.owner === o && e.u!.worker && !e.down && !e.carriedBy && !e.inInfirmary && !e.brokeKind);
+    const eff = (e: Ent) => this.crewOf(e);
+    for (const e of ws) if (e.crew && e.job) e.crew = undefined;
+    for (const k of CREW_KEYS) {
+      const members = ws.filter(e => eff(e) === k), want = cr[k];
+      if (members.length > want) { let extra = members.length - want; for (const e of members) { if (extra <= 0) break; if (!e.job) { e.crew = undefined; extra--; } } }
+      else if (members.length < want) {
+        const pool = ws.filter(e => !e.job && !e.crew && (e.order!.type === 'idle' || (e.order!.type === 'gather' && !e.carry)));
+        pool.sort((a, b) => (a.order!.type === 'idle' ? 0 : 1) - (b.order!.type === 'idle' ? 0 : 1));
+        for (const e of pool.slice(0, Math.min(2, want - members.length))) { e.crew = k; e.crewT = 0; }
+      }
+    }
+    for (const e of ws) {
+      if (e.order!.type !== 'idle' || (e.crewT || 0) > this.time) continue;
+      const k = eff(e), least = !k && (e.job === 'least' || (!e.job && cr.rest === 'least'));
+      if (k) { if (!this.crewOrder(e, k)) e.crewT = this.time + 3; }
+      else if (least && !this.stockOrder(e)) e.crewT = this.time + 3;
+    }
+  }
+  /** the crew job a worker is on: its pin if that is a crew job, nothing if pinned to least/free, else the crew it was drafted into */
+  crewOf(e: Ent): CrewKey | undefined { return e.job === 't' || e.job === 'o' || e.job === 'm' || e.job === 'rep' ? e.job : e.job ? undefined : e.crew; }
+  /** the gatherable resource (t/o/m) the player holds least of */
+  leastStocked(owner: number): CrewKey {
+    const r = this.players[owner].res, ks: CrewKey[] = this.players[owner].faction === 'L' ? ['t', 'o', 'm'] : ['t', 'o'];
+    return ks.reduce((a, b) => (r[b] < r[a] ? b : a));
+  }
+  /** 'Least stockpiled': try the resources from least to most held, so a worker isn't left idle when the scarcest one (often metal) has no source in reach */
+  stockOrder(e: Ent): boolean {
+    const r = this.players[e.owner].res, ks: CrewKey[] = this.players[e.owner].faction === 'L' ? ['t', 'o', 'm'] : ['t', 'o'];
+    return ks.sort((a, b) => r[a] - r[b]).some(k => this.crewOrder(e, k));
+  }
+  /** give one worker an order for a crew job; false when there is nothing to do (no tree, seep, ore or damaged building) */
+  crewOrder(e: Ent, k: CrewKey): boolean {
+    const x = Math.floor(e.x), y = Math.floor(e.y);
+    if (k === 't') { const t = this.findNearestTree(x, y, 24, undefined, e.owner); if (t < 0) return false; this.setOrder(e, { type: 'gather', tile: t }); return true; }
+    if (k === 'o' || k === 'm') { const r = this.findNearestRes(e, k === 'o' ? 'seep' : 'ore', e.x, e.y); if (!r || r.amount! <= 0) return false; this.setOrder(e, { type: 'gather', target: r.id }); return true; }
+    let best: Ent | undefined, bd = 1e9;
+    for (const b of this.list) if (!b.dead && b.kind === 'bldg' && b.owner === e.owner && b.built && b.hp < b.maxHp * 0.95) { const d = this.distTo(e, b); if (d < bd) { bd = d; best = b; } }
+    if (!best) return false; this.setOrder(e, { type: 'build', target: best.id }); return true;
+  }
+  /** Workers tab: set the wanted crew size for one job (human only) */
+  setCrew(k: CrewKey, n: number) { this.crews[this.human][k] = Math.max(0, Math.min(40, Math.round(n))); }
+  /** Workers tab: pin one worker to a job (undefined = back to the crews) */
+  setJob(id: number, j: Job | undefined) { const e = this.get(id); if (e && e.kind === 'unit' && e.owner === this.human && e.u!.worker) { e.job = j; e.crew = undefined; e.crewT = 0; const k = this.crewOf(e) || (j === 'least' ? this.leastStocked(e.owner) : undefined); if (k && !e.carry && (e.order!.type === 'idle' || e.order!.type === 'gather')) this.crewOrder(e, k); } }
   autoGather(e: Ent) {
     const t = this.findNearestTree(Math.floor(e.x), Math.floor(e.y), 10, undefined, e.owner);
     if (t >= 0) e.order = { type: 'gather', tile: t };
