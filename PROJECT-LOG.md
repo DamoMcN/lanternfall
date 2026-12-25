@@ -564,3 +564,8 @@ Template:
 - **Asked:** Damon saw no Watchers before attacks (asked if they spawn at the edge of the town's light).
 - **Decided and why:** the old lure put a Watcher on a random side of the HQ, so it was usually out of sight. Now it is placed on the side the pack comes from, at the dark edge 3-9 tiles from the building the raid is aimed at, inside that building's sight; up to 3 per player.
 - **Shipped:** `Watchers.lure(owner, target, spawn)`. Headless: both of the human's lured Watchers in a 22 min run were inside the player's vision.
+
+## 2026-12-25 20:30: Townsfolk for farms, storehouses, more at comfort buildings (thread: Bring building workers to life)
+- **Asked:** Damon: the little workers of farms, refineries and other passive buildings are not around; they should walk about, use their buildings and go into comfort buildings or the HQ; wants to see more, the Infirmary has workers too.
+- **Decided and why:** the townsfolk system already existed for camps, mine, rendery and comfort buildings, so extended it: farms (2 farmers), Storehouse (1 porter), more at tavern 3, chapel 2, hearth hall 3, infirmary 3. Added errands: 30% of the time a person walks to a comfort building, infirmary or HQ within 16 tiles and goes inside. Farm output is not crew-gated so the food economy is unchanged.
+- **Shipped:** `data.ts` folk counts, `game.ts` `Folk.go` + `folkVisits`, `render.ts` farmer/porter look. 12-min headless AI match: 16 folk, errand visits seen, no errors.

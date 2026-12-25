@@ -7,6 +7,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 
 ## Waiting for review
 - Idle workers circle (under squads) + Workers tab in the outliner with job crews and per-worker pins
+- Townsfolk everywhere: farm farmers, storehouse porters, more people at comfort buildings and infirmary, errands into comfort buildings and the HQ (PR open, Tester pending)
 - Elevation: terraced hills + cliffs, high ground (speed, damage, sight, line of fire, morale), lifted drawing and exact clicking (own implementation; GPT build used as reference only)
 - Explored-but-unseen land uses the Sandbox Reveal-map look (never-explored stays black)
 - CODE-MAP.md: where every system lives, so threads stop rereading the code
