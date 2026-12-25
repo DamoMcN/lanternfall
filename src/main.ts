@@ -961,14 +961,19 @@ async function renderSlots(el: HTMLElement, mode: 'save' | 'load', msg?: string)
   const slots = mode === 'save' ? SLOTS : [AUTOSAVE, ...SLOTS];
   el.innerHTML = slots.map(s => {
     const i = saves[s];
-    const info = i ? `<b>${slotName(s)}</b><i>${fmtDate(i.saved)} · ${fmtTime(i.time)} in · ${i.meta.difficulty} · seed ${i.meta.seed}</i>` : `<b>${slotName(s)}</b><i>Empty</i>`;
-    const act = mode === 'save' ? `<a class="sb" data-act="save" data-slot="${s}">${i ? 'Overwrite' : 'Save'}</a>` : i ? `<a class="sb" data-act="load" data-slot="${s}">Load</a>` : '';
+    const info = i ? `<b>${slotName(s)}</b><i>${fmtDate(i.saved)} · ${fmtTime(i.time)} in · ${i.meta.difficulty} · seed ${i.meta.seed}${i.version !== GAME_VERSION ? ` · <span style="color:#d9a04a">saved in ${i.version}</span>` : ''}</i>` : `<b>${slotName(s)}</b><i>Empty</i>`;
+    const old = !!i && i.version !== GAME_VERSION;
+    const act = mode === 'save' ? `<a class="sb" data-act="save" data-slot="${s}">${i ? 'Overwrite' : 'Save'}</a>` : i ? `<a class="sb" data-act="load" data-slot="${s}"${old ? ' data-old="' + i.version + '"' : ''}>Load</a>` : '';
     return `<div class="sv${i ? '' : ' empty'}"><span class="si">${info}</span>${act}${i && s !== AUTOSAVE ? `<a class="sx" data-act="del" data-slot="${s}" title="Delete">✕</a>` : ''}</div>`;
   }).join('') + `<div class="svmsg">${msg || ''}</div>`;
   el.querySelectorAll<HTMLElement>('[data-act]').forEach(a => a.onclick = async () => {
     const slot = a.dataset.slot!, act = a.dataset.act;
     if (act === 'save') { const ok = await saveTo(slot, true); renderSlots(el, mode, ok ? 'Saved.' : 'Could not save.'); }
-    else if (act === 'load') loadFrom(slot);
+    else if (act === 'load') {
+      // a save from another build may not match this one (map generation or game data can change): warn once, then let them try
+      if (a.dataset.old && !a.dataset.armed) { a.dataset.armed = '1'; a.textContent = 'Load anyway'; (el.querySelector('.svmsg') as HTMLElement).textContent = `This save is from ${a.dataset.old}, you are on ${GAME_VERSION}. It may load wrongly or fail. Click again to try.`; return; }
+      loadFrom(slot);
+    }
     else if (act === 'del') { await deleteSave(slot); renderSlots(el, mode); }
   });
 }
