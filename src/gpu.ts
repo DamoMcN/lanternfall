@@ -204,6 +204,7 @@ export class Gpu {
     // (otherwise the darkness and its glow are added twice there and draw bright seams along the top of the cliff)
     for (const m of [this.ground, this.walls, this.water, this.dark, this.fog]) { m.state.culling = true; m.state.clockwiseFrontFace = CW_FRONT; }
     this.app.stage.addChild(this.ground, this.walls, this.water, this.shadows, this.worldSprite, this.objs, this.dark, this.fog, this.glows, this.weather);
+    if (SETTINGS.gfx === 'basic') this.shadows.visible = false; // Basic: no bloom, grading or unit shadows, but the same raised ground
     this.ready = true;
   }
   terrainGeom(surf: Surface) {
