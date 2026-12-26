@@ -17,6 +17,7 @@ export const THREAT = {
   warn: 22,                       // seconds between the warning ping and the pack arriving
   spawnMin: 15, spawnMax: 25,     // spawn distance from the target, in tiles
   heatPerBldg: 0.000001, heatPerFight: 0.000006, heatPerEdge: 0.00002, // /s: how much your size, noise and outposts add
+  smothererOn: false, // BENCHED 26 Dec (Damon): no Smotherer patches spawn; set true to bring them back
   smothererAt: 0.5, smothererMax: 3, // threat where Smotherer darkness starts creeping in, and how many patches per raid at most
   smoCreep: 0.55, smoR0: 2.5, smoR1: 5.5, smoHp: 220, smoDps: 5, // creep speed (tiles/s), radius while young and grown, health, damage per defending unit per second
   snuffSec: 12, relightSec: 10, // seconds for the darkness to put a lamp out, and to recover after
@@ -160,7 +161,7 @@ export class Dark {
       e.order = { type: 'amove', x: r.tx + (Math.random() - 0.5) * 3, y: r.ty + (Math.random() - 0.5) * 3 };
     }
     // late raids bring Smotherer darkness: a patch of ink that creeps in from the dark edge toward the nearest lamp and quenches it
-    if (th > THREAT.smothererAt) {
+    if (THREAT.smothererOn && th > THREAT.smothererAt) {
       const k = Math.min(THREAT.smothererMax, 1 + Math.floor((th - THREAT.smothererAt) * 4));
       const room = Math.max(0, 2 - this.smoth.filter(m => m.owner === r.owner).length); // at most 2 patches per player at once
       for (let i = 0; i < Math.min(k, room); i++) this.smoth.push({ id: this.sid++, x: r.sx + (Math.random() - 0.5) * 4, y: r.sy + (Math.random() - 0.5) * 4, r: THREAT.smoR0, hp: THREAT.smoHp, owner: r.owner, age: 0 });

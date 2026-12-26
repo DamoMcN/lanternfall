@@ -608,7 +608,7 @@ export class Renderer {
     const g = this.g, z = this.cam.zoom; const lamps: number[] = [];
     for (const e of g.list) {
       if (e.dead) continue;
-      if (e.kind === 'bldg' && e.built && e.b!.light && g.players[e.owner].faction === 'L') lamps.push(e.x, e.y, e.b!.light * g.bRadMult(e) * 1.5);
+      if (e.kind === 'bldg' && e.built && e.b!.light && g.players[e.owner].faction === 'L') { const lk = g.litK(e); if (lk > 0) lamps.push(e.x, e.y, e.b!.light * g.bRadMult(e) * 1.5 * lk); }
       else if (e.kind === 'unit' && g.lightOf(e) >= 3) lamps.push(e.x, e.y, g.lightOf(e) * 1.3);
       else if (e.kind === 'obj' && e.objKind === 'lighthouse' && e.capOwner! >= 0 && g.players[e.capOwner!].faction === 'L') lamps.push(e.x, e.y, 10);
     }
@@ -633,7 +633,7 @@ export class Renderer {
     const g = this.g, z = this.cam.zoom;
     if (this.embers.length < 400) {
       for (const i of g.burning) { const x = i % N, y = (i / N) | 0; if (x < minX || x > maxX || y < minY || y > maxY || !g.explored[i] || Math.random() > dt * 5) continue; this.embers.push({ x: x + Math.random(), y: y + Math.random(), z: 0.2, vx: 0, vy: 0, vz: 0.6 + Math.random() * 0.8, t: 0, life: 1.5 + Math.random() * 2, s: 2 + Math.random() * 2.5 }); }
-      for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.light && (e.key === 'hearth' || e.key === 'beacon' || e.key === 'foundry' || e.size === 1) && e.x > minX && e.x < maxX && e.y > minY && e.y < maxY && g.players[e.owner].faction === 'L' && Math.random() < dt * 0.9)
+      for (const e of g.list) if (!e.dead && e.kind === 'bldg' && e.built && e.b!.light && g.litK(e) > 0.2 && (e.key === 'hearth' || e.key === 'beacon' || e.key === 'foundry' || e.size === 1) && e.x > minX && e.x < maxX && e.y > minY && e.y < maxY && g.players[e.owner].faction === 'L' && Math.random() < dt * 0.9)
         this.embers.push({ x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + (Math.random() - 0.5) * 0.6, z: e.size === 1 ? 1.2 : e.key === 'beacon' ? 4.5 : 1.6, vx: 0, vy: 0, vz: 0.3 + Math.random() * 0.4, t: 0, life: 2 + Math.random() * 2, s: 1.5 + Math.random() * 1.5 });
     }
     for (let k = this.embers.length - 1; k >= 0; k--) {
@@ -1249,8 +1249,8 @@ export class Renderer {
         else this.glowAt(px, py - 10 * z, 10, 'red', 0.4);
         if (e.u!.hero) this.glowAt(px, py - 20 * z, 50 + Math.sin(this.t * 3) * 6, f === 'L' ? 'white' : 'lure', 0.5);
       } else if (e.kind === 'bldg' && e.built && g.explored[ti] && (e.owner === g.human || g.vis[ti] || e.glow || !isP(e.owner))) {
-        const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y);
-        if (f === 'L') { const lift = e.key === 'lamppost' ? [30, 50, 80][Math.min(3, e.level || 1) - 1] : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85); }
+        const f = g.players[e.owner].faction; const [px, py] = this.cam.toScreen(e.x, e.y); const lk = f === 'L' ? g.litK(e) : 1; // a snuffed lamp loses its halo too
+        if (f === 'L') { if (lk > 0.02) { const lift = e.key === 'lamppost' ? [30, 50, 80][Math.min(3, e.level || 1) - 1] : e.key === 'watchtower' ? 110 : e.size === 1 ? (this.g.hasUpg(e, 'greatlamp') ? 66 : 50) : e.key === 'beacon' ? 182 : 30; this.glowAt(px, py - lift * z, (e.b!.light || 3) * (e.key === 'lamppost' ? 9 : 14) * this.g.bRadMult(e) * (0.92 + 0.08 * Math.sin(this.t * 7 + e.id)), 'amber', 0.85 * lk); } }
         else this.glowAt(px, py - (e.key === 'lurker' ? 100 : e.size === 1 ? 55 : 30) * z, (e.b!.dark || 3) * 8, 'lure', 0.4);
       } else if (e.kind === 'res' && g.explored[ti]) { const [px, py] = this.cam.toScreen(e.x, e.y); this.glowAt(px, py, e.key === 'ore' ? 16 : 30, e.data?.star ? 'teal' : g.players[g.human].faction === 'L' ? 'fire' : 'teal', 0.35); }
       else if (e.kind === 'obj' && g.explored[ti]) {
