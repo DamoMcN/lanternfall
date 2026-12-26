@@ -796,6 +796,8 @@ export class Game {
   }
 
   // light & darkness ------------------------------------------------
+  /** how much of its light a building still gives: 1 normally, less while a Smotherer's darkness snuffs it (an HQ never below 0.5) */
+  litK(e: Ent) { return 1 - Math.min((e as any).snuff || 0, e.b!.role === 'hq' ? 0.5 : 1); }
   computeLight() {
     this.visVersion++;
     const L = this.lightL, D = this.darkG, M = this.lightMine; L.fill(0); D.fill(0); M.fill(0); const hum = this.human;
@@ -815,7 +817,7 @@ export class Game {
       if (e.dead) continue;
       if (e.kind === 'bldg') {
         const f = this.players[e.owner].faction; const done = e.built ? 1 : 0.5;
-        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * (1 - Math.min((e as any).snuff || 0, e.b!.role === 'hq' ? 0.5 : 1)) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
+        if (e.b!.light) { const r = e.b!.light * this.bRadMult(e) * evL * nightL * done * this.litK(e) * (1 + 0.05 * this.surf.height(e.x, e.y)); stamp(L, e.x, e.y, r); if (e.owner === hum) stamp(M, e.x, e.y, r); }
         if (e.b!.dark) stamp(D, e.x, e.y, e.b!.dark * this.bRadMult(e) * evD * done);
         void f;
       } else if (e.kind === 'unit') {

@@ -593,3 +593,8 @@ Template:
 - **Asked:** Damon: "Go" on PRs 72 (right-click the idle circle cycles idle workers) and 73 (save and load).
 - **Decided and why:** merged both as v0.5.6 and bumped `GAME_VERSION` to v0.5.6, since the save version warning depends on it being bumped every release.
 - **Shipped:** main = v0.5.6. Combined test: type check, build, idle cycle with real right-clicks, save at minute 20 of a 4-player Large Teams match then load and 3 more minutes (no errors, no NaN), save from the pause menu, reload the page and load from the main menu, 12-min 4-player match. Exports lanternfall-v0.5.6.html + Lanternfall-v0.5.6-win64.zip; play link updated.
+
+## 2026-12-26: Snuffed buildings kept their glow
+- **Asked:** Damon sent a screenshot: "There are lights here but its still dark".
+- **Decided:** Reproduced with a Smotherer patch sitting on a building: `computeLight` shrank its light (snuff) but the renderer still drew the full amber halo, lamp shadows and sparks, so it looked lit over dark ground. Relight after the patch dies was checked and works (10 s). Fix is visual: one helper `Game.litK`, used by light, halo, shadows and sparks. Not changed: the patch itself still stays until fighters burn it down.
+- **Shipped:** PR on branch claude/project-thread-sbkq2s.
