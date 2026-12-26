@@ -879,6 +879,15 @@ export class Game {
       if (!g) for (const b of extHalls) if (Math.hypot(b.x - t.x, b.y - t.y) <= this.tune.senseExt) { g = true; break; }
       t.glow = g;
     }
+    // HQ beacons are seen from afar (Damon, 26 Dec): an enemy HQ within beaconSense of any of your units or buildings shows up as a glowing spot and is remembered as last seen (a small patch round it counts as explored so the minimap and outliner list it)
+    const mine = this.list.filter(o => !o.dead && o.owner === h && (o.kind === 'unit' || o.kind === 'bldg'));
+    for (const t of this.list) {
+      if (t.dead || t.kind !== 'bldg' || !t.built || t.b!.role !== 'hq' || !this.fogged(t) || vis[this.tileOf(t.x, t.y)]) continue;
+      const R = this.tune.beaconSense; if (!mine.some(o => Math.abs(o.x - t.x) <= R && Math.abs(o.y - t.y) <= R && Math.hypot(o.x - t.x, o.y - t.y) <= R)) continue;
+      t.glow = true;
+      if (!t.seen) t.seen = { built: true, progress: t.progress || 0, level: t.level || 1, upgs: (t.upgs || []).slice(), hp: t.hp, maxHp: t.maxHp };
+      const r = t.size! / 2 + 2; for (let ty = Math.floor(t.y - r); ty <= Math.ceil(t.y + r); ty++) for (let tx = Math.floor(t.x - r); tx <= Math.ceil(t.x + r); tx++) if (tx >= 0 && ty >= 0 && tx < N && ty < N) this.explored[ty * N + tx] = 1;
+    }
     // remember how every enemy building looked the last time you saw it; ghosts of ones destroyed unseen go once you look at the spot
     for (const t of this.list) {
       if (t.dead || t.kind !== 'bldg' || !this.fogged(t) || !vis[this.tileOf(t.x, t.y)]) continue;
@@ -1461,7 +1470,7 @@ export class Game {
   /** Sanity numbers in one place so they can be tuned (and tested) without hunting through the code. */
   tune = { dark: 0.15, ally: 0.06, edge: 0.04, scaleDiv: 100, lostA: 0.04, lostB: 0.15, turnA: 0.015, turnB: 0.05, reset: 50, commons: 1.0, annex: 1.6, commonsR: 10, annexR: 13,
     // HQ modules
-    extSight: 5, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
+    extSight: 5, beaconSense: 50, senseBase: 16, senseExt: 32, housing: 5, foodMod: 0.25, wardR: 10, wardHp: 1.0, wardSan: 0.6, wardSanBelow: 60, armoury: 1.15, storeBase: 1000, storeAdd: 1000, storeMod: 500 };
   /** The most timber, oil and metal each player can hold: a base amount plus Storehouses and the HQ Storage Module. */
   storeCap = [1000, 1000, 1000, 1000, 1000];
   /** resource flow ledger for the human (resource hover): key 'res|label' -> amount since the last slow tick and a smoothed per-second rate (about 20 s) */
