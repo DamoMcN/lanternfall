@@ -593,3 +593,8 @@ Template:
 - **Asked:** Damon: "Go" on PRs 72 (right-click the idle circle cycles idle workers) and 73 (save and load).
 - **Decided and why:** merged both as v0.5.6 and bumped `GAME_VERSION` to v0.5.6, since the save version warning depends on it being bumped every release.
 - **Shipped:** main = v0.5.6. Combined test: type check, build, idle cycle with real right-clicks, save at minute 20 of a 4-player Large Teams match then load and 3 more minutes (no errors, no NaN), save from the pause menu, reload the page and load from the main menu, 12-min 4-player match. Exports lanternfall-v0.5.6.html + Lanternfall-v0.5.6-win64.zip; play link updated.
+
+## 2026-12-26: Missing resources in red (thread: Show missing resources in red)
+- **Asked:** Damon: anything you can't afford should show the lacking resource in red (incl. Pop) so you needn't check the resource bar.
+- **Decided and why:** tooltips only (command card and building windows share them), via one helper `costHtml` in `main.ts`; the "Not enough resources" toast now names the resource. Buttons themselves unchanged to keep them small. Quick Squad mockup is another thread.
+- **Shipped:** PR from branch claude/project-thread-a685sm. Headless: with 0 timber / 5 oil, Wickling shows Timber red, Scout shows Timber and Oil red.

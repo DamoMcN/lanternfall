@@ -1,5 +1,5 @@
 // Core simulation for Lanternfall
-import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, UNIT_HP_MULT, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost } from './data';
+import { UNITS, BLDGS, MULT, TIER_COST, SUPER_CHARGE, ABILITY_CD, Faction, Domain, UnitDef, BldgDef, Cost, AttackDef, BLDG_UPGS, UNIT_HP_MULT, levelCost, LEVEL_TIME, LEVEL_TIER, RESEARCH, researchCost, RES_NAMES } from './data';
 import { Rules, defaultRules, catOf } from './behaviour';
 import { N, T_WATER, T_ROCK, T_SHALLOW, T_SAND, T_MARSH, T_BRIDGE, generateMap, RNG } from './map';
 import { findPath, lastCut as pathCut } from './path';
@@ -394,6 +394,8 @@ export class Game {
     // units in the way (ground units of others) are pushed later; allow
     return { ok: true };
   }
+  /** Error text naming the resources a player lacks for a cost. */
+  lacking(p: Player, c: Cost) { const n = RES_NAMES[p.faction]; const l: string[] = []; if (p.res.t < c.t) l.push(n[0]); if (p.res.o < c.o) l.push(n[1]); if (p.res.m < (c.m || 0)) l.push('Metal'); return l.length ? 'Not enough ' + l.join(' and ') : 'Not enough resources'; }
   afford(p: Player, c: Cost) { return p.res.t >= c.t && p.res.o >= c.o && p.res.m >= (c.m || 0); }
   pay(p: Player, c: Cost) { this.noteFlow(p.id, 't', SPEND, -c.t); this.noteFlow(p.id, 'o', SPEND, -c.o); this.noteFlow(p.id, 'm', SPEND, -(c.m || 0)); p.res.t -= c.t; p.res.o -= c.o; p.res.m -= c.m || 0; }
   refund(p: Player, c: Cost, f = 1) { this.noteFlow(p.id, 't', SPEND, c.t * f); this.noteFlow(p.id, 'o', SPEND, c.o * f); this.noteFlow(p.id, 'm', SPEND, (c.m || 0) * f); p.res.t += c.t * f; p.res.o += c.o * f; p.res.m += (c.m || 0) * f; }
@@ -577,7 +579,7 @@ export class Game {
     const owner = workers[0].owner; const p = this.players[owner]; const b = BLDGS[key];
     const chk = this.canPlace(owner, key, tx, ty);
     if (!chk.ok) { if (owner === this.human) this.onEvent('error', chk.why); return false; }
-    if (!this.afford(p, b.cost)) { if (owner === this.human) this.onEvent('error', 'Not enough resources'); return false; }
+    if (!this.afford(p, b.cost)) { if (owner === this.human) this.onEvent('error', this.lacking(p, b.cost)); return false; }
     this.pay(p, b.cost);
     const e = this.placeBuilding(owner, key, tx, ty, false);
     // push units out of footprint
@@ -619,7 +621,7 @@ export class Game {
       if (this.get(p.heroId) || b.prod!.some(q => UNITS[q.key]?.hero)) { if (b.owner === this.human) this.onEvent('error', 'Hero already in play'); return false; }
       if (p.heroDeadT > 0) { if (b.owner === this.human) this.onEvent('error', 'Hero revives in ' + Math.ceil(p.heroDeadT) + 's'); return false; }
     }
-    if (!this.afford(p, u.cost)) { if (b.owner === this.human) this.onEvent('error', 'Not enough resources'); return false; }
+    if (!this.afford(p, u.cost)) { if (b.owner === this.human) this.onEvent('error', this.lacking(p, u.cost)); return false; }
     const pending = this.list.reduce((s, e) => s + (!e.dead && e.kind === 'bldg' && e.owner === b.owner ? e.prod!.reduce((a, q) => a + (UNITS[q.key]?.supply || 0), 0) : 0), 0);
     if (!(this.mut.sandbox && b.owner === this.human) && p.supply + pending + u.supply > p.cap) { if (b.owner === this.human) this.onEvent('error', p.faction === 'L' ? 'Build more Cottages' : 'Grow more Brood Pods'); return false; }
     this.pay(p, u.cost); b.prod!.push({ key, t: 0, total: u.time }); return true;

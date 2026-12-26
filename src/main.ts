@@ -360,6 +360,17 @@ let cardSig = '';
 function selected(): Ent[] { return [...R.selection].map(id => game.get(id)).filter(Boolean) as Ent[]; }
 interface Btn { key: string; label: string; icon?: string; tip: string; act: () => void; dis?: boolean; cost?: { t: number; o: number }; prog?: number }
 type Cost2 = { t: number; o: number; m?: number };
+/** Cost text for a tooltip: each resource you lack (and Pop when the supply cap is full) is wrapped in a red span. `sup` = supply the item needs. */
+function costHtml(p: any, c: Cost2, sup = 0, pending = 0): string {
+  const rn = RES_NAMES[p.faction as Faction]; const bad = (x: string, no: boolean) => no ? `<span class=miss>${x}</span>` : x;
+  const parts = [bad(`${c.t} ${rn[0]}`, p.res.t < c.t)];
+  if (c.o) parts.push(bad(`${c.o} ${rn[1]}`, p.res.o < c.o));
+  if (c.m) parts.push(bad(`${c.m} Metal`, p.res.m < c.m));
+  if (sup) parts.push(bad(`${sup} Pop`, !game.mut.sandbox && p.supply + pending + sup > p.cap));
+  return parts.join(' · ');
+}
+/** Supply already promised by every queued unit of the human player. */
+function pendingSupply(): number { return game.list.reduce((s, e) => s + (!e.dead && e.kind === 'bldg' && e.owner === game.human ? e.prod!.reduce((a, q) => a + (UNITS[q.key]?.supply || 0), 0) : 0), 0); }
 type CardTab = 'orders' | 'eco' | 'mil' | 'def' | 'sup' | 'train';
 const TAB_NAMES: Record<CardTab, string> = { orders: 'Orders', eco: 'Economy', mil: 'Military', def: 'Defence', sup: 'Support', train: 'Train' };
 const ROLE_TAB: Record<string, CardTab> = { storage: 'eco', dropoff: 'eco', supply: 'eco', farm: 'eco', gather: 'eco', prod: 'mil', stable: 'mil', dock: 'mil', air: 'mil', siege: 'mil', tower: 'def', light: 'def', super: 'def' };
@@ -390,7 +401,7 @@ function cardButtons(): Btn[] {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
   const out: Btn[] = [];
   const units = sel.filter(e => e.kind === 'unit');
-  const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
+  const costStr = (c: Cost2, sup = 0) => costHtml(p, c, sup, sup ? pendingSupply() : 0);
   if (cardTab === 'train') {
     const keys = 'WRTYUIOZPNMXVC'; const seen = new Set<string>();
     for (const b of game.list) {
@@ -399,7 +410,7 @@ function cardButtons(): Btn[] {
         if (k.startsWith('tier') || seen.has(k) || !UNITS[k]) continue; seen.add(k);
         const u = UNITS[k]; const locked = u.tier > p.tier; const n = game.list.filter(e => !e.dead && e.kind === 'bldg' && e.owner === game.human && e.built && e.b!.trains?.includes(k)).length;
         const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
-        out.push({ key: keys[out.length] || '', label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}<br>Trained at your ${b.b!.name}${n > 1 ? ' with the shortest queue (' + n + ' built)' : ''}.${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => trainAnywhere(k) });
+        out.push({ key: keys[out.length] || '', label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost, u.supply)}<br>${u.desc}${vsTxt}<br>Trained at your ${b.b!.name}${n > 1 ? ' with the shortest queue (' + n + ' built)' : ''}.${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => trainAnywhere(k) });
       }
     }
     return out;
@@ -465,7 +476,7 @@ function cardButtons(): Btn[] {
 /** Buttons for one of your buildings, split into the Train tab (units, superweapon) and the Upgrades tab. */
 function bldgButtons(b: Ent): { train: Btn[]; upg: Btn[] } {
   const p = game.players[game.human]; const f = p.faction; const rn = RES_NAMES[f];
-  const costStr = (c: { t: number; o: number; m?: number }) => `${c.t} ${rn[0]}` + (c.o ? ` · ${c.o} ${rn[1]}` : '') + (c.m ? ` · ${c.m} Metal` : '');
+  const costStr = (c: Cost2, sup = 0) => costHtml(p, c, sup, sup ? pendingSupply() : 0);
   const train: Btn[] = [], upg: Btn[] = [];
   if (!b.built) { train.push({ key: 'X', label: 'Cancel', tip: 'Cancel construction (75% refund)', act: () => game.cancelBuilding(b.id) }); return { train, upg }; }
   const keysList = 'WRTYUIOZPNMXVC';
@@ -477,7 +488,7 @@ function bldgButtons(b: Ent): { train: Btn[]; upg: Btn[] } {
     }
     const u = UNITS[k]; const locked = u.tier > p.tier;
     const vsTxt = u.attack ? `<br><i>${u.attack.type}</i> attack · ${u.armor} armour · ${u.domain}` : `<br>${u.armor} armour · ${u.domain}`;
-    train.push({ key: keysList[i], label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost)} · ${u.supply} supply<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
+    train.push({ key: keysList[i], label: u.name.split(',')[0], tip: `<b>${u.name}</b> — ${costStr(u.cost, u.supply)}<br>${u.desc}${vsTxt}${locked ? `<br><span class=lock>Requires tier ${u.tier}</span>` : ''}`, cost: u.cost, dis: locked || !game.afford(p, u.cost), icon: 'u:' + k, act: () => { game.train(b.id, k); } });
   });
   const imp = (key: string, hk: string, icon: string, desc: string) => {
     const info = game.improveInfo(b, key); if (!info) return;
@@ -494,7 +505,7 @@ function bldgButtons(b: Ent): { train: Btn[]; upg: Btn[] } {
 function refreshCard(force = false) {
   if (!R) return;
   const btns = cardButtons(); const p = game.players[game.human]; const tabs = cardTabs();
-  const sig = cardTab + tabs.join() + '>' + btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
+  const sig = cardTab + tabs.join() + '>' + btns.map(b => b.key + b.label + (b.dis ? 1 : 0) + (b.prog !== undefined ? Math.floor(b.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount + btns.map(b => (b.tip.match(/<span class=miss>[^<]*/g) || []).join('')).join('');
   if (sig === cardSig && !force) return; cardSig = sig;
   const card = $('card'); card.innerHTML = '';
   const f = p.faction;
@@ -595,7 +606,7 @@ function renderBWin(w: BWin, force = false) {
   tabs.push(['info', 'Info']);
   if (!tabs.some(t => t[0] === w.tab)) w.tab = tabs[0][0];
   const list = w.tab === 'train' ? bb.train : w.tab === 'upg' ? bb.upg : [];
-  const sig = w.tab + tabs.map(t => t[0]).join() + '>' + list.map(x => x.key + x.label + (x.dis ? 1 : 0) + (x.prog !== undefined ? Math.floor(x.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount;
+  const sig = w.tab + tabs.map(t => t[0]).join() + '>' + list.map(x => x.key + x.label + (x.dis ? 1 : 0) + (x.prog !== undefined ? Math.floor(x.prog * 20) : '')).join('|') + p.tier + '#' + portraitCount + list.map(b => (b.tip.match(/<span class=miss>[^<]*/g) || []).join('')).join('');
   if (force || sig !== w.sig) {
     w.sig = sig;
     const tb = w.el.querySelector('.bw-tabs') as HTMLElement; tb.innerHTML = '';
