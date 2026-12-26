@@ -598,3 +598,8 @@ Template:
 - **Asked:** Damon sent a screenshot: "There are lights here but its still dark".
 - **Decided:** Reproduced with a Smotherer patch sitting on a building: `computeLight` shrank its light (snuff) but the renderer still drew the full amber halo, lamp shadows and sparks, so it looked lit over dark ground. Relight after the patch dies was checked and works (10 s). Fix is visual: one helper `Game.litK`, used by light, halo, shadows and sparks. Not changed: the patch itself still stays until fighters burn it down.
 - **Shipped:** PR on branch claude/project-thread-sbkq2s.
+
+## 2026-12-26: Smotherer benched
+- **Asked:** Damon wasn't sure what caused the dark lit building, and said the Smotherer putting lights out can be benched for now.
+- **Decided:** one flag `THREAT.smothererOn=false` in dark.ts stops patches spawning; all code kept so it can return. The glow fix stays (harmless).
+- **Shipped:** same PR 76.
