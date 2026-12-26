@@ -598,3 +598,8 @@ Template:
 - **Asked:** Damon's screenshot showed the whole map flat, with cliffs as smeared bands.
 - **Decided:** Main renders hills and walls correctly in WebGL; the screenshot matches the canvas fallback, which never lifts the ground. That path runs on Graphics = Basic or when WebGL fails to start. Basic now uses WebGL too (only effects and unit shadows off), and a failed WebGL start shows a warning instead of silently going flat.
 - **Shipped:** PR (see ROADMAP), Tester to check.
+## 2026-12-26: Hide combat effects in darkness (thread: Hide combat effects in darkness)
+- **Asked:** Damon (with a screenshot): attacking effects show through the darkness (white pinpricks of arrows and impacts floating in unseen black).
+- **Decided and why:** arrows, bolts, impacts and projectile glows are only drawn when their tile is currently seen (`g.vis`), via `Renderer.fxSeen`. Allies' sight counts because `vis` includes it. Unseen fights give no clue, matching the rule that units never show in unseen land.
+- **Shipped:** PR from branch claude/project-thread-csdykz: `render.ts` `fxSeen` guard in `drawProj`, `drawFx` and the projectile glow loop. Type check and build pass; not play-tested headless.
+
