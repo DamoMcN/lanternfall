@@ -11,7 +11,7 @@ Checked 2026-12-20 against the systems stack (PRs 16-27, branch `claude/project-
 | `src/ai.ts` | Computer opponent (`AI` class, `DIFFS` table); one instance per AI player. |
 | `src/dark.ts` | The Gloam/Taken side: holes, swarms, stalkers, pits (`Dark` class). |
 | `src/behaviour.ts` | Behaviour tab: per-category unit rules (`CATS`, `catOf`, `defaultRules`). |
-| Graphics settings (26 Dec) | `SETTINGS.gfx` (menu.ts): Full = bloom + grading (gpu.ts `fx`), Light = no fx, Basic = no fx and no unit shadows. ALL THREE use the WebGL layer (render.ts constructor), because the canvas fallback draws the map flat (no hill lift, no cliff walls). Canvas only with `?canvas` or when Pixi init fails; then render.ts fires `lw-nogpu` and main.ts announces that hills are drawn flat. |
+| Graphics settings (26 Dec) | `SETTINGS.gfx` (menu.ts): Full = bloom + grading (gpu.ts `fx`), Light = no fx, Basic = no fx and no unit shadows. ALL THREE use the WebGL layer (render.ts constructor), because the canvas fallback draws the map flat (no hill lift, no cliff walls). Canvas only with `?canvas` or when Pixi init fails; then render.ts fires `lw-nogpu` and main.ts announces that hills are drawn flat. | `Gpu.init` refuses Pixi's own canvas fallback (renderer name not 'webgl'), since it draws a black map; that failure also goes through `lw-nogpu`.
 | `src/relief.ts`, `src/surface.ts`, `src/cliffwall.ts` | Elevation: `makeRelief` builds the hills and cliffs at map generation; `Surface` is the height field shared by rules and drawing. |
 | `src/map.ts`, `src/path.ts` | Map generation (`MAP_SIZES`, `LAYOUTS`, tile types) and pathfinding. |
 | `src/render.ts` | All canvas drawing (`Renderer.draw()`), `drawShape()` for classic unit art, `bldgPic/unitPic` for UI portraits. |

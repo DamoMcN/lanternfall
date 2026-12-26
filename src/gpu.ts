@@ -168,6 +168,8 @@ export class Gpu {
 
   async init(surf: Surface, host: HTMLElement, groundCanvas: HTMLCanvasElement, dark: HTMLCanvasElement, glow: HTMLCanvasElement, glowSprites: Record<string, HTMLCanvasElement>, waterMask: HTMLCanvasElement) {
     await this.app.init({ preference: 'webgl', background: '#05050c', antialias: false, resizeTo: window, autoStart: false });
+    // with no WebGL, Pixi quietly falls back to its own canvas renderer, which can't draw the terrain meshes (black map): refuse it so the game uses its flat canvas map and warns
+    if (this.app.renderer.name !== 'webgl') { const n = this.app.renderer.name; this.app.destroy(); throw new Error('WebGL not available (got ' + n + ')'); }
     const cv = this.app.canvas; cv.style.cssText = 'position:fixed;inset:0;display:block;pointer-events:none';
     host.parentElement!.insertBefore(cv, host);
     this.groundTex = Texture.from(groundCanvas); this.groundTex.source.scaleMode = 'linear';
