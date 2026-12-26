@@ -598,3 +598,8 @@ Template:
 - **Asked:** Damon: since the dark increased we rarely see where the other AIs are.
 - **Decided and why:** headless Large-map tests showed the dark is not what hides them (AI waves and AI-vs-AI contact at ~6-7 min; a scout sent at a base arrives; auto-explore covers only ~25% of the map in 14 min). Damon's idea: HQs are beacons, so show them once a unit is close enough. Rule: enemy HQ within `tune.beaconSense` 50 tiles of any of your units or buildings glows and is remembered as last seen.
 - **Shipped:** PR (see GitHub): `computeVis` beacon sighting in `game.ts`, CODE-MAP updated. Checked: scout sees the rival HQ at 49 tiles. Needs Tester pass.
+
+## 2026-12-26 (later): Known towns
+- **Asked:** Damon: call the outliner's enemy list "Known towns" and show inside it whether each is an enemy or not; now all are enemies, but unknown, neutral, friendly etc. may come.
+- **Decided and why:** section renamed; every other player's seen (or beacon-spotted) HQ is listed with an Enemy or Ally tag from one `relation()` helper in `outliner.ts`, so new relations only need a case there.
+- **Shipped:** same PR 77.

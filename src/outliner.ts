@@ -1,5 +1,5 @@
 // Outliner (right side): an icon rail with badges; clicking an icon opens that list in a flyout beside it.
-// Sections: towns, squads, needs attention, production, heroes and officers, alerts, known enemy towns.
+// Sections: towns, squads, needs attention, production, heroes and officers, alerts, known towns.
 // Left click selects, right click jumps the camera there. Town names can be changed (double-click).
 import type { Game, Ent, Job, CrewKey } from './game';
 import { isP, CREW_KEYS } from './game';
@@ -14,17 +14,19 @@ export interface OutlCtx {
 type Sec = 'towns' | 'workers' | 'squads' | 'attn' | 'prod' | 'heroes' | 'alerts' | 'enemy';
 const SECS: { k: Sec; ic: string; name: string }[] = [
   { k: 'towns', ic: '⌂', name: 'Towns' }, { k: 'workers', ic: '⛏', name: 'Workers' }, { k: 'squads', ic: '⚔', name: 'Squads' }, { k: 'attn', ic: '☾', name: 'Needs attention' },
-  { k: 'prod', ic: '⚒', name: 'Production' }, { k: 'heroes', ic: '★', name: 'Heroes & officers' }, { k: 'alerts', ic: '!', name: 'Alerts' }, { k: 'enemy', ic: '☠', name: 'Known enemy towns' }];
+  { k: 'prod', ic: '⚒', name: 'Production' }, { k: 'heroes', ic: '★', name: 'Heroes & officers' }, { k: 'alerts', ic: '!', name: 'Alerts' }, { k: 'enemy', ic: '☠', name: 'Known towns' }];
 export const OUTL = { sanLow: 35, sanUrgent: 15, attackedSecs: 20, townR: 25, tickSecs: 0.25 }; // tuning numbers
 const NAMES = ['Ashgate', 'Cinderwatch', 'Tallow Rest', 'Lanternhold', 'Emberfall', 'Wickham', 'Gloamwick', 'Hollowmere', 'Candlecross', 'Saltmarrow'];
 
 let holdUntil = 0; // a click freezes redraws briefly so a double-click lands on the same row
 let ctx: OutlCtx, root: HTMLElement, open: Sec | null = 'towns', sig = '', lastT = -1, editing = false;
 const expanded = new Set<number>(); // towns whose building list is open
-const townNames = new Map<number, string>(), attackedAt = new Map<number, number>(), known = new Map<number, { x: number; y: number; name: string; t: number }>();
+const townNames = new Map<number, string>(), attackedAt = new Map<number, number>(), known = new Map<number, { x: number; y: number; name: string; t: number; owner?: number }>();
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const bar = (f: number, c = '') => `<div class="ob ${c}"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></div>`;
 const row = (data: string, ic: string, name: string, sub: string, extra = '', b = '') => `<div class="orow" ${data}><span class="oic">${ic}</span><span class="onm"><span class="on1">${name}</span><div class="osub">${sub}</div>${b}</span>${extra}</div>`;
+/** How a known town relates to you. Today a town is an Enemy, or an Ally in Teams; Unknown / Neutral / Friendly slot in here later. */
+function relation(g: Game, owner: number): { label: string; cls: string; ic: string } { return owner >= 0 && g.isAlly(g.human, owner) ? { label: 'Ally', cls: 'a', ic: '♜' } : { label: 'Enemy', cls: 'r', ic: '☠' }; }
 const tag = (t: string, c: string) => `<span class="otag ${c}">${t}</span>`;
 
 function townName(b: Ent) { let n = townNames.get(b.id); if (!n) { n = NAMES[townNames.size % NAMES.length] + (townNames.size >= NAMES.length ? ' ' + (1 + Math.floor(townNames.size / NAMES.length)) : ''); townNames.set(b.id, n); } return n; }
@@ -110,12 +112,15 @@ function gather(): Data {
   if (p.supply >= p.cap) al.push(row('', '!', 'Supply full', p.supply + '/' + p.cap, '').replace('class="orow"', 'class="orow aa"'));
   html.alerts = al.join('') || '<div class="oemp">All quiet.</div>';
   n.alerts = al.length; hot.alerts = al.length;
-  // known enemy towns: only HQs you have actually seen. Remembered where you last saw them, so one built, moved or
-  // destroyed out of sight changes nothing here until you look again (no free intel).
-  for (const e of g.list) if (e.kind === 'bldg' && e.b!.role === 'hq' && !e.dead && isP(e.owner) && g.isEnemy(g.human, e.owner) && g.vis[g.tileOf(e.x, e.y)]) known.set(e.id, { x: e.x, y: e.y, name: e.b!.name, t: g.time });
+  // known towns: other players' HQs you have actually seen (or spotted by their beacon from afar). Remembered where you last saw them, so one built, moved or
+  // destroyed out of sight changes nothing here until you look again (no free intel). Each row is tagged Enemy or Ally.
+  for (const e of g.list) if (e.kind === 'bldg' && e.b!.role === 'hq' && !e.dead && isP(e.owner) && e.owner !== g.human) {
+    if (g.vis[g.tileOf(e.x, e.y)]) known.set(e.id, { x: e.x, y: e.y, name: e.b!.name, t: g.time, owner: e.owner });
+    else if (e.seen && !known.has(e.id)) known.set(e.id, { x: e.x, y: e.y, name: e.b!.name, t: g.time, owner: e.owner }); // beacon sighting
+  }
   for (const [id, k] of known) { const e = g.get(id); if (g.vis[g.tileOf(k.x, k.y)] && (!e || e.dead)) known.delete(id); }
   const en = [...known.entries()];
-  html.enemy = en.map(([id, k]) => { const now = k.t === g.time; return row(`data-ex="${k.x}" data-ey="${k.y}"`, '☠', 'Enemy ' + esc(k.name), now ? 'In sight now' : 'Last seen ' + fmt(g.time - k.t) + ' ago', now ? tag('seen', 'v') : ''); }).join('') || '<div class="oemp">No enemy town found yet.</div>';
+  html.enemy = en.map(([id, k]) => { const now = k.t === g.time; const o = k.owner ?? g.get(id)?.owner ?? -1; const rel = relation(g, o); return row(`data-ex="${k.x}" data-ey="${k.y}"`, rel.ic, esc(k.name), (now ? 'In sight now' : 'Last seen ' + fmt(g.time - k.t) + ' ago'), tag(rel.label, rel.cls)); }).join('') || '<div class="oemp">No other town found yet.</div>';
   n.enemy = en.length; hot.enemy = 0;
   return { html, n, hot };
 }
