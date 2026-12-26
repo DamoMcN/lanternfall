@@ -57,7 +57,7 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 #tip .lock{color:#f88}
 #msgs{position:fixed;top:48px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6;pointer-events:none}
 .msg{background:rgba(10,8,14,.75);padding:4px 14px;border-radius:12px;font-size:15px;transition:opacity 1.5s;color:#ffe9c0}
-.msg.fade{opacity:0}.msg.err{color:#ff8080}.msg.warn{color:#ff9050}.msg.good{color:#9fff9f}.msg.event{color:#c0d0ff;font-style:italic}.msg.tip{color:#e8dcb0;border:1px solid #5a4a30;max-width:620px;text-align:center}
+.msg.fade{opacity:0}.msg.err{color:#ff8080}.msg.warn,.msg.tip.warn{color:#ff9050}.msg.good{color:#9fff9f}.msg.event{color:#c0d0ff;font-style:italic}.msg.tip{color:#e8dcb0;border:1px solid #5a4a30;max-width:620px;text-align:center}
 #banner{position:fixed;top:24%;left:0;right:0;text-align:center;pointer-events:none;opacity:0;z-index:6}
 #banner.show{animation:ban 4.5s ease-out}
 @keyframes ban{0%{opacity:0;transform:scale(1.3)}10%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
@@ -320,7 +320,7 @@ body.sandbox #outl{top:62px}
       <div class="lbl">Announcer voice</div><div class="opts"><a data-set="voice=true">On</a><a data-set="voice=false">Off</a></div>
       <div class="lbl">Graphics</div><div class="opts"><a data-set="gfx=full">Full effects</a><a data-set="gfx=light">Light effects</a><a data-set="gfx=basic">Basic</a></div>
       <div class="lbl">Art style</div><div class="opts"><a data-set="style=ink">Ink &amp; Ember</a><a data-set="style=classic">Classic</a></div>
-      <p class="sdesc">Full effects adds bloom, colour grading and film grain. Light effects keeps the soft lighting, shadows and water without them. Basic draws everything the old way, for very old computers. Ink &amp; Ember is the new hand-inked look (a first pass: only some units and the Beacon Hall are redrawn so far). Graphics changes apply to the next game.</p>
+      <p class="sdesc">Full effects adds bloom, colour grading and film grain. Light effects keeps the soft lighting, shadows and water without them. Basic also drops unit shadows, for slower computers; hills and cliffs still stand up. Graphics changes apply to the next game.</p>
     </div>
     <a class="back" data-go="main">Back</a>
   </section>

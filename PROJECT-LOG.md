@@ -593,3 +593,8 @@ Template:
 - **Asked:** Damon: "Go" on PRs 72 (right-click the idle circle cycles idle workers) and 73 (save and load).
 - **Decided and why:** merged both as v0.5.6 and bumped `GAME_VERSION` to v0.5.6, since the save version warning depends on it being bumped every release.
 - **Shipped:** main = v0.5.6. Combined test: type check, build, idle cycle with real right-clicks, save at minute 20 of a 4-player Large Teams match then load and 3 more minutes (no errors, no NaN), save from the pause menu, reload the page and load from the main menu, 12-min 4-player match. Exports lanternfall-v0.5.6.html + Lanternfall-v0.5.6-win64.zip; play link updated.
+
+## 2026-12-26: "Are the cliffs and hills broken?" (v0.5.6)
+- **Asked:** Damon's screenshot showed the whole map flat, with cliffs as smeared bands.
+- **Decided:** Main renders hills and walls correctly in WebGL; the screenshot matches the canvas fallback, which never lifts the ground. That path runs on Graphics = Basic or when WebGL fails to start. Basic now uses WebGL too (only effects and unit shadows off), and a failed WebGL start shows a warning instead of silently going flat.
+- **Shipped:** PR (see ROADMAP), Tester to check.

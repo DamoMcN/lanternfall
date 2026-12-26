@@ -96,6 +96,8 @@ function setupSandbox() {
   };
   setupSandboxDraw = draw; draw();
 }
+// the graphics card layer failed to start: say so, since the canvas fallback shows the map flat (no hills or cliff walls)
+window.addEventListener('lw-nogpu', () => announce('Your browser could not start WebGL, so hills and cliffs are drawn flat. Try updating your graphics drivers or browser.', false, 'tip warn'));
 function startGame(load?: { info: SaveInfo; state: any }) {
   if (load) { const m = load.info.meta; Object.assign(menuState, { seed: m.seed, layout: m.layout, size: m.size, ais: m.ais, teams: m.teams, difficulty: m.difficulty, mut: m.mut }); }
   $('menu').style.display = 'none'; $('end').style.display = 'none'; $('hud').style.display = 'block';
