@@ -621,3 +621,7 @@ Template:
 - **Asked:** Damon: call the outliner's enemy list "Known towns" and show inside it whether each is an enemy or not; now all are enemies, but unknown, neutral, friendly etc. may come.
 - **Decided and why:** section renamed; every other player's seen (or beacon-spotted) HQ is listed with an Enemy or Ally tag from one `relation()` helper in `outliner.ts`, so new relations only need a case there.
 - **Shipped:** same PR 77.
+## 2026-12-26: Missing resources in red (thread: Show missing resources in red)
+- **Asked:** Damon: anything you can't afford should show the lacking resource in red (incl. Pop) so you needn't check the resource bar.
+- **Decided and why:** tooltips only (command card and building windows share them), via one helper `costHtml` in `main.ts`; the "Not enough resources" toast now names the resource. Buttons themselves unchanged to keep them small. Quick Squad mockup is another thread.
+- **Shipped:** PR from branch claude/project-thread-a685sm. Headless: with 0 timber / 5 oil, Wickling shows Timber red, Scout shows Timber and Oil red.

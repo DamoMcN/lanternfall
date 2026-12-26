@@ -54,7 +54,7 @@ body[data-faction=G] .cb{background:linear-gradient(#0e1c2c,#060b12);border-colo
 .cb .lb{font-size:9px;line-height:10px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb .pg{position:absolute;left:0;right:0;top:0;background:rgba(0,0,0,.55)}
 #tip{position:fixed;right:10px;bottom:212px;max-width:340px;background:rgba(10,8,14,.95);border:1px solid #5a4a30;padding:8px 10px;font-size:13px;display:none;z-index:9;border-radius:4px}
-#tip .lock{color:#f88}
+#tip .lock,#tip .miss{color:#f55}#tip .miss{font-weight:bold}
 #msgs{position:fixed;top:48px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:6;pointer-events:none}
 .msg{background:rgba(10,8,14,.75);padding:4px 14px;border-radius:12px;font-size:15px;transition:opacity 1.5s;color:#ffe9c0}
 .msg.fade{opacity:0}.msg.err{color:#ff8080}.msg.warn,.msg.tip.warn{color:#ff9050}.msg.good{color:#9fff9f}.msg.event{color:#c0d0ff;font-style:italic}.msg.tip{color:#e8dcb0;border:1px solid #5a4a30;max-width:620px;text-align:center}
