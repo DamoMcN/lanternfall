@@ -625,3 +625,8 @@ Template:
 - **Asked:** Damon: anything you can't afford should show the lacking resource in red (incl. Pop) so you needn't check the resource bar.
 - **Decided and why:** tooltips only (command card and building windows share them), via one helper `costHtml` in `main.ts`; the "Not enough resources" toast now names the resource. Buttons themselves unchanged to keep them small. Quick Squad mockup is another thread.
 - **Shipped:** PR from branch claude/project-thread-a685sm. Headless: with 0 timber / 5 oil, Wickling shows Timber red, Scout shows Timber and Oil red.
+
+## 2026-12-26 15:45: v0.5.7 merged (thread: Tester)
+- **Asked:** Damon: "you can merge and export" for PRs 74-78.
+- **Decided and why:** merged 74 (Basic graphics on WebGL; Tester made Gpu.init refuse Pixi's canvas fallback, which drew a black map), 75 (combat fx hidden in fog), 76 (snuffed glow + Smotherer benched), 77 (HQ beacons from 50 tiles, Known towns), 78 (missing resources in red) as v0.5.7; `GAME_VERSION` bumped.
+- **Shipped:** main = v0.5.7. Combined test: type check, build, 32-min Large Teams match (no errors, no Smotherer patches at threat 1.04), save/load, cost tooltips, beacon sighting + Known towns, forced WebGL failure (flat map + warning), snuffed lamps dark. Exports lanternfall-v0.5.7.html + Lanternfall-v0.5.7-win64.zip; play link updated.
