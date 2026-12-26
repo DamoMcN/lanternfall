@@ -1276,7 +1276,7 @@ export class Renderer {
     // burning buildings glow and flicker
     for (const b of g.list) { if (b.kind !== 'bldg' || !(b.burnT! > 0) || b.dead || !g.visibleToOwner(g.human, b)) continue; for (let n = 0; n < 3; n++) { const [px, py] = this.cam.toScreen(b.x + (n - 1) * b.size! * 0.25, b.y + (n % 2 ? 0.2 : -0.2) * b.size!, 1.2 + n * 0.4); this.glowAt(px, py - 6, (22 + 6 * Math.sin(this.t * 9 + n * 2)) * this.cam.zoom, 'fire', 0.85); } }
     // projectiles glow
-    for (const p of g.projs) { const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb' || k === 'flask') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
+    for (const p of g.projs) { if (!this.fxSeen(p.x, p.y)) continue; const [px, py] = this.cam.toScreen(p.x, p.y, p.z); const k = p.kind; if (k === 'firebolt' || k === 'flame' || k === 'shell' || k === 'bomb' || k === 'flask') this.glowAt(px, py, 18, 'fire', 0.8); else if (k === 'voidbolt' || k === 'skull') this.glowAt(px, py, 16, 'violet', 0.8); else if (k === 'spit') this.glowAt(px, py, 8, 'teal', 0.6); }
   }
   drawMotes(dt: number, minX: number, maxX: number, minY: number, maxY: number) {
     const g = this.g, c = this.ctx, z = this.cam.zoom;
@@ -1324,7 +1324,10 @@ export class Renderer {
     const e = (this.t * 0.7 + i * 0.31) % 1; c.fillStyle = `rgba(255,180,80,${1 - e})`; c.fillRect(px + Math.sin(i + this.t) * 10 * z, py - 20 * z - e * 50 * z, 2, 2);
   }
   // projectiles and fx ---------------------------------------------------
+  /** Combat effects (arrows, bolts, impacts) only show on tiles you can currently see; no pinpricks in the dark. */
+  fxSeen(x: number, y: number) { const g = this.g; return g.inMap(x, y) && !!g.vis[g.tileOf(x, y)]; }
   drawProj(p: any) {
+    if (!this.fxSeen(p.x, p.y)) return;
     const c = this.ctx, z = this.cam.zoom; const [px, py] = this.cam.toScreen(p.x, p.y, p.z);
     const k = p.kind;
     if (k === 'harpoon') { const [qx, qy] = this.cam.toScreen(p.sx, p.sy, 0.8); c.strokeStyle = '#15100c'; c.lineWidth = 2 * z; c.setLineDash([4 * z, 3 * z]); c.beginPath(); c.moveTo(qx, qy); c.lineTo(px, py); c.stroke(); c.setLineDash([]); c.fillStyle = '#8a939a'; c.beginPath(); c.arc(px, py, 3.2 * z, 0, Math.PI * 2); c.fill(); }
@@ -1338,6 +1341,7 @@ export class Renderer {
     else if (k === 'voidbolt') { c.fillStyle = '#d0a0ff'; c.beginPath(); c.arc(px, py, 4 * z, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1a0a2a'; c.beginPath(); c.arc(px, py, 2 * z, 0, Math.PI * 2); c.fill(); }
   }
   drawFx(f: any, post: boolean) {
+    if (!this.fxSeen(f.x, f.y)) return;
     const c = this.ctx, z = this.cam.zoom; if (f.t < 0) return; const k = f.t / f.life;
     const [px, py] = this.cam.toScreen(f.x, f.y, f.z || 0);
     if (!post) {

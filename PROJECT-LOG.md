@@ -593,3 +593,9 @@ Template:
 - **Asked:** Damon: "Go" on PRs 72 (right-click the idle circle cycles idle workers) and 73 (save and load).
 - **Decided and why:** merged both as v0.5.6 and bumped `GAME_VERSION` to v0.5.6, since the save version warning depends on it being bumped every release.
 - **Shipped:** main = v0.5.6. Combined test: type check, build, idle cycle with real right-clicks, save at minute 20 of a 4-player Large Teams match then load and 3 more minutes (no errors, no NaN), save from the pause menu, reload the page and load from the main menu, 12-min 4-player match. Exports lanternfall-v0.5.6.html + Lanternfall-v0.5.6-win64.zip; play link updated.
+
+## 2026-12-26: Hide combat effects in darkness (thread: Hide combat effects in darkness)
+- **Asked:** Damon (with a screenshot): attacking effects show through the darkness (white pinpricks of arrows and impacts floating in unseen black).
+- **Decided and why:** arrows, bolts, impacts and projectile glows are only drawn when their tile is currently seen (`g.vis`), via `Renderer.fxSeen`. Allies' sight counts because `vis` includes it. Unseen fights give no clue, matching the rule that units never show in unseen land.
+- **Shipped:** PR from branch claude/project-thread-csdykz: `render.ts` `fxSeen` guard in `drawProj`, `drawFx` and the projectile glow loop. Type check and build pass; not play-tested headless.
+

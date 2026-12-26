@@ -6,6 +6,7 @@ Move cards as work starts and ships; log the reason in PROJECT-LOG.md.
 ## Doing
 
 ## Waiting for review
+- Hide combat effects (arrows, impacts, glows) on unseen tiles (PR open)
 - Save and load: pause menu Save/Load (3 slots), main menu Load game, autosave every 5 min (PR open, Tester pending)
 - Idle workers circle (under squads) + Workers tab in the outliner with job crews and per-worker pins
 - Townsfolk everywhere: farm farmers, storehouse porters, more people at comfort buildings and infirmary, errands into comfort buildings and the HQ (PR open, Tester pending)
